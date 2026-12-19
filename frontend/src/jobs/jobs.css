@@ -375,15 +375,15 @@
   }
 }
 
-/* The job has an application: an airplane pill before the company, as tall as the company pill
-   beside it and in the colours of the ✓ button that creates the application. */
+/* The job has an application: an airplane pill on the right, beside the open chevron, as tall as
+   the company pill and in the colours of the ✓ button that creates the application. */
 .job-application-pill {
+  flex: none;
   box-sizing: border-box;
   height: 24px;
   padding: 0 10px;
   background: var(--data-teal-solid);
   color: light-dark(#fff, var(--on-data-solid));
-  vertical-align: middle;
 }
 
 .job-company {

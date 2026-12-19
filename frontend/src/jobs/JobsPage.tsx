@@ -161,18 +161,6 @@ function JobRow({
               <JobLink href={job.link} title={job.title} nested />
             </span>
             <div className="job-meta">
-              {job.application_id != null && (
-                <span>
-                  <span
-                    className="badge job-application-pill"
-                    role="img"
-                    title="Application created"
-                    aria-label="Application created"
-                  >
-                    <Send size={12} aria-hidden="true" />
-                  </span>
-                </span>
-              )}
               {job.company && (
                 <span className="job-company">
                   {job.company_id != null ? (
@@ -192,6 +180,16 @@ function JobRow({
             </div>
           </div>
         </button>
+        {job.application_id != null && (
+          <span
+            className="badge job-application-pill"
+            role="img"
+            title="Application created"
+            aria-label="Application created"
+          >
+            <Send size={12} aria-hidden="true" />
+          </span>
+        )}
         {inbox && (
           <div className="job-side" data-no-open>
             <div className="job-decide">
