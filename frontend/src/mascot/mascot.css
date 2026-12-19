@@ -26,6 +26,7 @@
 .worker-toggle {
   position: relative;
   z-index: 2; /* over the ticker's cards and the breadcrumb's backing */
+  will-change: transform; /* its own layer, so it stays over the cards while they glide */
   flex: none;
   display: flex;
   align-items: center;
@@ -179,6 +180,7 @@
   --handoff: 2200ms cubic-bezier(0.32, 0, 0.67, 0);
   --chip-opacity: 0.5;
   position: absolute;
+  z-index: 0; /* holds the cards together, under the breadcrumb and the pill */
   top: calc(50% - var(--chip-h) / 2);
   left: 0;
   right: calc(var(--topbar-pad) + var(--pill-w));

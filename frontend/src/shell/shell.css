@@ -656,6 +656,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 .breadcrumb {
   position: relative;
   z-index: 1;
+  will-change: transform; /* its own layer, so it stays over the cards while they glide */
   align-self: stretch;
   display: flex;
   align-items: center;
