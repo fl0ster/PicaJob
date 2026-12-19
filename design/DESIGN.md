@@ -449,6 +449,15 @@ Laid out like the interview prep board, mirrored: the facts on the left, the she
 - **Left:** CV, Salary, Work mode and Skills, in a column of at most 220px. Work mode is a segmented control of icons only (the ones of the job-matching chip), each mode's name in its tooltip; a position in the career has the same one (`applications/WorkModeSwitch.tsx`).
 - **At the offer stage** Pica's recommendation stands above the sheet, as the brief does on the prep board.
 
+### Work Journal
+A day is logged the same way wherever it is (`work-history/JournalComposer.tsx`): the question ("What did you work on today?"), the last seven days, up to three suggestions and a text box.
+- **The week strip** (`work-history/WeekStrip.tsx`) is the journal's mark: a solid feather disc with a check is a logged day, a dashed one is open, a feather ring is the day being logged. An empty weekend fades back, as nobody expects a log. On the dashboard it only shows; in the journal its days are buttons, so a missed one is filled in by clicking it. The calendar of the journal page speaks the same language: disc for logged, ring for picked.
+- **Once logged**, the box gives way to one line ("Today is logged", with **Add more**), the day's check pops in and the new note shows for a moment on feather mist. That is the whole reward: no confetti, no bird. Text already written is never hidden, whatever day is picked.
+- **Rhythm** is counted in weeks ("3 days this week, 9 weeks in a row"), never in days: a weekend or a holiday breaks nothing. It is a quiet line, not a number to chase.
+- Without suggestions, a few openings ("Finished…", "Decided…") start the sentence. They suit any profession.
+- **The overview** is a card per position held, laid out like an interview card: the earlier days logged down the left as its steps (feather discs with a check, each a link to its note, cut off where the box beside them ends), and the day being logged in a box whose tinted header holds the question and the week strip. Once the day is logged, the box shows its notes. An overdue card keeps its sun ring and pill. On phones the box comes first.
+- **The journal page** is laid out like the application page. Left, in view while scrolling: the calendar of days logged (a logged day leads to its notes, an open one to writing it) and the skills. On the sheet, two tabs. **Summary** comes first and is open by default: the role description built from the notes, then a card per month with a button to its notes. **Notes** is the composer over a diary: a `surface` card per week, a row per day with its number in Bricolage, today's in feather. The page opens on it when a link leads to a note, and while there are no notes to sum up. Notes are edited in the text itself and show their save on the day's name; an emptied note stays as it was, as only its Delete button removes one.
+
 ### Interview Prep Board
 A round's prep sheet is a board to take in at a glance, never a page of text. The gist is always in view; what they'll ask starts open and turns into a quiz on demand.
 - **Top:** Pica says what the round will centre on.
