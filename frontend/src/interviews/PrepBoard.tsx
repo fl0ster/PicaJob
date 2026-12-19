@@ -230,7 +230,17 @@ function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
   }
   return (
     <section aria-labelledby="prep-ask-them">
-      <h3 id="prep-ask-them">Ask them</h3>
+      <div className="prep-ask-head">
+        <h3 id="prep-ask-them">Ask them</h3>
+        {!locked && suggested.length + ownAsk.length > 0 && (
+          <EditToggle
+            editing={editing}
+            label="Edit the questions to ask them"
+            onEdit={edit}
+            onDone={() => setEditing(false)}
+          />
+        )}
+      </div>
       <ol ref={list} className="prep-ask-them">
         {suggested.map((q) => (
           <AskItem
@@ -250,19 +260,7 @@ function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
           />
         ))}
       </ol>
-      {!locked && (
-        <div className="prep-foot">
-          {suggested.length + ownAsk.length > 0 && (
-            <EditToggle
-              editing={editing}
-              label="Edit the questions to ask them"
-              onEdit={edit}
-              onDone={() => setEditing(false)}
-            />
-          )}
-          <AddQuestion onAdd={addOwn} />
-        </div>
-      )}
+      {!locked && <AddQuestion onAdd={addOwn} />}
     </section>
   )
 }
@@ -388,6 +386,7 @@ function QuestionCard({
           {(text) => <PrepAnswer text={text} own={!suggested || text !== suggested} />}
         </EditableText>
         <div className="prep-foot">
+          {children}
           {!locked && (
             <EditToggle
               editing={editing}
@@ -396,7 +395,6 @@ function QuestionCard({
               onDone={() => setEditMode(false)}
             />
           )}
-          {children}
         </div>
       </div>
     </details>
