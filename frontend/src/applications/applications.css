@@ -44,7 +44,7 @@
 
 .app-status {
   /* Stages: applied feather and interview sun (the site's own colours), then data tones for the
-     outcomes: offer teal, rejected coral. The interview stepper and round dots use the same. */
+     outcomes: offer teal, rejected coral. The interview stepper uses the same. */
   &.applied {
     background: var(--accent-bg);
     color: var(--accent);
@@ -384,8 +384,20 @@
   .tab {
     display: grid;
     place-items: center;
+    position: relative;
     padding: 6px 14px;
   }
+}
+/* Beside the icon, in the tab's padding: the tab keeps its width. */
+.app-work-mode-original {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  translate: 0 -50%;
 }
 .app-salary-form {
   display: flex;
@@ -1046,81 +1058,6 @@
   }
 }
 
-/* Interview progress: one segment per round */
-.interview-progress {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--text);
-}
-
-.interview-progress-track {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.interview-progress-seg {
-  width: 22px;
-  height: 8px;
-  border-radius: 4px;
-  box-sizing: border-box;
-
-  &.held {
-    background: var(--sun);
-  }
-  &.planned {
-    border: 1.5px dashed var(--border-strong);
-  }
-  &.next {
-    border-color: var(--sun);
-  }
-}
-
-.interview-progress.compact {
-  gap: 6px;
-  font-size: 12px;
-
-  .interview-progress-seg {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-  }
-}
-
-.interview-progress:is(.offer, .accepted) .interview-progress-seg.held {
-  background: var(--data-teal-solid);
-}
-
-.interview-progress.declined .interview-progress-seg {
-  &.held {
-    background: var(--data-teal-solid);
-    opacity: 0.55;
-  }
-  &.planned {
-    opacity: 0.4;
-  }
-}
-
-.interview-progress.closed {
-  .interview-progress-seg.held {
-    background: var(--neutral-solid);
-  }
-  .interview-progress-seg.planned {
-    opacity: 0.4;
-  }
-}
-
-.interview-progress.rejected {
-  .interview-progress-seg.held {
-    background: var(--data-coral-solid);
-  }
-  .interview-progress-seg.planned {
-    opacity: 0.4;
-  }
-}
-
-
 .job-row .app-status {
   margin-left: 8px;
 }
@@ -1424,7 +1361,7 @@
   .app-toolbar .jobs-controls:has(.app-status-filter) .app-search {
     min-width: 0;
   }
-  /* In list rows the pill stays on the right, at its compact size; interview dots wrap above it. */
+  /* In list rows the pill stays on the right, at its compact size. */
   .app-row .app-badges {
     align-self: center;
     flex-shrink: 1;
@@ -1651,12 +1588,5 @@ button.decline-dialog-submit {
 
   .tab.active > & {
     background: currentColor;
-  }
-}
-
-/* Phones: the list row has no room for the round dots; the application view still shows them. */
-@media (max-width: 600px) {
-  .app-badges .interview-progress.compact {
-    display: none;
   }
 }
