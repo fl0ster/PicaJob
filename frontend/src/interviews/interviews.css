@@ -708,7 +708,7 @@
   font-weight: 650;
 }
 
-/* Under an answer: what it rests on, and on the right its pencil, or Done. */
+/* Under an answer: what it rests on, and on the right its pencil, or Delete and Done. */
 .prep-foot {
   display: flex;
   align-items: center;
@@ -720,7 +720,10 @@
   }
   > button {
     flex: none;
-    margin-left: auto;
+
+    &:first-of-type {
+      margin-left: auto;
+    }
   }
 }
 
@@ -749,6 +752,15 @@
   &:is(:hover, :focus-visible):not(:disabled) {
     background: var(--accent-bg);
     color: var(--accent);
+  }
+}
+
+.icon-button.prep-delete {
+  color: var(--text);
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
   }
 }
 
