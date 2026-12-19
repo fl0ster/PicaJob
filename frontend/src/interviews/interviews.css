@@ -727,18 +727,15 @@
   }
 }
 
-/* The heading of the questions to ask, with their pencil, or Done, on the right. */
-.prep-ask-head {
+/* Under the questions to ask: the button that adds one, and on the right their pencil, or Done. */
+.prep-ask-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  /* Keeps Done off the first question's field. */
-  margin-bottom: 4px;
 
-  /* Taller than the heading, whose place it does not change. */
-  > button {
-    margin-block: -8px;
+  .prep-board & .prep-add {
+    align-self: center;
   }
 }
 

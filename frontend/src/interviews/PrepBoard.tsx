@@ -243,19 +243,8 @@ function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
   }
   return (
     <section aria-labelledby="prep-ask-them">
-      <div className="prep-ask-head">
-        <h3 id="prep-ask-them">Ask them</h3>
-        {!locked && suggested.length + ownAsk.length > 0 && (
-          <EditToggle
-            editing={editing}
-            state={state}
-            label="Edit the questions to ask them"
-            onEdit={edit}
-            onDone={() => setEditing(false)}
-          />
-        )}
-        <SaveAnnouncement state={state} />
-      </div>
+      <h3 id="prep-ask-them">Ask them</h3>
+      <SaveAnnouncement state={state} />
       <ol ref={list} className="prep-ask-them">
         {suggested.map((q) => (
           <AskItem
@@ -277,7 +266,20 @@ function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
           />
         ))}
       </ol>
-      {!locked && <AddQuestion onAdd={addOwn} />}
+      {!locked && (
+        <div className="prep-ask-foot">
+          <AddQuestion onAdd={addOwn} />
+          {suggested.length + ownAsk.length > 0 && (
+            <EditToggle
+              editing={editing}
+              state={state}
+              label="Edit the questions to ask them"
+              onEdit={edit}
+              onDone={() => setEditing(false)}
+            />
+          )}
+        </div>
+      )}
     </section>
   )
 }
