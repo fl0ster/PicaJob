@@ -2,7 +2,6 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, CircleCheck, Plus, Send } from 'lucide-react'
 import { addDays, composeNote, journalApi, today, type WorkHistoryEntry } from '../../work-history/api.ts'
 import { pageHref } from '../../shell/nav.ts'
-import Magpie from '../../mascot/Magpie.tsx'
 import { useLlmStatus } from '../../llm/store.ts'
 
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6
@@ -11,11 +10,9 @@ const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6
  * Quick daily check-in for the work journal of each position held now: the LLM's suggested
  * pills (drafted from the latest notes) toggle into the note, a one-line field adds the rest.
  * A logged day shrinks to one line. The full journal lives on the Employment page.
- * On weekends it starts collapsed to a resting magpie; a click opens the log as usual.
  */
 export default function WorkJournalWidget({ positions }: { positions: WorkHistoryEntry[] }) {
   const llmReady = useLlmStatus()?.available ?? false
-  const [open, setOpen] = useState(() => !isWeekend(new Date()))
   /** Positions whose missing suggestions were already asked for (once per visit). */
   const asked = useRef(new Set<number>())
 
@@ -30,26 +27,6 @@ export default function WorkJournalWidget({ positions }: { positions: WorkHistor
     }
   }, [positions, llmReady])
 
-  if (!open) {
-    return (
-      <section className="dash-card" aria-label="Journal">
-        <button
-          type="button"
-          className="quick-log-weekend"
-          aria-expanded={false}
-          onClick={() => setOpen(true)}
-        >
-          <span className="quick-log-weekend-stage" aria-hidden="true">
-            <Magpie mood="weekend" size={84} />
-          </span>
-          <span className="quick-log-weekend-text">
-            <strong>Weekend</strong>
-            <span>Log something anyway</span>
-          </span>
-        </button>
-      </section>
-    )
-  }
   return (
     <section className="dash-card" aria-label="Journal">
       <ul className="quick-log-list">
