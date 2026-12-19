@@ -458,8 +458,16 @@
   .prep-card .prep-q {
     transition: color var(--t-fast);
   }
-  .prep-card summary:hover .prep-q {
+  .prep-card summary:hover:not(:has(.prep-q:read-write:hover)) .prep-q {
     color: var(--accent);
+  }
+  .prep-card.editing {
+    border-color: var(--accent-border);
+
+    /* A field as wide as there is room, also for a short question. */
+    .prep-card-title {
+      flex: 1;
+    }
   }
   .prep-card[open] {
     background: var(--surface);
@@ -596,9 +604,6 @@
 }
 
 .prep-card-title {
-  /* A line of `.prep-q`. */
-  --save-line: calc(15px * 1.35);
-
   .prep-q {
     display: block;
   }
@@ -639,6 +644,11 @@
     &:hover .prep-chevron {
       color: var(--accent);
       translate: 0 2px;
+    }
+    /* A click on the question while it is a field puts the caret in it. */
+    .prep-card[open] > &:has(.prep-q:read-write:hover) .prep-chevron {
+      color: var(--text);
+      translate: none;
     }
     &:focus-visible {
       outline: none;
@@ -696,6 +706,98 @@
   display: block;
   margin-bottom: 8px;
   font-weight: 650;
+}
+
+/* Under an answer: what it rests on, and on the right its pencil, or Delete and Done. */
+.prep-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+
+  .prep-tags {
+    margin-top: 0;
+  }
+  > button {
+    flex: none;
+
+    &:first-of-type {
+      margin-left: auto;
+    }
+  }
+}
+
+/* Under the questions to ask: the button that adds one, and on the right their pencil, or Done. */
+.prep-ask-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  .prep-board & .prep-add {
+    align-self: center;
+  }
+}
+
+/* The circle a step's notes are added with on the application page. */
+.icon-button.prep-edit {
+  flex: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+}
+
+.icon-button.prep-delete {
+  color: var(--text);
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
+  }
+}
+
+/* As tall as the circle it stands in for. */
+.prep-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding-inline: 14px;
+}
+
+/* The icon of either: on a save it gives way to a spinner, then to a check, in the same spot. */
+.prep-mark {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+
+  > * {
+    grid-area: 1 / 1;
+    opacity: 0;
+    scale: 0.5;
+    transition:
+      opacity var(--t-med) ease,
+      scale var(--t-med) ease;
+  }
+  .spinner {
+    animation-play-state: paused;
+  }
+  .prep-mark-saved {
+    color: var(--success-strong);
+  }
+  &:not([data-save]) .prep-mark-idle,
+  &[data-save='saving'] .spinner,
+  &[data-save='saved'] .prep-mark-saved {
+    opacity: 1;
+    scale: 1;
+    animation-play-state: running;
+  }
 }
 
 /* At the end of a list of questions: no box of its own. */
@@ -770,7 +872,8 @@
   li {
     counter-increment: ask;
     position: relative;
-    padding: 12px 0 12px 34px;
+    /* On the right, the room its field takes around the text. */
+    padding: 12px 7px 12px 34px;
 
     & + li {
       border-top: 1px solid var(--border);

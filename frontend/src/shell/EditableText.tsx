@@ -58,6 +58,8 @@ export default function EditableText({
   const [error, setError] = useState<string | null>(null)
   const pending = unsaved !== null && unsaved !== value
   const text = frozen ?? unsaved ?? value
+  // An edit under way is finished even when it is disabled meanwhile.
+  const editable = !disabled || frozen !== null
 
   useEffect(() => {
     if (autoFocus) ref.current?.focus()
@@ -103,12 +105,10 @@ export default function EditableText({
         key={version}
         ref={ref}
         className={`editable-text ${className}`}
-        contentEditable={disabled && frozen === null ? false : 'plaintext-only'}
+        contentEditable={editable ? 'plaintext-only' : false}
         suppressContentEditableWarning
-        role="textbox"
-        aria-multiline={!singleLine}
-        aria-readonly={disabled}
-        aria-label={label}
+        // Only a field while it can be edited: otherwise it reads as the text it is.
+        {...(editable && { role: 'textbox', 'aria-multiline': !singleLine, 'aria-label': label })}
         data-placeholder={placeholder}
         onFocus={start}
         onBlur={leave}

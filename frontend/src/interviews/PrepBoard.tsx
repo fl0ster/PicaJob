@@ -1,13 +1,13 @@
 import { type ReactNode, type ToggleEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ChevronDown, Plus } from 'lucide-react'
+import { Check, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { OwnQuestion, PrepSheet } from '../applications/api.ts'
+import { describeError } from '../cv/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
 import EditableText from '../shell/EditableText.tsx'
 import { SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import '../shell/sheet.css'
-import { useSaveState } from '../shell/useSaveState.ts'
-import CardTitle from './CardTitle.tsx'
+import { type SaveState, useSaveState } from '../shell/useSaveState.ts'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
 import PrepMarkdown, { PrepAnswer } from './PrepMarkdown.tsx'
 import type { Evidence, PrepBoardModel } from './prepSheetModel.ts'
@@ -67,7 +67,7 @@ function remaining<Q extends { question: string }>(sheet: PrepSheet, questions: 
  * followed by those the user added. All are open, until the interviewer is pressed: in quiz mode they
  * are closed, and opening one closes the rest. */
 function Questions({ sheet, model, locked, onSaveAnswer, onSaveQuestion, onSaveOwn }: Props) {
-  const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
+  const { own, add, save, remove } = useOwnQuestions(sheet, onSaveOwn)
   const likely = remaining(sheet, model.likely, 'likely')
   const probes = remaining(sheet, model.probes, 'probes')
   const tabs = ([
@@ -140,6 +140,7 @@ function Questions({ sheet, model, locked, onSaveAnswer, onSaveQuestion, onSaveO
                 locked={locked}
                 onSaveQuestion={(wording) => onSaveQuestion(q.question, wording)}
                 onSaveAnswer={(answer) => onSaveAnswer(q.question, answer === suggested ? '' : answer)}
+                onDelete={() => onSaveQuestion(q.question, '')}
               >
                 <Tags evidence={q} checked={sheet.sources != null && !sheet.edited} />
               </QuestionCard>
@@ -155,6 +156,7 @@ function Questions({ sheet, model, locked, onSaveAnswer, onSaveQuestion, onSaveO
               locked={locked}
               onSaveQuestion={(question) => save({ ...q, question })}
               onSaveAnswer={(answer) => save({ ...q, answer })}
+              onDelete={() => remove(q)}
             />
           </li>
         ))}
@@ -173,34 +175,111 @@ function AddQuestion({ onAdd }: { onAdd: () => void }) {
   )
 }
 
-/** What to ask the interviewers: the sheet's questions, then the user's. */
+/** Leaves the text being edited, which saves it. */
+function leaveText() {
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.isContentEditable) active.blur()
+}
+
+/** Turns the edit mode of a card on (a pencil) and off again (Done). Its icon gives way to a spinner
+ * while a text of the card is saved, then to a green check. */
+function EditToggle({
+  editing,
+  state,
+  label,
+  onEdit,
+  onDone,
+}: {
+  editing: boolean
+  state: SaveState
+  /** What the pencil edits. */
+  label: string
+  onEdit: () => void
+  onDone: () => void
+}) {
+  const done = () => {
+    // Pressed with the keyboard, the button itself has the focus, and keeps it as it turns back into
+    // the pencil.
+    leaveText()
+    onDone()
+  }
+  // One button for both, so that a save started by Done is still shown on the pencil.
+  return (
+    <button
+      type="button"
+      className={editing ? 'small prep-done' : 'icon-button prep-edit'}
+      // Pressing Done does not take the focus: the save that follows could move it from under the pointer.
+      onMouseDown={editing ? (e) => e.preventDefault() : undefined}
+      onClick={editing ? done : onEdit}
+      title={editing ? undefined : 'Edit'}
+      aria-label={editing ? undefined : label}
+    >
+      <span className="prep-mark" data-save={state ?? undefined} aria-hidden="true">
+        {editing ? <Check className="prep-mark-idle" size={15} /> : <Pencil className="prep-mark-idle" size={16} />}
+        <span className="spinner" />
+        <Check className="prep-mark-saved" size={17} strokeWidth={3} />
+      </span>
+      {editing && 'Done'}
+    </button>
+  )
+}
+
+/** What to ask the interviewers: the sheet's questions, then the user's. They are edited together, as
+ * one card is. */
 function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
-  const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
+  const { own, add, save, remove } = useOwnQuestions(sheet, onSaveOwn)
+  const [editing, setEditing] = useState(false)
+  const { state, track } = useSaveState()
+  const list = useRef<HTMLOListElement>(null)
+  const suggested = remaining(sheet, model.askThem.map((question) => ({ question })), 'ask')
+  const ownAsk = own.filter((q) => q.section === 'ask')
+  const edit = () => {
+    flushSync(() => setEditing(true))
+    list.current?.querySelector<HTMLElement>('.prep-q')?.focus()
+  }
+  const addOwn = () => {
+    add('ask')
+    setEditing(true)
+  }
   return (
     <section aria-labelledby="prep-ask-them">
       <h3 id="prep-ask-them">Ask them</h3>
-      <ol className="prep-ask-them">
-        {remaining(sheet, model.askThem.map((question) => ({ question })), 'ask').map((q) => (
+      <SaveAnnouncement state={state} />
+      <ol ref={list} className="prep-ask-them">
+        {suggested.map((q) => (
           <AskItem
             key={q.id}
             // Earlier versions stored the user's wording as an answer.
             value={sheet.questions[q.question] ?? sheet.answers[q.question] ?? q.question}
-            locked={locked}
+            editing={editing && !locked}
+            track={track}
             onSave={(wording) => onSaveQuestion(q.question, wording)}
           />
         ))}
-        {own
-          .filter((q) => q.section === 'ask')
-          .map((q) => (
-            <AskItem
-              key={q.id}
-              value={q.question}
-              locked={locked}
-              onSave={(question) => save({ ...q, question })}
-            />
-          ))}
+        {ownAsk.map((q) => (
+          <AskItem
+            key={q.id}
+            value={q.question}
+            editing={editing && !locked}
+            track={track}
+            onSave={(question) => (question ? save({ ...q, question }) : remove(q))}
+          />
+        ))}
       </ol>
-      {!locked && <AddQuestion onAdd={() => add('ask')} />}
+      {!locked && (
+        <div className="prep-ask-foot">
+          <AddQuestion onAdd={addOwn} />
+          {suggested.length + ownAsk.length > 0 && (
+            <EditToggle
+              editing={editing}
+              state={state}
+              label="Edit the questions to ask them"
+              onEdit={edit}
+              onDone={() => setEditing(false)}
+            />
+          )}
+        </div>
+      )}
     </section>
   )
 }
@@ -209,40 +288,41 @@ const REMOVE_HINT = 'Leave it empty to remove the question'
 
 function AskItem({
   value,
-  locked,
+  editing,
+  track,
   onSave,
 }: {
   value: string
-  locked: boolean
+  editing: boolean
+  /** Shows a save of the question. */
+  track: <T>(save: Promise<T>) => Promise<T>
   /** Stores the question; an empty one is removed. */
   onSave: (question: string) => Promise<unknown>
 }) {
   const [isNew] = useState(!value)
-  const { state, track } = useSaveState()
   return (
     <li>
-      <CardTitle state={state}>
-        <EditableText
-          className="prep-q"
-          value={value}
-          label="Question to ask them"
-          placeholder={isNew ? 'What do you want to ask?' : REMOVE_HINT}
-          singleLine
-          autoFocus={isNew && !value}
-          disabled={locked}
-          onSave={(text) => track(onSave(text))}
-          onEmpty={() => void onSave('')}
-        >
-          {(text) => text}
-        </EditableText>
-      </CardTitle>
-      <SaveAnnouncement state={state} />
+      <EditableText
+        className="prep-q boxed"
+        value={value}
+        label="Question to ask them"
+        placeholder={isNew ? 'What do you want to ask?' : REMOVE_HINT}
+        singleLine
+        autoFocus={isNew && !value}
+        disabled={!editing}
+        onSave={(text) => track(onSave(text))}
+        onEmpty={() => void onSave('')}
+      >
+        {(text) => text}
+      </EditableText>
     </li>
   )
 }
 
 /** Works like a flash card: closed, only the question; open, also the answer (the point to land, then a
- * sample) and what it rests on (`children`). Once open, both texts are edited in place. */
+ * sample) and what it rests on (`children`). The title only opens and closes it: its pencil turns both
+ * texts into fields, until Done is pressed or the card is closed, and shows the button that deletes it.
+ * A card added without a question yet stays in edit mode until it has one or is deleted. */
 function QuestionCard({
   open,
   onToggle,
@@ -252,6 +332,7 @@ function QuestionCard({
   locked,
   onSaveQuestion,
   onSaveAnswer,
+  onDelete,
   children,
 }: {
   open: boolean
@@ -261,53 +342,137 @@ function QuestionCard({
   /** The sheet's answer, which an emptied one goes back to; the user's own questions have none. */
   suggested?: string
   locked: boolean
-  /** Stores the question; an empty one is removed. */
   onSaveQuestion: (question: string) => Promise<unknown>
   onSaveAnswer: (answer: string) => Promise<unknown>
+  onDelete: () => Promise<unknown>
   children?: ReactNode
 }) {
   const [isNew] = useState(!question)
+  const [editMode, setEditMode] = useState(isNew)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const editing = editMode && open && !locked && !deleting
   const card = useRef<HTMLDetailsElement>(null)
   const { state, track } = useSaveState()
+  // Whether it has a question, also one typed just now, and the last save of its texts.
+  const named = useRef(!isNew)
+  const lastSave = useRef<Promise<unknown>>(Promise.resolve())
+  const focusOn = (text: string) => card.current?.querySelector<HTMLElement>(text)?.focus()
+
+  const saveQuestion = (text: string) => {
+    named.current = true
+    return (lastSave.current = track(onSaveQuestion(text)))
+  }
+  const saveAnswer = (text: string) => {
+    const save = onSaveAnswer(text)
+    // Without a question it is only kept here, so it does not show as saved.
+    return (lastSave.current = named.current ? track(save) : save)
+  }
+  const edit = () => {
+    flushSync(() => setEditMode(true))
+    focusOn('.prep-answer')
+  }
+  const done = () => {
+    if (named.current) return setEditMode(false)
+    // The text just left is rendered anew.
+    flushSync(() => setEditMode(true))
+    focusOn('.prep-q')
+  }
+  const del = () => {
+    leaveText()
+    if ((named.current || answer) && !window.confirm('Delete this question and its answer?')) return
+    setDeleting(true)
+    setError(null)
+    // After a save under way, which would bring it back.
+    track(lastSave.current.catch(() => {}).then(onDelete)).catch((e) => {
+      setError(describeError(e))
+      setDeleting(false)
+    })
+  }
   return (
-    <details ref={card} className="prep-card" open={open} onToggle={onToggle}>
+    <details
+      ref={card}
+      className={`prep-card${editing ? ' editing' : ''}`}
+      open={open}
+      onToggle={(e) => {
+        if (!e.currentTarget.open && named.current) setEditMode(false)
+        onToggle(e)
+      }}
+    >
       <summary>
-        <CardTitle state={state} editing={open && !locked}>
-          {open ? (
-            <EditableText
-              className="prep-q"
-              value={question}
-              label="Question they might ask"
-              placeholder={isNew ? 'What might they ask?' : REMOVE_HINT}
-              singleLine
-              autoFocus={isNew && !question}
-              disabled={locked}
-              onSave={(text) => track(onSaveQuestion(text))}
-              onEmpty={() => void onSaveQuestion('')}
-              onEnter={() => card.current?.querySelector<HTMLElement>('.prep-answer')?.focus()}
-            >
-              {(text) => text}
-            </EditableText>
-          ) : (
-            <span className="prep-q">{question}</span>
-          )}
-        </CardTitle>
+        <span
+          className="prep-card-main prep-card-title"
+          // Clicks and spaces are for the text being edited, not for closing the card.
+          onClick={editing ? (e) => e.preventDefault() : undefined}
+          onKeyUp={editing ? (e) => e.key === ' ' && e.preventDefault() : undefined}
+        >
+          <EditableText
+            className="prep-q boxed"
+            value={question}
+            label="Question they might ask"
+            placeholder="What might they ask?"
+            singleLine
+            autoFocus={isNew && !question}
+            disabled={!editing}
+            onSave={saveQuestion}
+            // It keeps the question it had.
+            onEmpty={() => {}}
+            onEnter={() => focusOn('.prep-answer')}
+          >
+            {(text) => text}
+          </EditableText>
+        </span>
         <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
       </summary>
       <div className="prep-card-body">
         <SaveAnnouncement state={state} />
         <EditableText
-          className="prep-answer"
+          className="prep-answer boxed"
           value={answer}
           fallback={suggested}
           label={`Your answer to: ${question || 'your question'}`}
-          placeholder={suggested ? 'Write your own answer, or leave it empty to get the suggested one back' : 'Write your answer'}
-          disabled={locked}
-          onSave={(text) => track(onSaveAnswer(text))}
+          placeholder={
+            !editing
+              ? 'No answer yet'
+              : suggested
+                ? 'Write your own answer, or leave it empty to get the suggested one back'
+                : 'Write your answer'
+          }
+          disabled={!editing}
+          onSave={saveAnswer}
         >
           {(text) => <PrepAnswer text={text} own={!suggested || text !== suggested} />}
         </EditableText>
-        {children}
+        {error && (
+          <p className="error" role="alert">
+            Not deleted: {error}
+          </p>
+        )}
+        <div className="prep-foot">
+          {children}
+          {editing && (
+            <button
+              type="button"
+              className="icon-button prep-edit prep-delete"
+              // As for Done: the focus stays until the click.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={del}
+              title="Delete"
+              aria-label={`Delete the question: ${question}`}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          )}
+          {!locked && (
+            <EditToggle
+              editing={editing}
+              state={state}
+              label={`Edit the question and answer: ${question}`}
+              onEdit={edit}
+              onDone={done}
+            />
+          )}
+        </div>
       </div>
     </details>
   )

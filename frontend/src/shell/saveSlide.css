@@ -18,7 +18,7 @@
   }
 }
 
-/* Level with the title's first line (`--save-line`: its height, where the title sets its own). */
+/* Level with the title's first line. */
 .save-slide-mark {
   position: absolute;
   top: 0;
@@ -26,7 +26,7 @@
   display: grid;
   place-items: center;
   width: 17px;
-  height: var(--save-line, 1lh);
+  height: 1lh;
 
   > * {
     grid-area: 1 / 1;
