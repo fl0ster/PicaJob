@@ -4,6 +4,7 @@ import { type WorkMode, WORK_MODES } from './api.ts'
 /** Remote / Hybrid / Office as icons, each named in its tooltip. */
 export default function WorkModeSwitch({
   value,
+  original = null,
   onPick,
   titleOf = (_key, label) => label,
   disabled,
@@ -11,6 +12,8 @@ export default function WorkModeSwitch({
   className = '',
 }: {
   value: WorkMode | null
+  /** The mode it was before it was changed, marked with a dot. */
+  original?: WorkMode | null
   onPick: (mode: WorkMode) => void
   /** The tooltip of a mode. */
   titleOf?: (key: WorkMode, label: string) => string
@@ -35,12 +38,13 @@ export default function WorkModeSwitch({
             role="radio"
             className={value === m.key ? 'tab active' : 'tab'}
             aria-checked={value === m.key}
-            aria-label={m.label}
+            aria-label={original === m.key ? `${m.label} (original)` : m.label}
             onClick={() => onPick(m.key)}
             disabled={disabled}
             title={titleOf(m.key, m.label)}
           >
             <Icon size={16} aria-hidden="true" />
+            {original === m.key && <span className="app-work-mode-original" aria-hidden="true" />}
           </button>
         )
       })}

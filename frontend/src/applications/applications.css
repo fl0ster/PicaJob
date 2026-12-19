@@ -384,8 +384,20 @@
   .tab {
     display: grid;
     place-items: center;
+    position: relative;
     padding: 6px 14px;
   }
+}
+/* Beside the icon, in the tab's padding: the tab keeps its width. */
+.app-work-mode-original {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  translate: 0 -50%;
 }
 .app-salary-form {
   display: flex;
