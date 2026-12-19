@@ -23,6 +23,8 @@ type Props = {
   onSaved?: (note: JournalNote) => void
   /** The text box, to send the user to; empty while the day is logged. */
   field?: RefObject<HTMLTextAreaElement | null>
+  /** The notes of the day, shown once it is logged; for where they don't stand below anyway. */
+  notes?: JournalNote[]
 }
 
 /**
@@ -30,7 +32,7 @@ type Props = {
  * the suggestions and the text (Ctrl/⌘ + Enter saves). A logged day is one line saying so, which
  * can be added to.
  */
-export default function JournalComposer({ role, logged, day, onDayChange, onSaved, field }: Props) {
+export default function JournalComposer({ role, logged, day, onDayChange, onSaved, field, notes = [] }: Props) {
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<string[]>([])
   /** The logged day more is being added to. */
@@ -123,6 +125,13 @@ export default function JournalComposer({ role, logged, day, onDayChange, onSave
       <span className="sr-only" role="status">
         {fresh === day && done ? 'Saved to your journal' : ''}
       </span>
+      {done && notes.length > 0 && (
+        <div className="journal-composer-logged">
+          {notes.map((note) => (
+            <p key={note.id}>{note.body}</p>
+          ))}
+        </div>
+      )}
       {!done && (
         <>
           {suggestions.length > 0 ? (

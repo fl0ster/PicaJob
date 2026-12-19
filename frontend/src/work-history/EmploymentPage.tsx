@@ -1,4 +1,4 @@
-import { BellRing } from 'lucide-react'
+import { BellRing, Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import '../interviews/interviews.css'
 import '../companies/tags.css'
@@ -9,7 +9,7 @@ import { openOnClick } from '../shell/openOnClick.ts'
 import { useDetailScroll } from '../shell/useDetailScroll.ts'
 import './work-history.css'
 import './journal.css'
-import { daysAgo, isCurrentPosition, type WorkHistoryEntry } from './api.ts'
+import { daysAgo, isCurrentPosition, today, type WorkHistoryEntry } from './api.ts'
 import { asDate, byDay, lastDay, loggedDays, rhythm, shortDay } from './journalDays.ts'
 import { useJournal, useWorkHistory } from './queries.ts'
 import { Organisation } from './EntryDetail.tsx'
@@ -62,7 +62,8 @@ export default function EmploymentPage({ detailId = null, noteId = null, onOpen,
       const focus = noteId != null && /^\d+$/.test(noteId) ? Number(noteId) : null
       return (
         <>
-          <JournalView key={open.id} role={open} focusNoteId={focus} onOpenCompany={setCompanyId} onBack={onBack} />
+          {/* Each note opened by a link starts anew, at that note. */}
+          <JournalView key={`${open.id}/${focus ?? ''}`} role={open} focusNoteId={focus} onOpenCompany={setCompanyId} onBack={onBack} />
           {companyDialog}
         </>
       )
@@ -101,8 +102,8 @@ export default function EmploymentPage({ detailId = null, noteId = null, onOpen,
   )
 }
 
-/** How many of the latest logged days a card shows. */
-const LATEST = 3
+/** How many earlier logged days a card lists, at most: it shows as many as there is room for. */
+const LATEST = 8
 
 function JournalCard({
   role,
@@ -118,7 +119,8 @@ function JournalCard({
   const notes = useJournal(role.id).data?.entries
   const logged = loggedDays(role, notes)
   const steady = rhythm(role, logged)
-  const latest = byDay(notes ?? []).slice(0, LATEST)
+  // Today's notes stand in the box beside them.
+  const latest = byDay(notes ?? []).filter((d) => d.day !== today()).slice(0, LATEST)
 
   return (
     <article
@@ -154,20 +156,38 @@ function JournalCard({
         </div>
         <CardOpenButton label={`Open the journal of ${role.role}`} onOpen={onOpen} />
       </header>
-      <JournalComposer role={role} logged={logged} day={day} onDayChange={setDay} />
-      {latest.length > 0 && (
-        <ol className="journal-latest" aria-label={`Latest days in the journal of ${role.role}`}>
-          {latest.map(({ day: logDay, notes: [note, ...more] }) => (
-            <li key={logDay}>
-              <a href={`${pageHref('employment', role.id)}/${note.id}`}>
-                <time dateTime={logDay}>{shortDay(logDay)}</time>
-                <span>{note.body}</span>
-                {more.length > 0 && <small>and {more.length} more</small>}
-              </a>
-            </li>
-          ))}
-        </ol>
-      )}
+      <div className="iv-card-body">
+        {/* First in the document, so it comes first on phones and to screen readers. */}
+        <JournalComposer
+          role={role}
+          logged={logged}
+          day={day}
+          onDayChange={setDay}
+          notes={notes?.filter((n) => n.logged_on === day)}
+        />
+        {(notes ? latest.length > 0 : role.journal_count > 0) && (
+          <div className="iv-card-side">
+            <div className="iv-stepper-wrap">
+              <ol className="iv-stepper cut-bottom" aria-label={`Earlier days in the journal of ${role.role}`}>
+                {latest.map(({ day: logDay, notes: [note, ...more] }) => (
+                  <li key={logDay} className="iv-step is-held is-done">
+                    <span className="iv-step-dot" aria-hidden="true">
+                      <Check size={12} strokeWidth={3} />
+                    </span>
+                    <a className="iv-step-label" href={`${pageHref('employment', role.id)}/${note.id}`}>
+                      <time className="iv-step-name" dateTime={logDay}>
+                        {shortDay(logDay)}
+                      </time>
+                      <span className="journal-log">{note.body}</span>
+                      {more.length > 0 && <small>and {more.length} more</small>}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
+      </div>
     </article>
   )
 }

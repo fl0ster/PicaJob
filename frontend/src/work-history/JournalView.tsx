@@ -25,8 +25,8 @@ const POLL_INTERVAL = 2_000
 const WEEKS = 6
 
 const PANES = [
-  { key: 'notes', label: 'Notes' },
   { key: 'summary', label: 'Summary' },
+  { key: 'notes', label: 'Notes' },
 ] as const
 type Pane = (typeof PANES)[number]['key']
 
@@ -93,7 +93,8 @@ export default function JournalView({
   }, [refreshing])
 
   const id = useId()
-  const [pane, setPane] = useState<Pane>('notes')
+  // The notes when a link leads to one of them, and while there is nothing to sum up yet.
+  const [pane, setPane] = useState<Pane>(focusNoteId != null || role.journal_count === 0 ? 'notes' : 'summary')
   const [weeks, setWeeks] = useState(WEEKS)
   const [day, setDay] = useState(() => lastDay(role))
   const [freshNoteId, setFreshNoteId] = useState<number | null>(null)
@@ -213,7 +214,11 @@ export default function JournalView({
               {pane === 'summary' && (
                 <div className="journal-pane" role="tabpanel" aria-labelledby={`${id}-summary`}>
                   {loadError}
-                  {journal && <JournalSummary journal={journal} paused={paused} onShowMonth={goTo} />}
+                  {journal ? (
+                    <JournalSummary journal={journal} paused={paused} onShowMonth={goTo} />
+                  ) : (
+                    !error && <LoadingState />
+                  )}
                 </div>
               )}
             </section>
