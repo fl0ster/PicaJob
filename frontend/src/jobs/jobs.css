@@ -541,15 +541,14 @@
     max-width: calc(100vw - 16px);
     gap: 4px;
   }
-  .relevance-tip-says {
-    margin-top: 4px;
-  }
   .relevance-tip-explanation {
+    margin-top: 4px;
     color: var(--tip-strong);
     font-size: 13px;
     line-height: 1.5;
   }
   .relevance-tip-loading {
+    margin-top: 4px;
     font-style: italic;
   }
   /* Which job-matching settings the score was made with. */

@@ -7,7 +7,6 @@ import { useCompanyFilteredOut } from '../companies/tags.ts'
 import { GROWTH_REACH_LABELS } from '../candidate-profile/api.ts'
 import { WORK_MODES, type WorkMode } from '../applications/api.ts'
 import { useLlm } from '../llm/store.ts'
-import MagpieSays from '../mascot/MagpieSays.tsx'
 import { MODE_ICONS } from './workModeIcons.ts'
 
 /** How often a re-scored job is checked, in ms. */
@@ -407,13 +406,9 @@ export default function RelevanceMeter({
         <strong>{score}</strong>
         {basis && <span className="relevance-tip-basis">{excluded ? basis : `${basis} · set in Personal details`}</span>}
         {explained ? (
-          <MagpieSays compact bare className="relevance-tip-says">
-            <span className="relevance-tip-explanation">{explained}</span>
-          </MagpieSays>
+          <span className="relevance-tip-explanation">{explained}</span>
         ) : running ? (
-          <MagpieSays compact bare className="relevance-tip-says">
-            <span className="relevance-tip-loading">Working out why this job scored like this…</span>
-          </MagpieSays>
+          <span className="relevance-tip-loading">Working out why this job scored like this…</span>
         ) : error ? (
           <>
             <span className="relevance-tip-error">Could not explain the score: {error}</span>

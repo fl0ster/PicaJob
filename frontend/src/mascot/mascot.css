@@ -590,20 +590,6 @@
   }
 }
 
-/* In an ink popup, which is the bubble already. */
-.magpie-says.bare .magpie-says-bubble {
-  flex: 1;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-
-  &::before {
-    content: none;
-  }
-}
-
 /*
  * Error states: something failed to load. The stunned `error` bird on its rose `stage-danger` sky,
  * one per area however many loads failed. A retry is a "Try again" button under the messages; the bird itself isn't clickable.

@@ -177,11 +177,6 @@ function Usage() {
           </MagpieSays>
           <MagpieSays compact tip>They ask for these, and your record doesn’t show them.</MagpieSays>
           <MagpieSays compact>I wrote this from your work journal. Write your own to replace it.</MagpieSays>
-          <div style={{ width: 320, padding: '9px 12px', borderRadius: 8, background: 'var(--tip-bg)', color: 'var(--tip-strong)' }}>
-            <MagpieSays compact bare>
-              Your backend work matches most of what they ask for. Kubernetes is the one thing missing.
-            </MagpieSays>
-          </div>
         </div>
       </Level>
       <Level n={3} title="Illustration (large, dialogs and docs)">
