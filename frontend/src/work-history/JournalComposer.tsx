@@ -1,35 +1,62 @@
-import { Check, Plus, Send } from 'lucide-react'
-import { type FormEvent, type KeyboardEvent, useState } from 'react'
-import { composeNote, journalApi, today, type WorkHistoryEntry } from './api.ts'
+import { CircleCheck, Plus, Send } from 'lucide-react'
+import { type FormEvent, type KeyboardEvent, type RefObject, useRef, useState } from 'react'
+import DateTimePicker from '../shell/DateTimePicker.tsx'
+import { composeNote, isCurrentPosition, journalApi, type JournalNote, today, type WorkHistoryEntry } from './api.ts'
+import { lastDay, sayDay } from './journalDays.ts'
+import { addJournalNote } from './queries.ts'
+import SuggestionPills from './SuggestionPills.tsx'
+import WeekStrip from './WeekStrip.tsx'
+import './journal.css'
 
-/** A text box to log a new journal note on a position (Ctrl/⌘ + Enter saves). */
-export default function JournalComposer({
-  role,
-  onSaved,
-  compact = false,
-}: {
+/** Ways to begin, where there are no suggestions (yet): an empty box is the hardest to fill. */
+const OPENINGS = ['Finished', 'Solved', 'Decided', 'Learned', 'Helped']
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+type Props = {
   role: WorkHistoryEntry
-  onSaved?: () => void
-  /** On a card: the date picker stays hidden until asked for. */
-  compact?: boolean
-}) {
+  /** The days that have a note. */
+  logged: Set<string>
+  /** The day being logged; its holder may offer other ways to pick one. */
+  day: string
+  onDayChange: (day: string) => void
+  onSaved?: (note: JournalNote) => void
+  /** The text box, to send the user to; empty while the day is logged. */
+  field?: RefObject<HTMLTextAreaElement | null>
+}
+
+/**
+ * Logs a day's work on a position: the question, the week it belongs to (its days can be picked),
+ * the suggestions and the text (Ctrl/⌘ + Enter saves). A logged day is one line saying so, which
+ * can be added to.
+ */
+export default function JournalComposer({ role, logged, day, onDayChange, onSaved, field }: Props) {
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<string[]>([])
-  const [day, setDay] = useState('')
-  const [pickDay, setPickDay] = useState(!compact)
+  /** The logged day more is being added to. */
+  const [addingTo, setAddingTo] = useState<string | null>(null)
+  /** The day logged last, here and now. */
+  const [fresh, setFresh] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const id = `journal-note-${role.id}`
-  // On a card, the LLM's suggestions (drafted from the latest notes) toggle into the note.
-  const suggestions = compact ? role.journal_suggestions.slice(0, 3) : []
+  const ownField = useRef<HTMLTextAreaElement>(null)
+  const box = field ?? ownField
+
+  const id = `journal-text-${role.id}`
+  // They are drafted from what the user works on now.
+  const suggestions = isCurrentPosition(role) ? role.journal_suggestions.slice(0, 3) : []
   const body = composeNote(
     suggestions.filter((s) => picked.includes(s)),
     text,
   )
-  const toggle = (s: string) => {
-    setPicked((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]))
-    setSaved(false)
+  // What is already written is never hidden, whatever day is picked.
+  const done = logged.has(day) && addingTo !== day && !body
+  const said = sayDay(day)
+  const did = day === today() || said === 'yesterday' ? `work on ${said}` : `do on ${said}`
+
+  const begin = (opening: string) => {
+    setText((t) => (t.trim() ? `${t.trimEnd()}\n${opening} ` : `${opening} `))
+    box.current?.focus()
   }
 
   const submit = async (e?: FormEvent) => {
@@ -38,12 +65,13 @@ export default function JournalComposer({
     setSaving(true)
     setError(null)
     try {
-      await journalApi.add(role.id, body, day || undefined)
+      const note = await journalApi.add(role.id, body, day === today() ? undefined : day)
+      addJournalNote(role.id, note)
       setText('')
       setPicked([])
-      setDay('')
-      setSaved(true)
-      onSaved?.()
+      setAddingTo(null)
+      setFresh(day)
+      onSaved?.(note)
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -60,64 +88,90 @@ export default function JournalComposer({
 
   return (
     <form className="journal-composer" onSubmit={submit}>
-      <label htmlFor={id} className="sr-only">
-        Journal note for {role.role}
-      </label>
-      {suggestions.length > 0 && (
-        <div className="quick-log-pills" role="group" aria-label="Suggestions from your recent logs">
-          {suggestions.map((s) => {
-            const on = picked.includes(s)
-            return (
-              <button key={s} type="button" className="quick-log-pill" aria-pressed={on} onClick={() => toggle(s)}>
-                {on ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                {s}
-              </button>
-            )
-          })}
-        </div>
-      )}
-      <textarea
-        id={id}
-        rows={suggestions.length > 0 ? 4 : compact ? 6 : 3}
-        className={suggestions.length > 0 ? 'with-pills' : undefined}
-        value={text}
-        placeholder={
-          suggestions.length > 0
-            ? 'Anything else? Tasks, results, tools, decisions…'
-            : 'What did you work on? Tasks, results, tools, decisions…'
-        }
-        onChange={(e) => {
-          setText(e.target.value)
-          setSaved(false)
-        }}
-        onKeyDown={onKeyDown}
-        maxLength={10000}
-      />
-      <div className="journal-composer-row">
-        {pickDay ? (
-          <label className="journal-composer-day">
-            <span className="muted">Day</span>
-            <input
-              type="date"
-              value={day || today()}
-              min={role.date_start}
-              max={role.date_end && role.date_end < today() ? role.date_end : today()}
-              onChange={(e) => setDay(e.target.value)}
-            />
-          </label>
+      <div className="journal-composer-head">
+        {done ? (
+          <p className="journal-composer-title">
+            <CircleCheck size={20} aria-hidden="true" />
+            {capitalize(said)} is logged
+            <button
+              type="button"
+              className="small"
+              // Takes the focus over from the form that just went away.
+              autoFocus={fresh === day}
+              onClick={() => {
+                setAddingTo(day)
+                requestAnimationFrame(() => box.current?.focus())
+              }}
+            >
+              <Plus size={14} aria-hidden="true" /> Add more
+            </button>
+          </p>
         ) : (
-          <button type="button" className="link journal-composer-backdate" onClick={() => setPickDay(true)}>
-            Another day?
-          </button>
+          <label className="journal-composer-title" htmlFor={id}>
+            What {logged.has(day) && 'else '}did you {did}?
+          </label>
         )}
-        <span className="journal-composer-status muted" role="status">
-          {saved && !body ? 'Saved to your journal.' : ''}
-        </span>
-        <button type="submit" className="small" disabled={saving || !body} title="Ctrl/⌘ + Enter">
-          <Send size={14} aria-hidden="true" /> {saving ? 'Saving…' : 'Log it'}
-        </button>
+        <WeekStrip
+          start={role.date_start}
+          end={lastDay(role)}
+          logged={logged}
+          selected={day}
+          onPick={onDayChange}
+          fresh={fresh}
+        />
       </div>
-      {error && <p className="error">{error}</p>}
+      <span className="sr-only" role="status">
+        {fresh === day && done ? 'Saved to your journal' : ''}
+      </span>
+      {!done && (
+        <>
+          {suggestions.length > 0 ? (
+            <SuggestionPills
+              suggestions={suggestions}
+              picked={picked}
+              onToggle={(s) => setPicked((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]))}
+            />
+          ) : (
+            <div className="quick-log-pills" role="group" aria-label="Ways to begin">
+              {OPENINGS.map((opening) => (
+                <button key={opening} type="button" className="quick-log-pill" onClick={() => begin(opening)}>
+                  {opening}…
+                </button>
+              ))}
+            </div>
+          )}
+          <textarea
+            ref={box}
+            id={id}
+            rows={3}
+            value={text}
+            placeholder={
+              picked.length > 0 ? 'Anything else? Tasks, results, decisions…' : 'A line is enough. Tasks, results, decisions…'
+            }
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            maxLength={10000}
+          />
+          <div className="journal-composer-foot">
+            <DateTimePicker
+              dateOnly
+              label="Day to log"
+              value={day}
+              min={role.date_start}
+              max={lastDay(role)}
+              onChange={onDayChange}
+            />
+            <button type="submit" disabled={saving || !body} title="Ctrl/⌘ + Enter">
+              <Send size={14} aria-hidden="true" /> {saving ? 'Saving…' : 'Log it'}
+            </button>
+          </div>
+        </>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          Not saved: {error}
+        </p>
+      )}
     </form>
   )
 }

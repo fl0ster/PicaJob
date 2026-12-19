@@ -1,10 +1,10 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Check, ChevronRight, CircleCheck, Plus, Send } from 'lucide-react'
+import { ChevronRight, CircleCheck, Plus, Send } from 'lucide-react'
 import { addDays, composeNote, journalApi, today, type WorkHistoryEntry } from '../../work-history/api.ts'
+import SuggestionPills from '../../work-history/SuggestionPills.tsx'
+import WeekStrip from '../../work-history/WeekStrip.tsx'
 import { pageHref } from '../../shell/nav.ts'
 import { useLlmStatus } from '../../llm/store.ts'
-
-const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6
 
 /**
  * Quick daily check-in for the work journal of each position held now: the LLM's suggested
@@ -135,23 +135,7 @@ function QuickLogRow({ role, showRole }: { role: WorkHistoryEntry; showRole: boo
       {!done && (
         <form className="quick-log-form" onSubmit={submit}>
           {role.journal_suggestions.length > 0 && (
-            <div className="quick-log-pills" role="group" aria-label="Suggestions from your recent logs">
-              {role.journal_suggestions.slice(0, 3).map((s) => {
-                const on = picked.includes(s)
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    className="quick-log-pill"
-                    aria-pressed={on}
-                    onClick={() => toggle(s)}
-                  >
-                    {on ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                    {s}
-                  </button>
-                )
-              })}
-            </div>
+            <SuggestionPills suggestions={role.journal_suggestions.slice(0, 3)} picked={picked} onToggle={toggle} />
           )}
           <div className="quick-log-entry">
             <label htmlFor={inputId} className="sr-only">
@@ -177,38 +161,5 @@ function QuickLogRow({ role, showRole }: { role: WorkHistoryEntry; showRole: boo
         </form>
       )}
     </li>
-  )
-}
-
-/** The last seven days, ending today: which have a log, and the day being logged. */
-export function WeekStrip({ start, logged, selected }: { start: string; logged: Set<string>; selected: string }) {
-  const end = today()
-  const days = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6))
-  return (
-    <ol className="quick-log-week" aria-label="Your last seven days">
-      {days.map((d) => {
-        const date = new Date(`${d}T00:00:00`)
-        const before = d < start
-        const has = logged.has(d)
-        const weekend = isWeekend(date)
-        const name = date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
-        const state = before ? 'before this position' : has ? 'logged' : 'no log'
-        return (
-          <li
-            key={d}
-            className={`quick-log-weekday${has ? ' logged' : ''}${before ? ' before' : ''}${weekend && !has ? ' weekend' : ''}${d === selected ? ' selected' : ''}`}
-            aria-label={`${name}: ${state}`}
-            title={`${name}: ${state}`}
-          >
-            <span className="quick-log-weekday-name" aria-hidden="true">
-              {date.toLocaleDateString(undefined, { weekday: 'narrow' })}
-            </span>
-            <span className="quick-log-dot" aria-hidden="true">
-              {has && <Check size={10} strokeWidth={3} />}
-            </span>
-          </li>
-        )
-      })}
-    </ol>
   )
 }

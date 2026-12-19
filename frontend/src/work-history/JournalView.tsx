@@ -1,206 +1,51 @@
-import { ArrowLeft, Check, Pencil, ShieldAlert, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, BriefcaseBusiness } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import '../applications/applications.css'
 import '../jobs/jobs.css'
-import { pageHref } from '../shell/nav.ts'
-import { journalApi, type JournalMonth, type JournalNote, WORK_HISTORY_CHANGED, type WorkHistoryEntry } from './api.ts'
-import { setJournal, useJournal } from './queries.ts'
-import JournalComposer from './JournalComposer.tsx'
+import '../shell/sheet.css'
+import './journal.css'
 import { shortReason, useLlmStatus } from '../llm/store.ts'
-import EmptyState from '../mascot/EmptyState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
-import MagpieSays from '../mascot/MagpieSays.tsx'
+import Calendar from '../shell/Calendar.tsx'
+import LoadingState from '../shell/LoadingState.tsx'
+import { pageHref } from '../shell/nav.ts'
+import { journalApi, WORK_HISTORY_CHANGED, type WorkHistoryEntry } from './api.ts'
+import { Organisation } from './EntryDetail.tsx'
+import JournalComposer from './JournalComposer.tsx'
+import { lastDay, loggedDays, rhythm } from './journalDays.ts'
+import JournalNotes from './JournalNotes.tsx'
+import JournalSummary, { SkillPills } from './JournalSummary.tsx'
+import { setJournal, useJournal } from './queries.ts'
+import { formatMonth } from './timeline-model.ts'
 
 /** How often the view checks on a refresh running on the worker, in ms. */
 const POLL_INTERVAL = 2_000
 
-const monthTitle = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+/** How many weeks of notes show at first, and how many more each time. */
+const WEEKS = 6
 
-const dayLabel = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
-
-const monthOf = (iso: string) => `${iso.slice(0, 7)}-01`
-
-function Pills({ names, label }: { names: string[]; label: string }) {
-  if (names.length === 0) return null
-  return (
-    <ul className="job-tech journal-tech" aria-label={label}>
-      {names.map((name) => (
-        <li key={name} className="badge job-tech-pill">
-          {name}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-/** One raw note, editable in place; `focused` marks the note a link opened the journal at. */
-function Note({
-  roleId,
-  note,
-  focused,
-  onChanged,
-}: {
-  roleId: number
-  note: JournalNote
-  focused: boolean
-  onChanged: () => void
-}) {
-  const [editing, setEditing] = useState(false)
-  const [body, setBody] = useState(note.body)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      setEditing(false)
-      onChanged()
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <li id={`journal-note-${note.id}`} className={`journal-note${focused ? ' focused' : ''}`}>
-      <div className="journal-note-head">
-        <time dateTime={note.logged_on}>{dayLabel(note.logged_on)}</time>
-        {!editing && (
-          <span className="journal-note-actions">
-            <button
-              type="button"
-              className="journal-icon-button"
-              onClick={() => {
-                setBody(note.body)
-                setEditing(true)
-              }}
-              aria-label="Edit note"
-              title="Edit"
-            >
-              <Pencil size={13} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="journal-icon-button danger"
-              disabled={busy}
-              onClick={() => {
-                if (window.confirm('Delete this note? Its month will be summarised again without it.'))
-                  void run(() => journalApi.remove(roleId, note.id))
-              }}
-              aria-label="Delete note"
-              title="Delete"
-            >
-              <Trash2 size={13} aria-hidden="true" />
-            </button>
-          </span>
-        )}
-      </div>
-      {editing ? (
-        <div className="journal-note-edit">
-          <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} maxLength={10000} />
-          <span className="journal-note-actions">
-            <button
-              type="button"
-              className="small"
-              disabled={busy || !body.trim() || body.trim() === note.body}
-              onClick={() => void run(() => journalApi.update(roleId, note.id, { body: body.trim() }))}
-            >
-              <Check size={14} aria-hidden="true" /> Save
-            </button>
-            <button type="button" className="secondary small" disabled={busy} onClick={() => setEditing(false)}>
-              <X size={14} aria-hidden="true" /> Cancel
-            </button>
-          </span>
-        </div>
-      ) : (
-        <p className="journal-note-body">{note.body}</p>
-      )}
-      {error && <p className="error">{error}</p>}
-    </li>
-  )
-}
-
-/** A month: the polished log on top, the raw notes it was built from below. */
-function Month({
-  roleId,
-  month,
-  notes,
-  refreshing,
-  focusNoteId,
-  onChanged,
-}: {
-  roleId: number
-  month: JournalMonth
-  notes: JournalNote[]
-  refreshing: boolean
-  focusNoteId: number | null
-  onChanged: () => void
-}) {
-  const holdsFocus = notes.some((n) => n.id === focusNoteId)
-  return (
-    <section className="journal-month" aria-labelledby={`journal-month-${month.month}`}>
-      <h3 id={`journal-month-${month.month}`}>{monthTitle(month.month)}</h3>
-      <div className="journal-summary">
-        {month.summary ? (
-          <>
-            <p>{month.summary}</p>
-            {month.accomplishments.length > 0 && (
-              <ul className="journal-accomplishments">
-                {month.accomplishments.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            )}
-            <Pills names={month.tech} label={`Skills in ${monthTitle(month.month)}`} />
-            {month.stale && !refreshing && <p className="journal-hint muted">Notes changed since this summary.</p>}
-            {month.failed && (
-              <p className="journal-hint muted">
-                <ShieldAlert size={13} aria-hidden="true" /> The summary of your latest notes did not pass the
-                truthfulness check, so the previous one is kept. It will be tried again once you add or edit a note
-                this month.
-              </p>
-            )}
-          </>
-        ) : month.failed ? (
-          <p className="journal-hint muted">
-            <ShieldAlert size={13} aria-hidden="true" /> No summary of these notes passed the truthfulness check. It
-            will be tried again once you add or edit a note this month.
-          </p>
-        ) : (
-          <p className="muted">{refreshing ? 'Summarising…' : 'Not summarised yet.'}</p>
-        )}
-      </div>
-      <details className="journal-notes" open={!month.summary || holdsFocus}>
-        <summary>
-          Your notes <span className="muted">({notes.length})</span>
-        </summary>
-        <ul>
-          {notes.map((note) => (
-            <Note key={note.id} roleId={roleId} note={note} focused={note.id === focusNoteId} onChanged={onChanged} />
-          ))}
-        </ul>
-      </details>
-    </section>
-  )
-}
+const PANES = [
+  { key: 'notes', label: 'Notes' },
+  { key: 'summary', label: 'Summary' },
+] as const
+type Pane = (typeof PANES)[number]['key']
 
 /**
  * The work journal of a position: the notes logged on it (kept as written) and the truthful,
  * polished monthly log and description the LLM builds from them. Whatever is out of date is
- * regenerated on the worker when the journal is opened.
+ * regenerated on the worker when the journal is opened. Laid out like the application view: the
+ * notes and what is built from them on the sheet, the days logged and the skills left of it.
  */
 export default function JournalView({
   role,
   focusNoteId = null,
+  onOpenCompany,
   onBack,
 }: {
   role: WorkHistoryEntry
   /** A note to scroll to and highlight (cited by an interview prep sheet). */
   focusNoteId?: number | null
+  onOpenCompany: (companyId: string) => void
   onBack: () => void
 }) {
   const roleId = role.id
@@ -247,106 +92,155 @@ export default function JournalView({
     wasRefreshing.current = refreshing
   }, [refreshing])
 
-  // Opened at a note (a prep sheet's citation): bring it into view once it is on the page.
-  const hasFocusNote = journal?.entries.some((n) => n.id === focusNoteId) ?? false
-  useEffect(() => {
-    if (!hasFocusNote) return
-    document.getElementById(`journal-note-${focusNoteId}`)?.scrollIntoView({ block: 'center' })
-  }, [hasFocusNote, focusNoteId])
+  const id = useId()
+  const [pane, setPane] = useState<Pane>('notes')
+  const [weeks, setWeeks] = useState(WEEKS)
+  const [day, setDay] = useState(() => lastDay(role))
+  const [freshNoteId, setFreshNoteId] = useState<number | null>(null)
+  /** The logged day picked last in the calendar, to bring its notes into view. */
+  const [target, setTarget] = useState<{ day: string } | null>(null)
+  const textBox = useRef<HTMLTextAreaElement>(null)
 
-  const overrides = [journal?.context_overridden && 'description', journal?.tech_overridden && 'skills'].filter(
-    Boolean,
+  const logged = loggedDays(role, journal?.entries)
+  const steady = rhythm(role, logged)
+
+  /** From the calendar: to the day's notes or, as it has none, to writing one. */
+  const goTo = (picked: string) => {
+    setPane('notes')
+    setDay(picked)
+    if (logged.has(picked)) setTarget({ day: picked })
+    else
+      requestAnimationFrame(() => {
+        textBox.current?.focus({ preventScroll: true })
+        textBox.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      })
+  }
+
+  const loadError = (
+    <ErrorState
+      errors={error && `Could not load the journal: ${error}`}
+      onRetry={() => {
+        setRefreshError(null)
+        void load()
+      }}
+      variant={journal ? 'inline' : 'page'}
+    />
   )
-  const notesOf = (month: string) => journal?.entries.filter((n) => monthOf(n.logged_on) === month) ?? []
-  const period = `${new Date(`${role.date_start}T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })} – ${
-    role.date_end
-      ? new Date(`${role.date_end}T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
-      : 'present'
-  }`
 
   return (
     <article className="detail-view journal-view" aria-labelledby={`journal-${roleId}`}>
       <button type="button" className="secondary small detail-back" onClick={onBack}>
-        <ArrowLeft size={15} aria-hidden="true" /> Back to employment
+        <ArrowLeft size={15} aria-hidden="true" /> Back to journals
       </button>
 
-      <div className="detail-card journal-card">
+      <div className="detail-card">
         <header className="journal-head">
-          <h2 id={`journal-${roleId}`}>{role.role}</h2>
-          <p className="muted">
-            {role.employer} · {period}
-          </p>
+          <div>
+            <h2 id={`journal-${roleId}`}>{role.role}</h2>
+            <div className="wh-meta">
+              <Organisation entry={role} onOpenCompany={onOpenCompany} />
+              <span>
+                {formatMonth(role.date_start)} – {role.date_end ? formatMonth(role.date_end) : 'present'}
+              </span>
+            </div>
+          </div>
+          <a className="button secondary" href={pageHref('work-history', roleId)}>
+            <BriefcaseBusiness size={14} aria-hidden="true" /> Career entry
+          </a>
         </header>
 
-        <JournalComposer role={role} onSaved={() => void load()} />
+        <div className="app-detail">
+          <div className="app-main">
+            <section className="sheet app-sheet" aria-label="Journal">
+              <header className="sheet-head">
+                <div className="sheet-tabs">
+                  <div className="segmented" role="tablist" aria-label="Journal">
+                    {PANES.map((p) => (
+                      <button
+                        key={p.key}
+                        type="button"
+                        role="tab"
+                        id={`${id}-${p.key}`}
+                        className={p.key === pane ? 'tab active' : 'tab'}
+                        aria-selected={p.key === pane}
+                        onClick={() => setPane(p.key)}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="journal-progress" role="status">
+                  {refreshing && (
+                    <>
+                      <span className="spinner" aria-hidden="true" /> Summarising your notes…
+                    </>
+                  )}
+                </p>
+              </header>
 
-        <ErrorState
-          errors={error && `Could not load the journal: ${error}`}
-          onRetry={() => {
-            setRefreshError(null)
-            void load()
-          }}
-          variant={journal ? 'inline' : 'page'}
-        />
-        {paused && journal?.stale && <p className="journal-hint muted">Summaries wait for new notes: {paused}.</p>}
-        {refreshing && (
-          <p className="journal-progress" role="status">
-            <span className="spinner" aria-hidden="true" /> Summarising your notes…
-          </p>
-        )}
-        {journal && journal.warnings.length > 0 && (
-          <ul className="journal-warnings" role="status">
-            {journal.warnings.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
-        )}
-
-        {journal?.context_failed && !refreshing && journal.warnings.length === 0 && (
-          <p className="journal-hint muted">
-            <ShieldAlert size={13} aria-hidden="true" /> No role description could be built from these
-            notes{journal.journal_context ? ', so the previous one is kept' : ''}. It will be tried again
-            once your notes change.
-          </p>
-        )}
-
-        {journal && journal.entries.length === 0 && (
-          <EmptyState className="journal-empty">
-            No notes yet. Log what you work on as often as you like; each month is turned into a polished, truthful
-            career log, and those into this role's description for your CVs.
-          </EmptyState>
-        )}
-
-        {journal && (journal.journal_context || journal.journal_tech.length > 0) && (
-          <section className="journal-context" aria-labelledby={`journal-context-${roleId}`}>
-            <h3 id={`journal-context-${roleId}`}>Role description from your journal</h3>
-            {journal.journal_context && <p>{journal.journal_context}</p>}
-            <Pills names={journal.journal_tech} label="Skills from your journal" />
-            <MagpieSays compact>
-              I built this only from your notes and checked it against them.{' '}
-              {overrides.length > 0 ? (
-                <>
-                  Overridden by your own {overrides.join(' and ')} in{' '}
-                  <a href={pageHref('work-history', roleId)}>My Career</a>; clear it there to use the journal's version.
-                </>
-              ) : (
-                'It goes into your CVs and work history while you have not written your own.'
+              {/* Kept mounted while the summary shows, so a note being written survives. */}
+              <div hidden={pane !== 'notes'} className="journal-pane" role="tabpanel" aria-labelledby={`${id}-notes`}>
+                <div className="journal-card journal-today">
+                  <JournalComposer
+                    role={role}
+                    logged={logged}
+                    day={day}
+                    onDayChange={setDay}
+                    field={textBox}
+                    onSaved={(note) => {
+                      setFreshNoteId(note.id)
+                      void load()
+                    }}
+                  />
+                </div>
+                {loadError}
+                {journal ? (
+                  <JournalNotes
+                    roleId={roleId}
+                    notes={journal.entries}
+                    weeks={weeks}
+                    onMore={() => setWeeks((n) => n + WEEKS)}
+                    focusNoteId={focusNoteId}
+                    freshNoteId={freshNoteId}
+                    target={target}
+                    onChanged={() => void load()}
+                  />
+                ) : (
+                  !error && <LoadingState />
+                )}
+              </div>
+              {pane === 'summary' && (
+                <div className="journal-pane" role="tabpanel" aria-labelledby={`${id}-summary`}>
+                  {loadError}
+                  {journal && <JournalSummary journal={journal} paused={paused} onShowMonth={goTo} />}
+                </div>
               )}
-            </MagpieSays>
-          </section>
-        )}
+            </section>
+          </div>
 
-        {journal?.months.map((month) => (
-          <Month
-            key={month.month}
-            roleId={roleId}
-            month={month}
-            notes={notesOf(month.month)}
-            refreshing={refreshing}
-            focusNoteId={focusNoteId}
-            onChanged={() => void load()}
-          />
-        ))}
+          <aside className="app-side journal-side" aria-label="Days and skills">
+            <section className="app-section" aria-labelledby={`${id}-days`}>
+              <h3 id={`${id}-days`}>Days logged</h3>
+              <Calendar
+                inline
+                value={day}
+                min={role.date_start}
+                max={lastDay(role)}
+                marked={logged}
+                markedLabel="logged"
+                onPick={goTo}
+              />
+              {steady && <p className="journal-rhythm">{steady}</p>}
+            </section>
+            {journal && journal.journal_tech.length > 0 && (
+              <section className="app-section" aria-labelledby={`${id}-skills`}>
+                <h3 id={`${id}-skills`}>Skills</h3>
+                <SkillPills names={journal.journal_tech} label="Skills from your journal" />
+              </section>
+            )}
+          </aside>
+        </div>
       </div>
     </article>
   )

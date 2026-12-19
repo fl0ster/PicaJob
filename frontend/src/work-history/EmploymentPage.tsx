@@ -3,21 +3,21 @@ import { useEffect, useState } from 'react'
 import '../interviews/interviews.css'
 import '../companies/tags.css'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
-import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
-import type { Crumb } from '../shell/nav.ts'
+import { type Crumb, pageHref } from '../shell/nav.ts'
 import { CardOpenButton } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
 import { useDetailScroll } from '../shell/useDetailScroll.ts'
 import './work-history.css'
+import './journal.css'
 import { daysAgo, isCurrentPosition, type WorkHistoryEntry } from './api.ts'
+import { asDate, byDay, lastDay, loggedDays, rhythm, shortDay } from './journalDays.ts'
 import { useJournal, useWorkHistory } from './queries.ts'
+import { Organisation } from './EntryDetail.tsx'
 import JournalComposer from './JournalComposer.tsx'
 import JournalView from './JournalView.tsx'
-import '../dashboard/dashboard.css'
 import EmptyState from '../mascot/EmptyState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
-
 
 type Props = {
   /** The position whose journal is open (`#/employment/<id>`). */
@@ -30,7 +30,7 @@ type Props = {
 }
 
 /** The positions currently held, one card each (styled like the interview cards), each with
- * its work journal: a box to log a note, and the full journal a click on the card away. */
+ * its work journal: its day to log and the latest ones, and the full journal a click on the card away. */
 export default function EmploymentPage({ detailId = null, noteId = null, onOpen, onBack, onCrumbsChange }: Props) {
   const query = useWorkHistory()
   const entries = query.data ?? null
@@ -42,7 +42,7 @@ export default function EmploymentPage({ detailId = null, noteId = null, onOpen,
 
   const crumb = open?.role
   useEffect(() => {
-    onCrumbsChange(crumb ? [{ label: crumb, heading: `${crumb} · journal` }] : [])
+    onCrumbsChange(crumb ? [{ label: crumb }] : [])
   }, [crumb, onCrumbsChange])
   useEffect(() => () => onCrumbsChange([]), [onCrumbsChange])
 
@@ -53,118 +53,121 @@ export default function EmploymentPage({ detailId = null, noteId = null, onOpen,
     return <LoadingState variant="detail" />
   }
 
+  const companyDialog = companyId != null && (
+    <CompanyDialog key={companyId} companyId={companyId} onClose={() => setCompanyId(null)} />
+  )
+
   if (openId != null) {
     if (open) {
       const focus = noteId != null && /^\d+$/.test(noteId) ? Number(noteId) : null
-      return <JournalView key={open.id} role={open} focusNoteId={focus} onBack={onBack} />
+      return (
+        <>
+          <JournalView key={open.id} role={open} focusNoteId={focus} onOpenCompany={setCompanyId} onBack={onBack} />
+          {companyDialog}
+        </>
+      )
     }
     return (
       <p className="muted">
         This position no longer exists.{' '}
         <button type="button" className="secondary small" onClick={onBack}>
-          Back to employment
+          Back to journals
         </button>
       </p>
     )
   }
 
   const current = entries.filter(isCurrentPosition)
-  if (current.length === 0) return (
+  if (current.length === 0) {
+    return (
       <EmptyState>
         No current position to keep a journal for. Accept an offer, or add a role without an end date in My Career, and it
         shows up here.
       </EmptyState>
     )
+  }
 
   return (
     <>
       <ul className="iv-grid">
-        {current.map((e) => (
-          <li key={e.id}>
-            <article
-              className={`iv-card employment-card clickable-card${e.journal_overdue ? ' overdue' : ''}`}
-              onClick={openOnClick(() => onOpen(e.id))}
-            >
-              <header className="iv-card-head">
-                <div className="iv-card-title">
-                  <h3 className="employment-role item-title">{e.role}</h3>
-                  <div className="iv-card-meta">
-                    {e.company_id != null ? (
-                      <CompanyTagBadge
-                        companyId={e.company_id}
-                        tag={e.company_tag}
-                        name={e.employer}
-                        onOpenCompany={setCompanyId}
-                      />
-                    ) : (
-                      <span>{e.employer}</span>
-                    )}
-                  </div>
-                </div>
-                <CardOpenButton label={`Open the journal of ${e.role}`} onOpen={() => onOpen(e.id)} />
-              </header>
-              <div className="iv-card-body">
-                <div className="iv-card-side">
-                  {e.journal_overdue && (
-                    <span className="employment-journal-due" title="No journal note for a week or more">
-                      <BellRing size={14} aria-hidden="true" />
-                      {e.last_journal_on ? (
-                        <span>
-                          Last entry{' '}
-                          <time
-                            dateTime={e.last_journal_on}
-                            title={new Date(`${e.last_journal_on}T00:00:00`).toLocaleDateString(undefined, {
-                              dateStyle: 'full',
-                            })}
-                          >
-                            {daysAgo(e.last_journal_on)}
-                          </time>
-                        </span>
-                      ) : (
-                        <span>No journal entries yet</span>
-                      )}
-                    </span>
-                  )}
-                  <JournalTimeline role={e} />
-                </div>
-                <JournalComposer role={e} compact />
-              </div>
-            </article>
+        {current.map((role) => (
+          <li key={role.id}>
+            <JournalCard role={role} onOpen={() => onOpen(role.id)} onOpenCompany={setCompanyId} />
           </li>
         ))}
       </ul>
-      {companyId != null && (
-        <CompanyDialog key={companyId} companyId={companyId} onClose={() => setCompanyId(null)} />
-      )}
+      {companyDialog}
     </>
   )
 }
 
-/** The latest notes of a position, newest first, as a timeline down the card's left column;
- * it follows the composer's height and fades out where it is cut off. */
-function JournalTimeline({ role }: { role: WorkHistoryEntry }) {
-  const journal = useJournal(role.id)
-  // A journal that fails to load shows as empty.
-  const notes = journal.data ? journal.data.entries.slice(0, 8) : journal.isError ? [] : null
+/** How many of the latest logged days a card shows. */
+const LATEST = 3
 
-  if (!notes) return null
-  if (notes.length === 0) return <p className="muted employment-log-empty">Nothing logged yet.</p>
+function JournalCard({
+  role,
+  onOpen,
+  onOpenCompany,
+}: {
+  role: WorkHistoryEntry
+  onOpen: () => void
+  onOpenCompany: (companyId: string) => void
+}) {
+  const [day, setDay] = useState(() => lastDay(role))
+  // A journal that fails to load shows no notes; logging works all the same.
+  const notes = useJournal(role.id).data?.entries
+  const logged = loggedDays(role, notes)
+  const steady = rhythm(role, logged)
+  const latest = byDay(notes ?? []).slice(0, LATEST)
+
   return (
-    <div className="employment-log-wrap">
-      <ol className="employment-log" aria-label={`Latest journal notes for ${role.role}`}>
-        {notes.map((n) => (
-          <li key={n.id} className="employment-log-item">
-            <time
-              className="employment-log-when"
-              dateTime={n.logged_on}
-              title={new Date(`${n.logged_on}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })}
-            >
-              {daysAgo(n.logged_on)}
-            </time>
-            <span className="employment-log-body">{n.body}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <article
+      className={`iv-card journal-overview clickable-card${role.journal_overdue ? ' overdue' : ''}`}
+      onClick={openOnClick(onOpen)}
+    >
+      <header className="iv-card-head">
+        <div className="iv-card-title">
+          <h3 className="employment-role item-title">{role.role}</h3>
+          <div className="iv-card-meta">
+            <Organisation entry={role} onOpenCompany={onOpenCompany} />
+            {role.journal_overdue ? (
+              <span className="journal-due" title="No journal note for a week or more">
+                <BellRing size={14} aria-hidden="true" />
+                {role.last_journal_on ? (
+                  <span>
+                    Last entry{' '}
+                    <time
+                      dateTime={role.last_journal_on}
+                      title={asDate(role.last_journal_on).toLocaleDateString(undefined, { dateStyle: 'full' })}
+                    >
+                      {daysAgo(role.last_journal_on)}
+                    </time>
+                  </span>
+                ) : (
+                  <span>No journal entries yet</span>
+                )}
+              </span>
+            ) : (
+              steady && <span>{steady}</span>
+            )}
+          </div>
+        </div>
+        <CardOpenButton label={`Open the journal of ${role.role}`} onOpen={onOpen} />
+      </header>
+      <JournalComposer role={role} logged={logged} day={day} onDayChange={setDay} />
+      {latest.length > 0 && (
+        <ol className="journal-latest" aria-label={`Latest days in the journal of ${role.role}`}>
+          {latest.map(({ day: logDay, notes: [note, ...more] }) => (
+            <li key={logDay}>
+              <a href={`${pageHref('employment', role.id)}/${note.id}`}>
+                <time dateTime={logDay}>{shortDay(logDay)}</time>
+                <span>{note.body}</span>
+                {more.length > 0 && <small>and {more.length} more</small>}
+              </a>
+            </li>
+          ))}
+        </ol>
+      )}
+    </article>
   )
 }
