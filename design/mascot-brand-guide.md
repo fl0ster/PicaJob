@@ -58,7 +58,7 @@ In code, always use `<Magpie>` (`frontend/src/mascot/Magpie.tsx`) and never the 
 - Loading states don't use the bird: a page or detail opened for the first time (nothing cached yet) shows `<LoadingState>` from `src/shell/`, shimmering skeleton blocks like the dashboard's skeleton tiles (screen readers hear "Loading"). It fades in after 250ms, so a quick load never flashes it. While it shows, the page's search box and filters stay hidden. Refetches of data already on screen don't use it.
 - `<Magpie head size={22} />` gives the static head mark. Its width follows the mark's ratio.
 - `<MagpieTip />` gives the tip mark: a 28px-wide scene whose bottom square fills a 28px stage disc and whose bulb rises 8px above it. In practice, use it through `<EmptyState variant="tip">` or `<MagpieSays compact tip>`.
-- `<MagpieSays>…</MagpieSays>` gives Pica speaks: a still bust, facing right, beside a speech bubble holding AI-written advice. `compact` is the one-line size, `tip` swaps the bust for the tip mark, mirrored to face its words (only the interview prep board's "Watch out for"), and `bare` drops the bubble inside an ink popup, which already is one.
+- `<MagpieSays>…</MagpieSays>` gives Pica speaks: a still bust, facing right, beside a speech bubble holding AI-written advice. `compact` is the one-line size, and `tip` swaps the bust for the tip mark, mirrored to face its words (only the interview prep board's "Watch out for"). An ink popup, such as why a job scored as it did, holds plain text with no bird.
 - `<Magpie celebrate onCelebrateEnd={…} />` plays the one-shot celebration where the bird stands: sun rays turn behind it, a party hat drops onto its head, it toots a party blowout as confetti falls, and it ends back in its idle pose.
 
 ## 3. Usage levels
@@ -102,7 +102,7 @@ The bird is the app's **status character**. Its mood always means something.
 | Page error state | 64px, the `error` mood | 84px `stage-danger` |
 | Inline error state (one line) | 36px **still** `error` frame, cropped to head, beak and stars | 28px `stage-danger` |
 | Pica speaks (AI-written advice) | 64px **still** `idle` frame, facing right, cropped to head, chest and shoulder | 40px, left of its bubble |
-| Pica speaks, compact or in an ink popup | 45px, the same crop | 28px |
+| Pica speaks, compact | 45px, the same crop | 28px |
 | Jobs to review (dashboard) | 150px **still** `idle` frame, its feet cropped by the box's bottom edge | none: the sun area itself (see below) |
 
 - It always stands on a sky stage disc (section 4), 1.05 to 1.3 times its size, except the finds bird below. The bird is pushed 3 to 10px below the disc's centre so the tail and feet crop naturally.
@@ -112,7 +112,7 @@ The bird is the app's **status character**. Its mood always means something.
 - **Pica speaks** (`MagpieSays`) is how AI-written advice is shown. It replaces the usual sparkle icon: never mark AI content with sparkles.
   - The bust faces **right**, toward its words, and its bubble's tail points back at the beak. This is the only place the bird is mirrored and the only speech bubble, so both always mean "Pica says". The mirror and the crop live in `.magpie-says` in `mascot.css`; don't repeat them elsewhere.
   - Show the bird down to its chest and wing, never the head mark: a bare head on a disc looks severed. The disc has no border. Only the black chest and blue wing reach its edge; the white shoulder stays inside, because white at the edge melts into a white card and leaves a nick in the circle.
-  - It says only text addressed to the user: the offer recommendation, why a job scored as it did, what an interview round will centre on and the one trap to watch out for in it. The suggested answers on the prep board are in the user's own voice, so they stay out of the bubble. Text in the user's own voice, such as a role description for the CV, stays plain, and the bird may add a compact remark on where it came from.
+  - It says only text addressed to the user: the offer recommendation, what an interview round will centre on and the one trap to watch out for in it. The suggested answers on the prep board are in the user's own voice, so they stay out of the bubble. Text in the user's own voice, such as a role description for the CV, stays plain, and the bird may add a compact remark on where it came from.
   - Errors, retries and "this is outdated" notes are never in the bubble.
   - The bubble is `accent-bg` with an `accent-border` hairline, or plain `surface` inside a `surface-2` or tinted box. The bird is a still frame, so several may share a screen, one per component, and they don't count toward the two animated birds.
 - **The finds bird** is the one full bird that stands on sun, and without a disc: on the bottom edge of the dashboard's "Jobs to review" area, which crops its feet, as the interviewer stands on the prep board's header. It faces left and looks at the count. It is a still frame (it doesn't count toward the two animated birds), it rises into place once on load and stretches up 8px on hover, both as a move of the whole image. It is there only while jobs wait. The crop lives in `.finds-bird` in `dashboard.css`; don't repeat it elsewhere.
