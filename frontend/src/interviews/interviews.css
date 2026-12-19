@@ -458,8 +458,16 @@
   .prep-card .prep-q {
     transition: color var(--t-fast);
   }
-  .prep-card summary:hover .prep-q {
+  .prep-card summary:hover:not(:has(.prep-q:read-write:hover)) .prep-q {
     color: var(--accent);
+  }
+  .prep-card.editing {
+    border-color: var(--accent-border);
+
+    /* A field as wide as there is room, also for a short question. */
+    .prep-card-title {
+      flex: 1;
+    }
   }
   .prep-card[open] {
     background: var(--surface);
@@ -640,6 +648,11 @@
       color: var(--accent);
       translate: 0 2px;
     }
+    /* A click on the question while it is a field puts the caret in it. */
+    .prep-card[open] > &:has(.prep-q:read-write:hover) .prep-chevron {
+      color: var(--text);
+      translate: none;
+    }
     &:focus-visible {
       outline: none;
       box-shadow: var(--focus-ring);
@@ -696,6 +709,44 @@
   display: block;
   margin-bottom: 8px;
   font-weight: 650;
+}
+
+/* Under an answer, or under the questions to ask: their pencil, or Done, then what else goes there. */
+.prep-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 8px;
+
+  .prep-tags {
+    margin-top: 0;
+  }
+  .prep-board & .prep-add {
+    align-self: center;
+  }
+}
+
+/* The circle a step's notes are added with on the application page. */
+.icon-button.prep-edit {
+  flex: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+}
+
+/* As tall as the circle it stands in for. */
+.prep-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding-inline: 14px;
 }
 
 /* At the end of a list of questions: no box of its own. */
