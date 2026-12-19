@@ -194,7 +194,7 @@
   color: var(--warn-fg);
 }
 
-/* The pipeline report, in the application view's CV Settings tab. Order of reading:
+/* The pipeline report, in the application view's CV tab. Order of reading:
    overview line, timeline, listed roles, then folds for everything less relevant. */
 .pl-report {
   /* Outcome colours (status palette: good / warning / critical). Marks wear them,
@@ -294,15 +294,24 @@
   }
 }
 
-/* The timeline is the centrepiece: a touch more room than the folded charts. */
-.pl-timeline {
-  margin-bottom: 24px;
-  padding: 16px 18px 12px;
-  background: var(--surface);
+/* The report's own chart is a section of the page, not a box: a line above it and one
+ * below ("Behind the scenes" draws its own), spaced like `.pl-more`. */
+.pl-report > .pl-chart {
+  margin: 28px 0 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
 
-  figcaption {
-    font-size: 16px;
+  + :not(.pl-more) {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
   }
+}
+
+.pl-timeline figcaption {
+  font-size: 16px;
 }
 
 .pl-chart-keys {
@@ -405,13 +414,56 @@
 }
 
 /* ------------------------------------------------ folds */
+/* Every fold has its title on the left and a chevron at the far right, as on the interview
+   prep cards: down when closed, up when open. */
 .pl-fold > summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  list-style: none;
   cursor: pointer;
   border-radius: var(--r-sm);
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+  /* As on clickable cards and rows (shell/clickable.css): the chevron gets a circle, the
+     title turns accent. */
+  &:is(:hover, :focus-visible) > .pl-chevron {
+    color: var(--accent);
+    background: var(--accent-bg);
+  }
+  &:hover > .pl-fold-title,
+  &:hover > .pl-fold-title :is(h3, strong) {
+    color: var(--accent);
+  }
 
   &:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
+  }
+}
+
+.pl-fold-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.pl-chevron {
+  flex: none;
+  /* The hover circle reaches out of the icon's place without moving anything. */
+  box-sizing: content-box;
+  padding: 6px;
+  margin: -5px -6px -6px;
+  border-radius: 50%;
+  color: var(--text);
+  transition:
+    transform var(--t-fast) ease,
+    background var(--t-fast),
+    color var(--t-fast);
+
+  .pl-fold[open] > summary > & {
+    transform: rotate(180deg);
   }
 }
 
@@ -421,20 +473,21 @@
   margin: 0 0 16px;
 
   > summary {
-    display: list-item;
-    color: var(--text);
-
-    h3 {
-      display: inline-flex;
-    }
+    align-items: center;
+    /* In line with the chevrons of the cards below (their padding and border). */
+    padding-right: 15px;
   }
   > .pl-fold-body {
-    padding: 0;
+    padding: 10px 0 0;
   }
 }
 
 .pl-section {
   margin: 0 0 16px;
+
+  > h3 {
+    margin: 0 0 10px;
+  }
 }
 
 /* Secondary material: quiet rows, closed by default. */
@@ -455,10 +508,6 @@
   .pl-fold > summary {
     padding: 6px 4px;
     color: var(--text-h);
-
-    &:hover {
-      background: var(--hover-tint);
-    }
   }
   .pl-fold-body {
     padding: 4px 4px 12px 18px;
@@ -513,7 +562,11 @@
 }
 
 .pl-card {
-  border: 1px solid color-mix(in srgb, var(--outcome, var(--border)) 60%, var(--border));
+  --card-line: color-mix(in srgb, var(--outcome, var(--border)) 60%, var(--border));
+  /* The corners inside the card's border. */
+  --card-r: calc(var(--r-sm) - 1px);
+
+  border: 1px solid var(--card-line);
   border-radius: var(--r-sm);
   font-size: 14px;
   scroll-margin-top: 16px;
@@ -529,39 +582,22 @@
 
   > .pl-fold > summary,
   > .pl-card-static {
-    display: block;
     padding: 10px 14px 10px 14px;
+    border-radius: var(--card-r) var(--card-r) 0 0;
+    background: color-mix(in srgb, var(--outcome) 5%, transparent);
   }
-  > .pl-fold > summary {
-    list-style: none;
-    position: relative;
-    padding-right: 34px;
-
-    &::-webkit-details-marker {
-      display: none;
-    }
-    /* Chevron: points right when closed, down when open. */
-    &::after {
-      content: '';
-      position: absolute;
-      right: 14px;
-      top: 16px;
-      width: 7px;
-      height: 7px;
-      border-right: 1.5px solid var(--text);
-      border-bottom: 1.5px solid var(--text);
-      transform: rotate(-45deg);
-      transition: transform var(--t-fast) var(--ease-out);
-    }
-    &:hover {
-      background: var(--hover-tint);
-    }
+  /* Nothing below the head: it fills the card, bottom corners included. */
+  > .pl-fold:last-child:not([open]) > summary,
+  > .pl-card-static:last-child {
+    border-radius: var(--card-r);
   }
-  > .pl-fold[open] > summary::after {
-    transform: rotate(45deg);
+  /* Under an open card's text, not its head: a plain divider. */
+  > .pl-fold[open] + .pl-place {
+    border-top-color: var(--border);
   }
   .pl-fold-body {
-    padding: 2px 14px 14px;
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--card-line);
   }
 }
 
@@ -723,7 +759,7 @@
   .pl-card.pl-flash {
     animation: none;
   }
-  .pl-card > .pl-fold > summary::after,
+  .pl-chevron,
   .pl-row-bg,
   .pl-bar {
     transition: none;
@@ -751,15 +787,16 @@
 /* ------------------------------------------------------------- editing */
 
 /* In the placement picker: the option the pipeline chose by itself, once the user picked
-   another. The same dot as an edited headline's. */
+   another. */
 .pl-auto-dot {
   display: inline-block;
   width: 6px;
   height: 6px;
-  margin-left: 6px;
+  margin-right: 6px;
   border-radius: 50%;
   background: var(--accent);
-  vertical-align: middle;
+  /* The middle of the capitals, in whole pixels. */
+  vertical-align: 1px;
 }
 
 .pl-texts {
@@ -771,10 +808,10 @@
 
 .pl-edit-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
-  margin-bottom: 4px;
+  gap: 4px 10px;
+  min-height: 22px;
+  margin-bottom: 2px;
   font-size: 12px;
 
   .pl-field {
@@ -783,69 +820,58 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
+  .save-slide {
+    flex: none;
+  }
+  /* Level with the capitals, which stand above the middle of their line. */
+  .save-slide-mark {
+    top: -1px;
+  }
 }
 
-/* Edited by you: the same dot as on the tab. */
-.pl-edit-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
+/* How long the text should be, while it is edited. */
+.pl-edit-hint {
+  visibility: hidden;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  .pl-edit:has(.editable-text:focus) & {
+    visibility: visible;
+  }
 }
 
-/* The text as it is in the CV, clicked to edit it. */
+/* The text as it is in the CV, edited where it stands: here the underline always shows. */
 .pl-edit-text {
-  display: block;
-  width: 100%;
+  max-width: 75ch;
   margin: 0;
-  padding: 8px 12px;
-  text-align: left;
-  font-weight: 400;
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--text-h);
-  background: var(--surface-2);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-sm);
-  white-space: pre-wrap;
 
   &.pl-headline {
-    font-size: 15px;
+    font-weight: 650;
   }
-  &:hover:not(:disabled) {
-    border-color: var(--accent-border);
-    background: var(--surface);
+  &:read-write {
+    text-decoration-color: var(--text);
   }
-  &:active:not(:disabled) {
-    transform: none;
-  }
-}
-
-.pl-edit-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  input,
-  textarea {
-    width: 100%;
-    padding: 8px 12px;
-    box-sizing: border-box;
-  }
-  textarea {
-    resize: vertical;
-    line-height: 1.5;
+  &:read-write:hover:not(:focus) {
+    text-decoration-color: var(--accent);
   }
 }
 
-.pl-edit-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+/* A quiet action on a text: no box of its own. */
+.pl-text-button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
   font-size: 12px;
+  font-weight: 600;
 
-  .pl-revert {
-    margin-left: auto;
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
 
@@ -856,7 +882,7 @@
   align-items: center;
   gap: 6px 10px;
   padding: 8px 14px 10px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--card-line);
   font-size: 12px;
 }
 
@@ -869,6 +895,7 @@
 
   button {
     padding: 3px 11px;
+    white-space: nowrap;
     font-size: 12px;
     font-weight: 600;
     color: var(--text);
@@ -896,7 +923,7 @@
 
 /* Under a description being edited: the work-history text it started from. */
 .pl-own {
-  margin-top: 10px;
+  margin-top: 12px;
   padding-left: 12px;
   border-left: 2px solid var(--border);
 
@@ -950,7 +977,6 @@
     &.chip-removed {
       color: var(--text);
       text-decoration: line-through;
-      border-style: dashed;
       background: transparent;
       opacity: 0.8;
 
@@ -964,25 +990,32 @@
 .pl-tech .pl-edit-head {
   margin-bottom: 6px;
 }
-/* "+": add a technology of your own, typed into the pill itself. */
+/* "+ Add": a technology of your own, typed where the button stands. */
+.pl-chips-edit .chip-plus,
+.pl-chips-edit .pl-chip-input {
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-size: 12px;
+  text-decoration: underline dotted var(--text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
 .pl-chips-edit .chip-plus {
-  padding: 1px 9px;
-  border-style: dashed;
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    border-color: transparent;
+    text-decoration-color: currentColor;
+  }
 }
 .pl-chips-edit .pl-chip-input {
-  padding: 1px 9px;
-  border-radius: 999px;
-  font-size: 12px;
   min-width: 0;
-}
-
-/* Revert sits under the pills, on the right. */
-.pl-tech-foot {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
+  width: auto;
+  box-shadow: none;
+  outline: none;
 }
 
 /* A moved role while the CV's tailoring step runs for it. */
@@ -1002,7 +1035,7 @@
   }
 }
 
-/* The CV Settings while a CV is generated: the report stays, dimmed and locked. */
+/* The CV tab while a CV is generated: the report stays, dimmed and locked. */
 .app-cv-report {
   transition: opacity 0.2s ease;
 }
@@ -1032,7 +1065,7 @@
   }
 }
 
-/* The CV's theme in the CV Settings tab, above "Behind the scenes": a preview of its first
+/* The CV's theme on the CV tab, above "Behind the scenes": a preview of its first
  * page beside the picker. */
 .pl-photo {
   margin: 24px 0 0;

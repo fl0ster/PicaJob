@@ -8,10 +8,12 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models import (
+    HISTORY_DEFAULT_RANK,
     HISTORY_STAGE_RANK,
     Application,
     ApplicationEvent,
     ApplicationStatus,
+    Company,
     JobDecision,
     JobParseResult,
     WorkHistoryEntry,
@@ -114,36 +116,6 @@ def reject_if_final(application: Application) -> None:
         raise EventRejected(f"application is {current.status.key}; remove that state to record new ones")
 
 
-def reject_out_of_order(
-    application: Application,
-    key: str,
-    when: datetime | None,
-    *,
-    event: ApplicationEvent | None = None,
-) -> None:
-    """``EventRejected`` (``invalid``) when recording ``key`` at ``when`` (or moving
-    ``event`` there) would date a state before ``APPLIED``, or ``APPLIED`` after a later
-    state. ``SHORTLISTED`` and interview rounds (held or planned) may be dated any time, so
-    they are not checked; neither is an unset time."""
-    key = key.upper()
-    if when is None or key in (INITIAL_ONLY_STATUS, INTERVIEW_STATUS):
-        return
-    when = _minute(when)
-    dated = [e for e in application.history if e is not event and e.occurred_at is not None]
-    if key == APPLIED_STATUS:
-        shortlisted = next((e for e in dated if e.status.key == INITIAL_ONLY_STATUS), None)
-        if shortlisted is not None and when < _minute(shortlisted.occurred_at):
-            raise EventRejected(f"{key} cannot be dated before {INITIAL_ONLY_STATUS}", "invalid")
-    others = [e for e in dated if e.status.key not in (INITIAL_ONLY_STATUS, INTERVIEW_STATUS)]
-    if key == APPLIED_STATUS:
-        if any(_minute(e.occurred_at) < when for e in others):
-            raise EventRejected(f"{APPLIED_STATUS} cannot be dated after a later state", "invalid")
-        return
-    applied = next((e for e in others if e.status.key == APPLIED_STATUS), None)
-    if applied is not None and when < _minute(applied.occurred_at):
-        raise EventRejected(f"a state cannot be dated before {APPLIED_STATUS}", "invalid")
-
-
 def is_open(application: Application) -> bool:
     """The application has been sent (``APPLIED`` recorded) and has no final state yet."""
     current = application.current_event
@@ -183,8 +155,6 @@ def record_event(
         if current is None or current.status.key != INITIAL_ONLY_STATUS:
             raise EventRejected(f"{APPLIED_STATUS} can only follow {INITIAL_ONLY_STATUS}")
     plan = application.plan
-    if occurred_at is not None:
-        reject_out_of_order(application, key, occurred_at)
     entering = key == INTERVIEW_STATUS and not any(e.status.key == INTERVIEW_STATUS for e in application.history)
     if key == INTERVIEW_STATUS and plan and not entering:
         # Hold the next planned round instead of adding a new one.
@@ -202,7 +172,7 @@ def record_event(
         note=note,
         source=source,
         source_ref=source_ref,
-        occurred_at=occurred_at or datetime.now(UTC),
+        occurred_at=occurred_at or _now_or_after(application.current_event),
         stage_entry=entering,
     )
     # Appended (rather than only added to the session) so ``application.events`` and
@@ -233,11 +203,16 @@ def accept_offer(session: Session, application: Application, start_date: date | 
     accepted = status_by_key(session, ACCEPTED_STATUS)
     application.events.append(ApplicationEvent(status=accepted, occurred_at=_after(current)))
     parsed = application.job_parse_result
+    # Only the user's own: a parsed one may list several cities, so that is left to the prefill.
+    place = application.location_override or {}
     entry = WorkHistoryEntry(
         date_start=start,
         employer=(parsed.company.name if parsed.company is not None else "") or "Unknown employer",
         role=seeded_role(parsed),
         tech=seeded_tech(parsed),
+        work_mode=application.work_mode_override or parsed.work_mode,
+        location=place.get("city") or None,
+        country=place.get("country") or None,
         application=application,
         prefill_state=WorkHistoryEntry.PREFILL_QUEUED,
     )
@@ -258,6 +233,15 @@ def decline_offer(session: Session, application: Application, note: str = "") ->
     session.flush()
     session.expire(application, ["events"])
     return event
+
+
+def _now_or_after(current: ApplicationEvent | None) -> datetime:
+    """When a new state is recorded: now, or just after a ``current`` one dated ahead (an
+    interview round may be), so the new one becomes the current state."""
+    now = datetime.now(UTC)
+    if current is None or current.status.key in HISTORY_STAGE_RANK or current.occurred_at is None:
+        return now  # shortlisted and applied come first whatever their dates
+    return _after(current) if _naive(current.occurred_at) > _naive(now) else now
 
 
 def _after(offer: ApplicationEvent) -> datetime:
@@ -292,11 +276,6 @@ def undo_accept(session: Session, application: Application) -> None:
 
 def _naive(moment: datetime) -> datetime:
     return moment.replace(tzinfo=None) if moment.tzinfo else moment
-
-
-def _minute(moment: datetime) -> datetime:
-    """Naive, to the minute: the precision the UI's date inputs have."""
-    return _naive(moment).replace(second=0, microsecond=0)
 
 
 def held_at(event: ApplicationEvent) -> datetime:
@@ -340,6 +319,18 @@ def unapply(session: Session, application: Application) -> None:
 def held_rounds(application: Application) -> list[ApplicationEvent]:
     """Interview rounds that already took place (the stage entry is not one)."""
     return [e for e in application.history if e.status.key == INTERVIEW_STATUS and not e.stage_entry]
+
+
+def bookmarked_applications(session: Session) -> list[tuple[int, str | None, str | None]]:
+    """``(id, job title, company name)`` of the bookmarked applications, newest first."""
+    rows = session.execute(
+        select(Application.id, JobParseResult.title, Company.name)
+        .join(Application.job_parse_result)
+        .outerjoin(JobParseResult.company)
+        .where(Application.bookmarked.is_(True))
+        .order_by(Application.id.desc())
+    )
+    return [(application_id, title, company) for application_id, title, company in rows]
 
 
 def bookmarked_rounds(session: Session) -> list[tuple[ApplicationEvent, int]]:
@@ -419,10 +410,10 @@ def current_stage_counts(session: Session) -> dict[str, int]:
     """``{status key: applications currently in it}``, counted in SQL.
 
     An application's current state is its latest held (not planned) event, ordered like
-    ``Application.history``: shortlisted, then applied, then the rest by ``occurred_at``
+    ``Application.history``: by stage (``HISTORY_STAGE_RANK``), then by ``occurred_at``
     (undated last), then by id.
     """
-    stage = case(HISTORY_STAGE_RANK, value=ApplicationStatus.key, else_=len(HISTORY_STAGE_RANK))
+    stage = case(HISTORY_STAGE_RANK, value=ApplicationStatus.key, else_=HISTORY_DEFAULT_RANK)
     rank = (
         func.row_number()
         .over(
@@ -481,7 +472,7 @@ def set_cv_edits(session: Session, application: Application, edits: dict | None,
     application.cv_overrides = data or None
 
 
-USER_EDITS = ("headline_role", "summary", "roles", "contexts", "techs")
+USER_EDITS = ("headline_role", "core_technologies", "summary", "roles", "contexts", "techs")
 """The keys of ``Application.cv_overrides`` the user writes to change what the CV says
 (``theme`` and ``photo`` only change how it looks; ``tailored`` is the server's)."""
 

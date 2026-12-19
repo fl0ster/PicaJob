@@ -1,0 +1,47 @@
+/* Edited where it stands (EditableText): a dotted underline on hover says so, the caret does the
+ * rest. No field, border or fill: the card is boxed enough. Where an edit mode is turned on first,
+ * `boxed` shows the texts as fields for as long as it is. */
+.editable-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration: underline dotted transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+
+  &:read-write {
+    cursor: text;
+  }
+  &:read-write:hover:not(:focus) {
+    text-decoration-color: var(--text);
+  }
+  &:focus {
+    outline: none;
+  }
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  /* The box is drawn around the text, which stays where it was. */
+  &.boxed:read-write {
+    margin: -6px -7px;
+    padding: 5px 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    text-decoration: none;
+    transition:
+      border-color var(--t-fast) ease,
+      box-shadow var(--t-fast) ease;
+
+    &:hover {
+      border-color: var(--accent-border);
+    }
+    &:focus {
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+  }
+}

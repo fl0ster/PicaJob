@@ -262,7 +262,7 @@ class JobParseResult(TenantMixin, Base):
     description states none, ``None`` when the extraction did not run or failed. A new
     ``Application`` for the job starts with these as planned rounds."""
     technologies: Mapped[list[dict] | None] = mapped_column(JSON)
-    """Technologies the description names, extracted by
+    """Hard skills the description names (technologies, tools, methods, standards), extracted by
     ``pica_jobparse.enrich.extract_technologies`` and verified against the text:
     ``[{"name": "React", "key": "react"}, ...]``. ``key`` is
     ``pica_jobparse.text.technologies.technology_key(name)``, unique within the list, and is what
@@ -347,8 +347,13 @@ class WorkHistoryEntry(TenantMixin, Base):
     """Employer, institution or issuer; may be blank for education and certificates."""
     role: Mapped[str] = mapped_column(String(256))
     location: Mapped[str | None] = mapped_column(String(256))
+    """The city; how far a position is remote is its ``work_mode``."""
+    country: Mapped[str | None] = mapped_column(String(128))
+    """By its English name, as ``CandidateDetails.country``."""
+    work_mode: Mapped[str | None] = mapped_column(String(16))
+    """For a position only: one of ``pica_jobparse.text.work_mode.WORK_MODES``; ``None``: not set."""
     tech: Mapped[list[str]] = mapped_column(JSON, default=list)
-    """Technologies used in the role, stored as a JSON array of strings."""
+    """Hard skills used in the role (any profession), stored as a JSON array of strings."""
     context: Mapped[str | None] = mapped_column(Text)
     """Free-form, potentially long description of the role."""
     transition: Mapped[str | None] = mapped_column(String(16))
@@ -378,7 +383,7 @@ class WorkHistoryEntry(TenantMixin, Base):
     """Role description built by the LLM from the work journal's monthly summaries (see
     ``app.services.work_journal``); used wherever ``context`` is blank."""
     journal_tech: Mapped[list[str] | None] = mapped_column(JSON)
-    """Technologies named in the work journal's monthly summaries, most frequent first; used
+    """Skills named in the work journal's monthly summaries, most frequent first; used
     wherever ``tech`` is empty."""
     journal_hash: Mapped[str | None] = mapped_column(String(64))
     """Hash of the monthly summaries ``journal_context`` was built from (stale when it differs)."""
@@ -423,6 +428,12 @@ class WorkHistoryEntry(TenantMixin, Base):
         if (self.context or "").strip():
             return self.context
         return self.journal_context
+
+    @property
+    def place(self) -> str | None:
+        """Where the position was held, as CVs print it: "Kraków, Poland · Hybrid"."""
+        where = ", ".join(filter(None, (self.location, self.country)))
+        return " · ".join(filter(None, (where, (self.work_mode or "").capitalize()))) or None
 
     @property
     def effective_tech(self) -> list[str]:
@@ -728,7 +739,7 @@ class GeneratedCV(TenantMixin, Base):
     headline_role: Mapped[str | None] = mapped_column(String(256))
     """Job title printed under the candidate's name."""
     core_technologies: Mapped[list[str]] = mapped_column(JSON, default=list)
-    """The one or two technologies printed next to the headline role."""
+    """The one or two skills printed next to the headline role."""
     summary: Mapped[str | None] = mapped_column(Text)
     """Professional summary that opens the CV."""
     tex_path: Mapped[str | None] = mapped_column(String(1024))
@@ -817,17 +828,24 @@ class Application(TenantMixin, Base):
     work_mode_override: Mapped[str | None] = mapped_column(String(16))
     """Work mode entered by the user (one of ``WORK_MODES``), replacing the parsed
     ``JobParseResult.work_mode``; ``None``: use the parsed one."""
+    location_override: Mapped[dict | None] = mapped_column(JSON)
+    """Where the job is, entered by the user: ``{"city": str, "country": str}`` (both blank: cleared),
+    replacing what the description says (``app.services.job_location``); ``None``: use the parsed one."""
     cv_overrides: Mapped[dict | None] = mapped_column(JSON)
     """The user's edits to how this application's CV is generated:
-    ``{"headline_role"?: str, "summary"?: str, "roles"?: {"<work_history id>": "main" | "early" | "drop"},
+    ``{"headline_role"?: str, "core_technologies"?: [str], "summary"?: str,
+    "roles"?: {"<work_history id>": "main" | "early" | "drop"},
     "contexts"?: {"<work_history id>": str}, "techs"?: {"<work_history id>": [str]}, "theme"?: str, "photo"?: bool}``
     (applied by ``app.tasks.cv.generate``); ``None``: no edits."""
     career_growth: Mapped[dict | None] = mapped_column(JSON)
-    """The LLM's career-growth assessment of the offered role against the work history, made by
-    ``app.tasks.career_growth`` when the application reaches ``OFFER``:
+    """The LLM's career-growth assessment of the role against the work history, made by
+    ``app.tasks.career_growth`` when the application is opened without a current one or reaches
+    ``OFFER``:
     ``{"status": "queued" | "done" | "failed", "rq_job_id": str, "work_history_id": str,
     "score": 1-10, "verdict": str, "recommendation": str, "error": str, "generated_at": iso}``
     (the result fields are set once ``done``); ``None``: never assessed."""
+    bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    """The user bookmarked this application: the menu links to it."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -862,18 +880,30 @@ class Application(TenantMixin, Base):
 
 # Shortlisting and applying always come first, whatever their dates: interview rounds may be
 # dated any time (even before applying), and must not make ``APPLIED`` the current state.
-HISTORY_STAGE_RANK = {"SHORTLISTED": 0, "APPLIED": 1}
+# Likewise an outcome comes after every round, and the answer to an offer after the offer, so
+# changing a date never reopens the application.
+HISTORY_STAGE_RANK = {
+    "SHORTLISTED": 0,
+    "APPLIED": 1,
+    "OFFER": 3,
+    "REJECTED": 3,
+    "CLOSED": 3,
+    "ACCEPTED": 4,
+    "DECLINED": 4,
+}
+HISTORY_DEFAULT_RANK = 2
+"""Of the states not in ``HISTORY_STAGE_RANK``: interview rounds and custom ones."""
 
 
 def _history_key(event: ApplicationEvent) -> tuple:
-    """Shortlisted, then applied, then the rest oldest first, then by id, even for events whose
+    """By stage (``HISTORY_STAGE_RANK``), then oldest first, then by id, even for events whose
     order changed in memory (a held planned round keeps its old position in
     ``Application.events`` until reloaded)."""
     occurred = event.occurred_at
     if occurred is not None and occurred.tzinfo is not None:
         occurred = occurred.replace(tzinfo=None)
     return (
-        HISTORY_STAGE_RANK.get(event.status.key, len(HISTORY_STAGE_RANK)),
+        HISTORY_STAGE_RANK.get(event.status.key, HISTORY_DEFAULT_RANK),
         occurred is None,
         occurred or datetime.min,
         event.id or 0,
@@ -917,10 +947,11 @@ class ApplicationEvent(TenantMixin, Base):
     "text": str, "edited": bool, "error": str, "generated_at": iso, "part": "watch_out" | None,
     "sources": {"cv_lines": int, "posting": bool, "journal_notes": int},
     "basis": {"cv": hash, "posting": hash, "history": hash, "journal": hash},
-    "answers": {question: str}, "own_questions": [{"id": str, "section": "likely" | "probes" | "ask",
-    "question": str, "answer": str}]}``. ``answers`` are the user's own, to questions in ``text``, and
-    their wording of those to ask the interviewers, by the original
-    (dropped when the sheet is made again); ``own_questions`` they added (kept). ``text`` is
+    "answers": {question: str}, "questions": {question: str},
+    "own_questions": [{"id": str, "section": "likely" | "probes" | "ask", "question": str, "answer": str}]}``.
+    ``answers`` are the user's own, to questions in ``text``; ``questions`` their wording of those, by
+    the original, blank for one they removed (earlier versions put their wording of the questions to ask
+    in ``answers``); ``own_questions`` they added. All three are dropped when the sheet is made again. ``text`` is
     Markdown (``edited``: changed by the user in an earlier version); its journal citations link to
     ``#/employment/<work_history id>/<journal entry id>``. ``None``: never made."""
     bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")

@@ -1,0 +1,22 @@
+/* A field over the known companies, in the panel of picker.css. */
+.company-panel {
+  width: 400px;
+
+  .badge {
+    flex: none;
+    margin: 0;
+  }
+  /* The pill's colours are translucent in the dark: not over the blue. */
+  [aria-selected='true'] .badge {
+    background: linear-gradient(var(--tag-bg, var(--neutral-bg)) 0 0) var(--surface);
+  }
+}
+
+.company-option-new {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}

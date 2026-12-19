@@ -91,7 +91,7 @@ export type FeedParams = {
 
 export type EvaluatedJobDetail = Omit<EvaluatedJob, 'evaluation'> & {
   description: string | null
-  /** Technologies the description names, as written in it; `[]` when none were detected. */
+  /** Skills (tools, methods, technologies) the description names, as written in it; `[]` when none were detected. */
   technologies: string[]
   evaluation: JobEvaluation | null
 }
@@ -207,5 +207,8 @@ export const jobsApi = {
    * on the first request and stored with the score, so later requests answer at once. */
   explain: (id: number, signal?: AbortSignal) =>
     fetch(`${API}/${id}/explanation`, { method: 'POST', signal }).then((r) => parse<ScoreExplanation>(r)),
+  /** Whether the posting's site allows showing it in an iframe. */
+  embeddable: (id: number, signal?: AbortSignal) =>
+    fetch(`${API}/${id}/embeddable`, { signal }).then((r) => parse<{ embeddable: boolean }>(r)),
   raw: (id: number) => fetch(`${API}/raw/${id}`).then((r) => parse<{ html: string | null }>(r)),
 }

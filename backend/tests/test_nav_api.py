@@ -16,8 +16,37 @@ def test_counts_are_zero_on_an_empty_database(client):
         "work_history": 0,
         "employment": 0,
         "journal_overdue": 0,
+        "application_bookmarks": [],
         "interview_bookmarks": [],
     }
+
+
+def test_bookmarked_applications_are_listed(client, db_session):
+    seed_cv_inputs(client, db_session)
+    older, newer, _ = (
+        client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session, i).id}).json() for i in range(3)
+    )
+
+    def bookmark(application, value):
+        return client.patch(f"{BASE}/{application['id']}", json={"bookmarked": value}).json()["bookmarked"]
+
+    def bookmarks():
+        return client.get(URL).json()["application_bookmarks"]
+
+    assert older["bookmarked"] is False
+    assert bookmarks() == []
+    assert bookmark(older, True) is True
+    assert bookmark(newer, True) is True
+    assert bookmarks() == [
+        {"application_id": a["id"], "job_title": a["job"]["title"], "company": a["job"]["company"]} for a in (newer, older)
+    ]
+
+    # Other edits leave the bookmark alone, and it goes with its application.
+    assert client.patch(f"{BASE}/{older['id']}", json={"notes": "x"}).json()["bookmarked"] is True
+    client.delete(f"{BASE}/{newer['id']}")
+    assert [b["application_id"] for b in bookmarks()] == [older["id"]]
+    assert bookmark(older, False) is False
+    assert bookmarks() == []
 
 
 def test_bookmarked_rounds_are_listed(client, db_session):
@@ -86,7 +115,7 @@ def test_application_counts_follow_the_current_stage(client, db_session):
 
 
 def test_stage_counts_use_the_latest_held_event(client, db_session):
-    """Planned rounds and back-dated states do not count as the current stage."""
+    """Planned rounds do not count as the current stage; an outcome does, even back-dated."""
     seed_cv_inputs(client, db_session)
     planned = client.post(BASE, json={"job_evaluation_id": seed_evaluation(db_session, 0).id}).json()["id"]
     client.post(f"{BASE}/{planned}/events", json={"status": "APPLIED"})
@@ -100,10 +129,10 @@ def test_stage_counts_use_the_latest_held_event(client, db_session):
     client.post(f"{BASE}/{backdated}/events", json={"status": "OFFER", "occurred_at": past})
 
     counts = client.get(URL).json()
-    assert (counts["applications"], counts["interviews"], counts["offers"]) == (2, 1, 0)
+    assert (counts["applications"], counts["interviews"], counts["offers"]) == (2, 0, 1)
     # Same answer as the ORM's notion of the current state.
     keys = [client.get(f"{BASE}/{i}").json()["status"]["key"] for i in (planned, backdated)]
-    assert keys == ["REJECTED", "INTERVIEW"]
+    assert keys == ["REJECTED", "OFFER"]
 
 
 def test_work_history_count(client):

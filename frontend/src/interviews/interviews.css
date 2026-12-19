@@ -33,6 +33,13 @@
   gap: 12px;
 }
 
+/* The divider under the head, as on the job and application views. Offer cards share the head
+ * but go without it. */
+.iv-card:not(.offer-card) > .iv-card-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
 .iv-card-title {
   min-width: 0;
   display: flex;
@@ -89,25 +96,28 @@
   gap: 8px;
 }
 
-/* The current step: the round being prepared for (or the last one held) and its notes. */
+/* The current step: the round being prepared for (or the last one held) on a tinted header, its
+ * notes filling the rest of the box (as an open gap card, .prep-card.gap). */
 .iv-current {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin: 0;
-  padding: 14px;
-  background: var(--interview-bg);
+  overflow: hidden;
+  background: var(--surface);
   border: 1px solid var(--sun);
   border-radius: var(--r-md);
   color: var(--text-h);
 
-  &.held {
-    background: var(--surface-2);
+  &.held,
+  &.muted {
     border-color: var(--border);
   }
   &.muted {
+    padding: 14px;
     background: var(--surface-2);
-    border-color: var(--border);
+  }
+  /* The notes have no edge of their own: the box shows their focus. */
+  &:has(textarea:focus) {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
   }
 
   textarea {
@@ -116,8 +126,29 @@
     resize: vertical;
     min-height: 120px;
     display: block;
-    padding: 10px 12px;
-    background: var(--surface);
+    padding: 12px 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+
+    &:focus {
+      outline: none;
+      box-shadow: none;
+    }
+  }
+}
+
+/* The round's name, with its Prepare button on the right. */
+.iv-current-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--interview-bg);
+
+  .iv-current.held & {
+    background: var(--surface-2);
   }
 }
 
@@ -144,39 +175,8 @@
   font-weight: 650;
 }
 
-.iv-current-when {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 13px;
-}
-
 .iv-current-notes {
   display: block;
-  position: relative;
-
-  /* Save status sits inside the textarea's bottom-right corner, taking no room below it. */
-  .iv-saved {
-    position: absolute;
-    right: 18px;
-    bottom: 6px;
-    pointer-events: none;
-  }
-}
-
-
-.iv-saved {
-  font-size: 12px;
-}
-
-/* The round's name, with its Prepare button on the right. */
-.iv-current-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 /* Opens the round's Prepare view. */
@@ -250,54 +250,7 @@
   padding-right: 40px;
 }
 
-/* A ribbon hanging from the card's top edge, over its border; the outline has no top line of
-   its own, as the edge is it. */
-.iv-bookmark {
-  position: absolute;
-  top: -1px;
-  right: 18px;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
-
-  .error {
-    padding-top: 8px;
-  }
-  button {
-    display: grid;
-    justify-items: center;
-    align-items: start;
-    width: 42px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 0 0 var(--r-sm, 8px) var(--r-sm, 8px);
-    background: none;
-    /* Part of the card's edge until it is used */
-    color: var(--border);
-
-    &:hover {
-      background: none;
-      color: var(--accent);
-    }
-    &[aria-pressed='true'] {
-      color: var(--accent);
-    }
-    &:focus-visible {
-      outline: none;
-      box-shadow: var(--focus-ring);
-    }
-  }
-}
-
-@media (max-width: 600px) {
-  .iv-bookmark {
-    right: 6px;
-  }
-}
-
-/* Right of the round: why its sheet is out of date, and the button to make it again. */
+/* Right of the round: the button to make its sheet again. */
 .iv-prep-refresh {
   display: flex;
   flex-wrap: wrap;
@@ -366,7 +319,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: opacity var(--t-med) ease;
 
+  /* A new one is being made, as on the application's CV (.app-cv-report). */
+  &[inert] {
+    opacity: 0.45;
+  }
   .error {
     margin: 0;
   }
@@ -488,13 +446,10 @@
   }
 }
 
-/* The questions: one tinted box, the interviewer standing in its header and each question a box of
+/* The questions: a sheet (shell/sheet.css), the interviewer standing in its header and each question a box of
  * its own on the tint. */
 .prep-questions {
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--neutral-bg);
 
   .prep-list {
     gap: 10px;
@@ -503,8 +458,16 @@
   .prep-card .prep-q {
     transition: color var(--t-fast);
   }
-  .prep-card summary:hover .prep-q {
+  .prep-card summary:hover:not(:has(.prep-q:read-write:hover)) .prep-q {
     color: var(--accent);
+  }
+  .prep-card.editing {
+    border-color: var(--accent-border);
+
+    /* A field as wide as there is room, also for a short question. */
+    .prep-card-title {
+      flex: 1;
+    }
   }
   .prep-card[open] {
     background: var(--surface);
@@ -521,33 +484,6 @@
 
 .prep-board .prep-questions .prep-add {
   margin: 0 12px 12px;
-}
-
-.prep-questions-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 12px;
-  padding: 0 14px 0 16px;
-  border-bottom: 1px solid var(--border-strong);
-}
-
-.prep-tabs {
-  margin-left: auto;
-
-  .segmented {
-    margin: 0;
-  }
-
-  /* A strip of their own under the interviewer, who keeps standing on an edge. */
-  @media (max-width: 600px) {
-    flex: 0 0 100%;
-    box-sizing: content-box;
-    margin: 0 -14px 0 -16px;
-    padding: 8px 14px 8px 16px;
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-  }
 }
 
 .prep-count {
@@ -667,20 +603,7 @@
   gap: 8px;
 }
 
-/* A question's title slides aside for its save status into room kept free on its right: its lines
- * break (and its ellipsis falls) in the same place with the status and without. */
 .prep-card-title {
-  --aside: 24px;
-  position: relative;
-  padding-right: var(--aside);
-
-  .prep-card-slide {
-    min-width: 0;
-    transition: translate var(--t-med) ease;
-  }
-  &[data-save] .prep-card-slide {
-    translate: var(--aside) 0;
-  }
   .prep-q {
     display: block;
   }
@@ -691,38 +614,6 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
-  }
-}
-
-/* Level with the title's first line. */
-.prep-save {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: calc(15px * 1.35);
-
-  > * {
-    grid-area: 1 / 1;
-    opacity: 0;
-    scale: 0.5;
-    transition:
-      opacity var(--t-med) ease,
-      scale var(--t-med) ease;
-  }
-  .spinner {
-    animation-play-state: paused;
-  }
-  svg {
-    color: var(--success-strong);
-  }
-  [data-save='saving'] > & .spinner,
-  [data-save='saved'] > & svg {
-    opacity: 1;
-    scale: 1;
-    animation-play-state: running;
   }
 }
 
@@ -753,6 +644,11 @@
     &:hover .prep-chevron {
       color: var(--accent);
       translate: 0 2px;
+    }
+    /* A click on the question while it is a field puts the caret in it. */
+    .prep-card[open] > &:has(.prep-q:read-write:hover) .prep-chevron {
+      color: var(--text);
+      translate: none;
     }
     &:focus-visible {
       outline: none;
@@ -799,32 +695,6 @@
   color: var(--text-h);
 }
 
-/* Edited where it stands (EditableText): a dotted underline on hover says so, the caret does the
- * rest. No field, border or fill: the card is boxed enough. */
-.editable-text {
-  display: block;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  text-decoration: underline dotted transparent;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-
-  &:read-write {
-    cursor: text;
-  }
-  &:read-write:hover:not(:focus) {
-    text-decoration-color: var(--text);
-  }
-  &:focus {
-    outline: none;
-  }
-  &:empty::before {
-    content: attr(data-placeholder);
-    color: var(--text);
-    font-weight: 400;
-  }
-}
-
 .prep-answer {
   max-width: 75ch;
   line-height: 1.5;
@@ -836,6 +706,98 @@
   display: block;
   margin-bottom: 8px;
   font-weight: 650;
+}
+
+/* Under an answer: what it rests on, and on the right its pencil, or Delete and Done. */
+.prep-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+
+  .prep-tags {
+    margin-top: 0;
+  }
+  > button {
+    flex: none;
+
+    &:first-of-type {
+      margin-left: auto;
+    }
+  }
+}
+
+/* Under the questions to ask: the button that adds one, and on the right their pencil, or Done. */
+.prep-ask-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  .prep-board & .prep-add {
+    align-self: center;
+  }
+}
+
+/* The circle a step's notes are added with on the application page. */
+.icon-button.prep-edit {
+  flex: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+}
+
+.icon-button.prep-delete {
+  color: var(--text);
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
+  }
+}
+
+/* As tall as the circle it stands in for. */
+.prep-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding-inline: 14px;
+}
+
+/* The icon of either: on a save it gives way to a spinner, then to a check, in the same spot. */
+.prep-mark {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+
+  > * {
+    grid-area: 1 / 1;
+    opacity: 0;
+    scale: 0.5;
+    transition:
+      opacity var(--t-med) ease,
+      scale var(--t-med) ease;
+  }
+  .spinner {
+    animation-play-state: paused;
+  }
+  .prep-mark-saved {
+    color: var(--success-strong);
+  }
+  &:not([data-save]) .prep-mark-idle,
+  &[data-save='saving'] .spinner,
+  &[data-save='saved'] .prep-mark-saved {
+    opacity: 1;
+    scale: 1;
+    animation-play-state: running;
+  }
 }
 
 /* At the end of a list of questions: no box of its own. */
@@ -904,29 +866,14 @@
   font-size: 14px;
 }
 
-.prep-quote {
-  display: block;
-  font-size: 13px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-
-  q {
-    font-style: italic;
-  }
-}
-
-.prep-quote-source {
-  font-weight: 650;
-  color: var(--text-h);
-}
-
 .prep-ask-them {
   counter-reset: ask;
 
   li {
     counter-increment: ask;
     position: relative;
-    padding: 12px 0 12px 34px;
+    /* On the right, the room its field takes around the text. */
+    padding: 12px 7px 12px 34px;
 
     & + li {
       border-top: 1px solid var(--border);
@@ -957,9 +904,6 @@
   .prep-q {
     display: block;
     font-weight: 600;
-  }
-  .prep-quote {
-    margin-top: 3px;
   }
 }
 
@@ -1121,6 +1065,7 @@
 }
 
 .iv-step-name {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

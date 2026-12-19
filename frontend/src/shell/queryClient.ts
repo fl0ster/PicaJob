@@ -36,6 +36,8 @@ export const qk = {
   jobs: {
     all: ['jobs'] as const,
     detail: (id: number) => ['jobs', 'detail', id] as const,
+    /** Outside the `jobs` root: it depends on the posting's site, not on the job. */
+    embeddable: (id: number) => ['job-embeddable', id] as const,
     /** The Jobs page's loaded rows and paging cursors (see JobsPage). */
     session: ['jobs', 'session'] as const,
   },
@@ -55,6 +57,7 @@ export const qk = {
   companies: {
     all: ['companies'] as const,
     detail: (id: string) => ['companies', 'detail', id] as const,
+    suggestions: (text: string) => ['companies', 'suggestions', text] as const,
     applicationStats: ['companies', 'application-stats'] as const,
   },
   /** A job's CVs; refetched whenever its latest CV changes. */

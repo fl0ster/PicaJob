@@ -44,7 +44,7 @@
 
 .app-status {
   /* Stages: applied feather and interview sun (the site's own colours), then data tones for the
-     outcomes: offer teal, rejected coral. The interview stepper and round dots use the same. */
+     outcomes: offer teal, rejected coral. The interview stepper uses the same. */
   &.applied {
     background: var(--accent-bg);
     color: var(--accent);
@@ -82,77 +82,115 @@
   }
 }
 
-/* Application view: header (title, CV), then a narrow column with the status pill, the interview
-   round count and the job's technologies on the left; on the right the status history or the
-   job description, switched by tabs (with a Link tab opening the offer). */
+/* Application view: a header whose top right stays free, then the sheet (shell/sheet.css) with
+   the status and the timeline, the CV or the job post, and the job's facts in a narrower column
+   left of it. Laid out like an interview round's Prepare view, mirrored. */
+/* Holds the bookmark ribbon in its corner */
+.app-view .detail-card {
+  position: relative;
+}
+
 .app-view-head {
   align-items: center;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
+
+  /* Clear of the bookmark in the corner */
+  .job-main {
+    padding-right: 40px;
+  }
 }
 
-/* Status history / Description tabs (and the Link that opens the offer) over the right pane. */
-.app-tabs {
+.app-main {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--border);
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
 
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin: 0 0 -1px;
-    padding: 6px 10px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
+  /* First in the document, so the status comes first on small screens and to screen readers. */
+  @media (min-width: 901px) {
+    grid-area: 1 / 2;
+  }
+}
 
-    &:hover,
-    &:focus-visible {
-      color: var(--text-h);
+.app-side {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+
+  @media (min-width: 901px) {
+    grid-area: 1 / 1;
+  }
+}
+
+/* The tabs on the left of the sheet's header, the status pill on the right. */
+.app-sheet .sheet-head {
+  gap: 10px 12px;
+  padding: 10px 14px;
+
+  .sheet-tabs {
+    margin-left: 0;
+  }
+  .app-current-status {
+    margin-left: auto;
+  }
+  /* Phones: the pill first, the tabs in their strip under it. */
+  @media (max-width: 600px) {
+    padding: 10px 14px 0 16px;
+
+    .sheet-tabs {
+      order: 1;
+      margin-left: -16px;
+    }
+    .app-current-status {
+      margin-left: 0;
+    }
+    .app-status-menu {
+      right: auto;
+      left: 0;
     }
   }
-  button[aria-selected='true'] {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
+}
+/* A neutral pill (shortlisted, closed, declined) would vanish on the tint. */
+.app-current-status > .app-status:not(.applied, .interview, .offer, .accepted, .rejected) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+
+  &.declined {
+    box-shadow: inset 0 0 0 1px var(--data-teal-solid);
   }
 }
-
-/* CV Settings tab: the pipeline report keeps its own headings, not the section labels'. */
-.app-history .pl-report h3 {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: normal;
-  text-transform: none;
-  color: var(--text-h);
+.app-status-error {
+  margin: 12px 16px 0;
 }
 
-.app-description pre.description {
-  max-height: none;
-  margin: 0;
+.app-sheet-body {
+  padding: 14px;
 }
 
-/* The CV: one icon (download / generating / generate), the info button opens its breakdown. */
+/* With an offer, the decision (shell/decision.css) fills its foot. */
+.app-sheet.decision-card {
+  --decision-radius: calc(var(--r-lg) - 1px);
+}
+
+/* The CV and the job post: one card on the tint. */
+.app-sheet-card {
+  margin: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+/* The CV: one button (download / generating / generate), the info button opens its breakdown. */
 .app-cv {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
 }
 .app-cv-control {
   display: inline-flex;
-  align-self: center;
   align-items: stretch;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -202,7 +240,7 @@
   border-left: 1px solid var(--border);
   color: var(--text);
 }
-/* Edits from CV Settings are not in this CV yet: the sun asks for a new one. */
+/* Edits from the CV tab are not in this CV yet: the sun asks for a new one. */
 .app-cv-info.stale {
   color: var(--on-sun);
   background: var(--sun);
@@ -247,24 +285,18 @@
   }
 }
 
-/* The status pill in the application view's header, with the breathing room it has in the list rows. */
-.app-view-status {
-  padding: 14px 0 14px 12px;
-}
-
 .app-detail {
   display: grid;
-  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  grid-template-columns: clamp(180px, 24%, 220px) minmax(0, 1fr);
   align-items: start;
-  gap: 20px;
+  gap: 28px;
   margin-top: 20px;
 
   @media (max-width: 900px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   textarea,
-  input[type='datetime-local'],
   input[type='text'],
   select {
     font: inherit;
@@ -287,52 +319,25 @@
 }
 
 .app-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
 
   h3 {
     margin: 0;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text);
+    font-size: 17px;
   }
 }
 
-.app-aside {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-right: 20px;
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 900px) {
-    padding: 0 0 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-/* Technologies: quiet, small pills in the left column. */
-.app-tech,
-.app-rounds,
+/* Salary, work mode & location (parsed, or overridden for this application). */
 .app-pay {
   h3 {
-    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
-}
-
-/* Salary & work mode (parsed, or overridden for this application). */
-.app-pay {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  h3 {
-    margin-bottom: 0;
-  }
-  .error,
-  .app-pay-hint {
+  .error {
     margin: 0;
     font-size: 12px;
   }
@@ -342,14 +347,6 @@
   align-items: center;
   gap: 6px;
   min-height: 26px;
-  margin-left: 8px;
-}
-.app-work-mode-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  margin-left: 8px;
 }
 .app-salary {
   font-size: 13px;
@@ -360,6 +357,11 @@
     font-weight: 400;
     color: var(--text);
   }
+}
+.app-location {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
 }
 .app-edited {
   padding: 0 6px;
@@ -374,31 +376,28 @@
   gap: 2px;
   margin-left: auto;
 }
-.app-work-mode {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.app-detail .app-work-mode button {
+/* A segmented control of icons only; each mode's name is in its tooltip. */
+.app-work-mode.segmented {
+  align-self: flex-start;
   margin: 0;
-  padding: 3px 9px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
 
-  & + button {
-    border-left: 1px solid var(--border);
+  .tab {
+    display: grid;
+    place-items: center;
+    position: relative;
+    padding: 6px 14px;
   }
-  &[aria-checked='true'] {
-    background: var(--accent-bg);
-    color: var(--accent);
-    font-weight: 600;
-  }
+}
+/* Beside the icon, in the tab's padding: the tab keeps its width. */
+.app-work-mode-original {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  translate: 0 -50%;
 }
 .app-salary-form {
   display: flex;
@@ -432,10 +431,6 @@
   width: 4.5em;
   flex: none;
 }
-.app-current-status .error {
-  margin: 6px 0 0;
-  font-size: 13px;
-}
 .app-tech {
   .job-tech {
     gap: 4px;
@@ -460,12 +455,22 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+
+  .picker {
+    font-size: 13px;
+  }
+  &:has(> .picker) {
+    gap: 4px 14px;
+  }
 }
 
 /* Status history: the interview stepper's layout (a dot per state joined by a line), with
    each recorded state's dot in that state's colour and the current one ringed. */
 .app-timeline {
-  padding: 4px;
+  /* Left: room for the drag handles. (Over the interview stepper's own padding.) */
+  &.iv-stepper {
+    padding: 4px 0 4px 10px;
+  }
 
   .iv-step {
     min-height: 0;
@@ -488,7 +493,7 @@
     border: none;
     background: var(--iv-done);
     color: var(--iv-on-done);
-    box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--iv-done);
+    box-shadow: 0 0 0 3px var(--sheet), 0 0 0 5px var(--iv-done);
   }
   .iv-step.is-current .iv-step-name {
     font-weight: 700;
@@ -496,6 +501,11 @@
   /* Planned rounds: dashed dots, like the rounds still to come. */
   .iv-step.is-upcoming:not(.is-current) .iv-step-dot {
     color: var(--text);
+  }
+  /* The line below a step still to come. In dark, --border all but matches the sheet,
+     so it takes the colour of the sheet header's divider. */
+  .iv-step:not(.is-done, :last-child)::after {
+    background: light-dark(var(--border), var(--border-strong));
   }
 }
 
@@ -529,21 +539,97 @@
   line-height: 1.35;
 }
 
-/* A round's Prepare button, right of the step (under it on phones). */
-.app-timeline .iv-step:has(> .iv-prepare) {
-  grid-template-columns: var(--iv-dot) minmax(0, 1fr) auto;
+/* Most steps, and any state being edited: a card on the tint. The dot moves down to the middle of the
+   card's first line, and so do the ends of the lines between the dots. */
+.app-timeline .iv-step {
+  --dot-drop: 0px;
+  /* To the middle of a box's first line: its border, padding and half the head, less half the dot. */
+  --box-drop: calc(1px + 8px + 13px - var(--iv-dot) / 2);
 
-  > .iv-prepare {
-    align-self: center;
+  /* Without a box the text starts where it does inside one (its border and padding). */
+  .app-step-body {
+    padding-left: 15px;
   }
+  &.boxed {
+    --dot-drop: var(--box-drop);
 
-  @media (max-width: 600px) {
-    grid-template-columns: var(--iv-dot) minmax(0, 1fr);
+    .app-step-rail {
+      margin-top: var(--dot-drop);
+    }
+    .app-step-body {
+      padding: 8px 12px 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      background: var(--surface);
+    }
+    .app-step-head {
+      min-height: 26px;
+    }
+  }
+  &:not(:last-child)::after {
+    top: calc(var(--dot-drop) + var(--iv-dot) + 3px);
+  }
+  &:has(+ .boxed)::after {
+    bottom: calc(3px - var(--box-drop));
+  }
+}
 
-    > .iv-prepare {
-      grid-column: 2;
-      justify-self: start;
-      margin-top: 8px;
+/* Cut off with an ellipsis inside the room its save status leaves. */
+.app-step-head .save-slide .iv-step-name {
+  display: block;
+}
+
+/* A card's name above its date, and the Prepare button beside the two, in the middle. */
+.app-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  /* In the middle of the space above the divider, which is a little larger under the date. */
+  .iv-prepare {
+    position: relative;
+    top: 2px;
+  }
+}
+/* Phones: a smaller button beside the name alone, to leave the date its room; a long name wraps
+   instead of being cut off. */
+@media (max-width: 600px) {
+  .app-card-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 0;
+
+    > :first-child {
+      display: contents;
+    }
+    .app-step-head {
+      flex: 1;
+      min-width: 0;
+    }
+    .app-round-fields {
+      order: 1;
+      width: 100%;
+    }
+  }
+  .app-card-head .iv-prepare {
+    top: 0;
+    height: 32px;
+    /* Level with the name, and clear of the date. */
+    margin: -4px 0 3px;
+    gap: 4px;
+    padding: 0 8px 0 12px;
+    font-size: 13px;
+  }
+  .app-timeline .boxed .iv-step-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    .app-round-name {
+      text-align: left;
     }
   }
 }
@@ -608,6 +694,11 @@
   color: var(--text-h);
 }
 
+/* Right on the tint, where its own ground would not show. */
+.app-timeline .app-note {
+  background: var(--surface);
+}
+
 .app-step-body .error {
   margin: 4px 0 0;
   font-size: 13px;
@@ -627,7 +718,7 @@
   }
 }
 
-/* A planned round's name reads as plain text; a dotted underline on hover hints it can be
+/* A round's name reads as plain text; a dotted underline on hover hints it can be
    clicked to rename the round, which swaps it for an input of the same size. */
 .app-detail button.app-round-name {
   margin: 0;
@@ -683,6 +774,11 @@
     --ring-width: 5px;
     --ring-flat: var(--iv-done);
     --panel-fg: var(--on-strong);
+
+    /* White is too faint on the teal and coral: the ink of the check mark. */
+    &:is(.tone-offer, .tone-rejected) {
+      --panel-fg: var(--iv-on-done);
+    }
   }
 }
 
@@ -789,24 +885,14 @@
   margin-top: 6px;
 }
 
-/* Soft pills in the colour of the state each one records; filled on hover. */
+/* Standard buttons in the colour of the state each one records; filled on hover. */
 .app-detail button.app-outcome-btn {
   --tone-bg: var(--neutral-bg);
   --tone-fg: var(--neutral-fg);
   --tone-solid: var(--neutral-solid);
-  margin: 0;
-  padding: 4px 14px;
   border: 1px solid color-mix(in srgb, var(--tone-solid) 45%, transparent);
-  border-radius: 999px;
   background: var(--tone-bg);
   color: var(--tone-fg);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    color 0.12s,
-    border-color 0.12s;
 
   &.tone-offer {
     --tone-bg: var(--success-bg);
@@ -830,19 +916,70 @@
   }
 }
 
+/* A step's date (and a round's duration), right under its name. */
 .app-round-fields {
-  margin-top: 6px;
+  margin-top: -2px;
+}
 
-  input[type='text'] {
-    flex: 1 1 160px;
-    min-width: 0;
+/* Without a note, the pencil that adds one: right beside the name and date, centred on both (on
+   phones too). As tall as the round count (`.app-stepper`), and in its colours. */
+.app-card-head.no-note {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+
+  > :first-child {
+    display: block;
+    flex: 0 1 auto;
+  }
+  /* The room for the name's save status reaches into the gap, so the pencil stays by the date. */
+  .app-step-head {
+    margin-right: -12px;
+  }
+  > button.app-icon-btn {
+    position: relative;
+    top: 1px;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--accent);
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: var(--accent-bg);
+      color: var(--accent);
+    }
   }
 }
 
-.app-planned textarea {
+/* A step's notes, under a divider: they fill the rest of the box (cancelling its padding), as on
+   the interview card. */
+.app-round textarea {
+  display: block;
+  width: calc(100% + 26px);
+  min-height: 64px;
+  margin: 12px -12px -12px -14px;
+  padding: 10px 14px 12px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
   resize: none;
   field-sizing: content;
-  min-height: 0;
+
+  /* No edge of their own: the box shows their focus. */
+  &:hover:not(:disabled),
+  &:focus {
+    border-color: var(--border);
+    box-shadow: none;
+  }
+}
+.app-timeline .app-round.boxed .app-step-body:has(textarea:focus) {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
 }
 
 .app-timeline .iv-step.editing .app-form-row + .app-form-row {
@@ -852,122 +989,74 @@
   margin-top: 6px;
 }
 
-/* The −/+ round count, in the head of the status history. */
+/* The −/+ round count, on top of the timeline: adding rounds never moves it. */
 .app-plan {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  margin-left: 8px;
-  gap: 6px;
-  font-size: 13px;
+  gap: 6px 12px;
+  margin-bottom: 14px;
 
+  h3 {
+    margin: 0;
+  }
   .error {
     flex-basis: 100%;
     margin: 0;
+    font-size: 13px;
   }
 }
 
+/* A white pill on the tint, its buttons in the feather blue of "Add your own question". */
 .app-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
 
   button {
-    min-width: 26px;
-    padding: 2px 6px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--accent);
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 1;
+
+    &:hover:not(:disabled) {
+      background: var(--accent-bg);
+    }
   }
   input[type='number'] {
-    width: 3em;
-    font: inherit;
-    font-size: 13px;
-    padding: 3px 4px;
-    text-align: center;
-    border-radius: 6px;
-    border: 1px solid var(--border);
+    width: 2.4em;
+    padding: 3px 0;
+    border: 0;
+    border-radius: var(--r-sm);
     background: transparent;
     color: var(--text-h);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    appearance: textfield;
+
+    &::-webkit-inner-spin-button,
+    &::-webkit-outer-spin-button {
+      appearance: none;
+      margin: 0;
+    }
   }
 }
-
-.app-final-hint {
-  margin: 12px 0 0;
-  font-size: 13px;
-}
-
-/* Interview progress: one segment per round */
-.interview-progress {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--text);
-}
-
-.interview-progress-track {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.interview-progress-seg {
-  width: 22px;
-  height: 8px;
-  border-radius: 4px;
-  box-sizing: border-box;
-
-  &.held {
-    background: var(--sun);
-  }
-  &.planned {
-    border: 1.5px dashed var(--border-strong);
-  }
-  &.next {
-    border-color: var(--sun);
-  }
-}
-
-.interview-progress.compact {
-  gap: 6px;
-  font-size: 12px;
-
-  .interview-progress-seg {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-  }
-}
-
-.interview-progress:is(.offer, .accepted) .interview-progress-seg.held {
-  background: var(--data-teal-solid);
-}
-
-.interview-progress.declined .interview-progress-seg {
-  &.held {
-    background: var(--data-teal-solid);
-    opacity: 0.55;
-  }
-  &.planned {
-    opacity: 0.4;
-  }
-}
-
-.interview-progress.closed {
-  .interview-progress-seg.held {
-    background: var(--neutral-solid);
-  }
-  .interview-progress-seg.planned {
-    opacity: 0.4;
-  }
-}
-
-.interview-progress.rejected {
-  .interview-progress-seg.held {
-    background: var(--data-coral-solid);
-  }
-  .interview-progress-seg.planned {
-    opacity: 0.4;
-  }
-}
-
 
 .job-row .app-status {
   margin-left: 8px;
@@ -1253,7 +1342,7 @@
   padding: 4px 0 4px 12px;
   cursor: default;
 }
-/* The same roomier pill in the application view's left column. */
+/* The same roomier pill in the application view's sheet. */
 :is(.app-badges, .app-current-status) .app-status-main {
   padding: 7px 10px 7px 14px;
 }
@@ -1272,7 +1361,7 @@
   .app-toolbar .jobs-controls:has(.app-status-filter) .app-search {
     min-width: 0;
   }
-  /* In list rows the pill stays on the right, at its compact size; interview dots wrap above it. */
+  /* In list rows the pill stays on the right, at its compact size. */
   .app-row .app-badges {
     align-self: center;
     flex-shrink: 1;
@@ -1289,10 +1378,6 @@
     .app-status-more {
       padding: 4px 8px 4px 6px;
     }
-  }
-  .app-view-status {
-    align-self: flex-start;
-    padding-left: 0;
   }
 }
 
@@ -1376,10 +1461,6 @@
     outline: none;
     box-shadow: var(--focus-ring);
   }
-  &.busy {
-    opacity: 0.6;
-    cursor: progress;
-  }
 }
 /* Declining an offer: a quiet outlined pill next to "Accept". */
 .decline-offer {
@@ -1409,51 +1490,12 @@
     outline: none;
     box-shadow: var(--focus-ring);
   }
-  &.busy {
-    opacity: 0.6;
-    cursor: progress;
-  }
 }
 .app-badges .accept-offer {
   padding: 7px 14px;
 }
 .app-badges .decline-offer {
   padding: 6px 13px;
-}
-.app-offer-box .decline-offer:not(:hover) {
-  background: var(--surface);
-}
-
-/* Start date + "Accept offer" under the status history of an application with an offer. */
-.app-offer-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
-  margin-top: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  background: var(--success-bg);
-
-  .app-offer-hint,
-  .error {
-    flex-basis: 100%;
-    margin: 0;
-    font-size: 13px;
-  }
-}
-.app-offer-start {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-h);
-
-  input {
-    padding: 4px 8px;
-  }
 }
 
 .app-accepted {
@@ -1479,9 +1521,10 @@
   }
 }
 
-/* Start date asked when accepting an offer. */
-.accept-dialog {
-  width: min(420px, calc(100vw - 32px));
+/* Declining an offer: asks for a reason. */
+.decline-dialog {
+  box-sizing: border-box;
+  width: min(470px, calc(100vw - 32px));
   padding: 20px 24px;
   text-align: left;
 
@@ -1489,15 +1532,15 @@
     margin: 0;
     font-size: 20px;
   }
-  .accept-dialog-job {
+  .decline-dialog-job {
     margin: 4px 0 16px;
   }
-  .accept-dialog-hint {
+  .decline-dialog-hint {
     margin: 12px 0 0;
     font-size: 13px;
   }
 }
-.accept-dialog-field {
+.decline-dialog-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1515,7 +1558,7 @@
     resize: vertical;
   }
 }
-.accept-dialog-buttons {
+.decline-dialog-buttons {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -1531,43 +1574,19 @@ button.decline-dialog-submit {
     border-color: color-mix(in srgb, var(--data-coral-solid) 82%, var(--text-h));
   }
 }
-button.accept-dialog-submit {
-  color: var(--on-data-solid);
-  background: var(--data-teal-solid);
-  border-color: var(--data-teal-solid);
 
-  &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
-    border-color: color-mix(in srgb, var(--data-teal-solid) 82%, var(--text-h));
-  }
-}
-
-/* Notes tab: the dot beside the label shows that notes are saved. */
+/* CV tab: the dot before the label shows that this CV has edits. Raised to the middle of the
+   capitals. */
 .app-tab-dot {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: calc(0.5cap - 3px);
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-}
 
-.app-notes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  textarea {
-    width: 100%;
-    resize: vertical;
-  }
-
-  .app-buttons {
-    align-items: center;
-  }
-}
-
-/* Phones: the list row has no room for the round dots; the application view still shows them. */
-@media (max-width: 600px) {
-  .app-badges .interview-progress.compact {
-    display: none;
+  .tab.active > & {
+    background: currentColor;
   }
 }

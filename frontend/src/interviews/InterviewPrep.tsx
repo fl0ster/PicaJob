@@ -1,11 +1,12 @@
+import { useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import { type Application, roundLabel } from '../applications/api.ts'
+import { type Application, applicationsApi, roundLabel } from '../applications/api.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
+import BookmarkRibbon from '../shell/BookmarkRibbon.tsx'
 import { pageHref } from '../shell/nav.ts'
 import LoadingState from '../shell/LoadingState.tsx'
 import { prepHref, prepReturn } from './prepReturn.ts'
 import { interviewRounds } from './interviewRounds.ts'
-import BookmarkRound from './BookmarkRound.tsx'
 import PrepSheet from './PrepSheet.tsx'
 import RegeneratePrep from './RegeneratePrep.tsx'
 
@@ -24,6 +25,17 @@ type Props = {
 /** The Prepare view of an interview round (`#/interviews/<application>/<round>`), opened from
  * a round on its interview card or in its application: the round, then its prep sheet. */
 export default function InterviewPrep({ application, error, roundId, applicationId, onOpenCompany, onChange }: Props) {
+  // From the click on Regenerate until the new sheet is queued: nothing can be edited.
+  const [regenerating, setRegenerating] = useState(false)
+  // Edits being stored.
+  const saves = useRef(new Set<Promise<unknown>>())
+  const trackSave = <T,>(save: Promise<T>): Promise<T> => {
+    saves.current.add(save)
+    const done = () => saves.current.delete(save)
+    save.then(done, done)
+    return save
+  }
+
   // Back to where it was opened from: an application's detail, or the Interviews list.
   const { href, toApplication } = prepReturn(prepHref(applicationId, roundId))
   const back = (
@@ -78,10 +90,15 @@ export default function InterviewPrep({ application, error, roundId, application
               <a href={pageHref('interviews', application.id)}>{job.title ?? job.link}</a>
             </div>
           </div>
-          <RegeneratePrep key={`regenerate-${event.id}`} application={application} event={event} onChange={onChange} />
-          <BookmarkRound key={`bookmark-${event.id}`} application={application} event={event} onChange={onChange} />
+          <RegeneratePrep key={`regenerate-${event.id}`} application={application} event={event} saves={saves} busy={regenerating} onBusy={setRegenerating} onChange={onChange} />
+          <BookmarkRibbon
+            key={`bookmark-${event.id}`}
+            label="Bookmark this round"
+            bookmarked={event.bookmarked}
+            onToggle={(bookmarked) => applicationsApi.updateEvent(application.id, event.id, { bookmarked }).then(onChange)}
+          />
         </header>
-        <PrepSheet key={event.id} application={application} event={event} held={round.held} onChange={onChange} />
+        <PrepSheet key={event.id} application={application} event={event} held={round.held} locked={regenerating} trackSave={trackSave} onChange={onChange} />
       </div>
     </article>
   )

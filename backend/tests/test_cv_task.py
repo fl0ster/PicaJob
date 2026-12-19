@@ -19,20 +19,20 @@ RELEVANCE = {"Zartis": 0.96, "VGW": 0.95, "Old Corp": 0.05}
 
 def _chat_reply(system: str, user: str) -> str:
     """Answer the chat prompts of every pipeline step based on their system prompt."""
-    if "Group the technologies" in system:
+    if "Group the skills" in system:
         return json.dumps(
             [
-                {"category": "Mobile", "technologies": ["React Native"]},
-                {"category": "Languages", "technologies": ["TypeScript", "Invented"]},
+                {"category": "Mobile", "skills": ["React Native"]},
+                {"category": "Languages", "skills": ["TypeScript", "Invented"]},
             ]
         )
     if "professional summary" in system:
         return '"Senior mobile engineer with React Native experience."'
-    if "core technologies" in system:
+    if "core skills" in system:
         return '["TypeScript", "React Native", "Jest"]'
     if "headline job title" in system:
         return "Senior React Native Engineer"
-    if "Rewrite the list of technologies" in system:
+    if "Rewrite the list of skills" in system:
         return "TypeScript, React Native"
     if "Condense the context" in system:
         return "Maintained a legacy PHP shop."
@@ -379,6 +379,19 @@ def test_edited_cv_reuses_the_base_without_any_llm_call(task_engine, requests_se
     assert rendered["categories"] == [("Mobile", ["React Native"]), ("Languages", ["TypeScript"])]
 
 
+@pytest.mark.parametrize("mine", [["Kotlin", "CI & CD"], []])
+def test_edited_cv_prints_the_users_headline_technologies(task_engine, requests_seen, rendered, mine):
+    base_id = _base(task_engine, requests_seen)
+    cv_id = _edited(task_engine, base_id, core_technologies=mine)
+
+    assert generate_task.generate_cv(cv_id)["status"] == "finished"
+
+    assert requests_seen == []
+    assert rendered["core_technologies"] == mine  # none at all when the user removed them
+    with session_factory(task_engine)() as session:
+        assert session.get(models.GeneratedCV, cv_id).core_technologies == mine
+
+
 def test_edited_cv_puts_roles_where_the_user_did(task_engine, requests_seen, rendered):
     base_id = _base(task_engine, requests_seen)
     cv_id = _edited(
@@ -395,7 +408,7 @@ def test_edited_cv_puts_roles_where_the_user_did(task_engine, requests_seen, ren
     assert _roles(rendered["main"]) == [("Old Corp", "Seen in the preview.", "PHP")]
     # No tailoring for Zartis condensed: its work-history description.
     assert _roles(rendered["early"])[0][:2] == ("Zartis", "Gym app work.")
-    assert rendered["categories"] == [("Technologies", ["PHP"])]
+    assert rendered["categories"] == [("Skills", ["PHP"])]
 
 
 def test_edited_cv_falls_back_to_the_work_history_for_a_moved_role(task_engine, requests_seen, rendered):

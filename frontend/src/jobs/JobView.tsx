@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowUpRight, ExternalLink } from 'lucide-react'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { type EvaluatedJob, type EvaluatedJobDetail, jobsApi } from './api.ts'
 import RelevanceMeter from './RelevanceMeter.tsx'
 import '../applications/applications.css'
@@ -10,6 +10,9 @@ import { describeError } from '../cv/api.ts'
 import CreateApplicationButton from './CreateApplicationButton.tsx'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import { pageHref } from '../shell/nav.ts'
+import '../shell/clickable.css'
+import JobDescription from './JobDescription.tsx'
+import JobLink from './JobLink.tsx'
 import TechPills from './TechPills.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
@@ -45,6 +48,7 @@ function JobApplicationPill({
     )
   }
 
+  const chevron = <ChevronRight className="open-chevron" size={16} aria-hidden="true" />
   return (
     <div className="job-apply-pill">
       <a
@@ -53,17 +57,28 @@ function JobApplicationPill({
         title={error ?? `Open application #${applicationId}`}
       >
         {application ? (
-          <StatusBadge status={application.status} auto={isAutoEvent(currentEvent(application))} />
+          <StatusBadge status={application.status} auto={isAutoEvent(currentEvent(application))} trailing={chevron} />
         ) : error ? (
-          <span className="badge">Application #{applicationId}</span>
+          <span className="badge">
+            Application #{applicationId}
+            {chevron}
+          </span>
         ) : (
           <span className="spinner" aria-hidden="true" />
         )}
-        <ArrowUpRight size={14} aria-hidden="true" />
         <span className="sr-only">Open application #{applicationId}</span>
       </a>
     </div>
   )
+}
+
+/** Whether the posting may go in the frame: its scripts run there, so never a page of this app. */
+function isForeign(link: string): boolean {
+  try {
+    return new URL(link).origin !== window.location.origin
+  } catch {
+    return false
+  }
 }
 
 type Props = {
@@ -94,6 +109,13 @@ export default function JobView({
   const detail = query.data ?? null
   const error = query.error && describeError(query.error)
   const setDetail = (fresh: EvaluatedJobDetail) => queryClient.setQueryData(qk.jobs.detail(jobId), fresh)
+  // Most sites refuse to be framed and the browser does not report it, so the server checks.
+  const embeddable = useQuery({
+    queryKey: qk.jobs.embeddable(jobId),
+    queryFn: ({ signal }) => jobsApi.embeddable(jobId, signal),
+    staleTime: 60 * 60_000,
+  })
+  const [showOriginal, setShowOriginal] = useState(true)
   const [html, setHtml] = useState<string | null>(null)
   const [htmlError, setHtmlError] = useState<string | null>(null)
   // Created from this view; the list copy catches up through onApplicationCreated.
@@ -144,6 +166,17 @@ export default function JobView({
   const evaluation = detail ? detail.evaluation : (initial?.evaluation ?? null)
   const applicationId = createdId ?? job.application_id
   const technologies = detail?.technologies ?? []
+  const canEmbed = embeddable.data?.embeddable === true && isForeign(job.link)
+
+  const description = detail && (
+    <div className="job-desc">
+      {detail.description ? (
+        <JobDescription text={detail.description} shown={[job.title, job.company]} />
+      ) : (
+        <p className="muted">No parsed description.</p>
+      )}
+    </div>
+  )
 
   return (
     <article className="detail-view job-view" aria-labelledby={`job-${job.id}`}>
@@ -170,7 +203,10 @@ export default function JobView({
                   }}
                 />
               )}
-              <h2 id={`job-${job.id}`}>{title}</h2>
+              <h2 id={`job-${job.id}`}>
+                {title}
+                <JobLink href={job.link} title={job.title} />
+              </h2>
             </div>
             <div className="job-meta">
               {job.company && (
@@ -189,9 +225,6 @@ export default function JobView({
                 </span>
               )}
               <span>{job.source}</span>
-              <a className="job-posting-link" href={job.link} target="_blank" rel="noreferrer">
-                Job posting <ExternalLink size={12} aria-hidden="true" />
-              </a>
             </div>
           </div>
           <JobApplicationPill
@@ -208,14 +241,37 @@ export default function JobView({
 
         <ErrorState variant="inline" errors={error && `Could not load job details: ${error}`} onRetry={retry} />
         {!detail && !error && <span className="spinner" aria-hidden="true" />}
-        {detail && (
-          <div className="job-desc">
-            {detail.description ? (
-              <pre className="description">{detail.description}</pre>
-            ) : (
-              <p className="muted">No parsed description.</p>
-            )}
+        {canEmbed ? (
+          <div className="dossier">
+            <div className="segmented dossier-tabs" role="group" aria-label="Show the posting as">
+              {[true, false].map((original) => (
+                <button
+                  key={String(original)}
+                  type="button"
+                  className={showOriginal === original ? 'tab active' : 'tab'}
+                  aria-pressed={showOriginal === original}
+                  onClick={() => setShowOriginal(original)}
+                >
+                  {original ? 'Original page' : 'Text'}
+                </button>
+              ))}
+            </div>
+            <div className="dossier-sheet">
+              {showOriginal ? (
+                // No top navigation in the sandbox: the site must not replace the app.
+                <iframe
+                  src={job.link}
+                  title={`Original posting: ${title}`}
+                  referrerPolicy="no-referrer"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+                />
+              ) : (
+                description
+              )}
+            </div>
           </div>
+        ) : (
+          description
         )}
 
         {job.has_html && (

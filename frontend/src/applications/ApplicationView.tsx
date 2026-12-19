@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
-import { type Application, type ApplicationStatus } from './api.ts'
-import ApplicationStatusControl from './ApplicationStatusControl.tsx'
+import { type Application, type ApplicationStatus, applicationsApi } from './api.ts'
 import ApplicationDetail from './ApplicationDetail.tsx'
 import { type EvaluatedJobDetail, jobsApi } from '../jobs/api.ts'
 import RelevanceMeter from '../jobs/RelevanceMeter.tsx'
 import JobLink from '../jobs/JobLink.tsx'
+import BookmarkRibbon from '../shell/BookmarkRibbon.tsx'
 import '../jobs/jobs.css'
 
 type Props = {
@@ -35,7 +35,6 @@ export default function ApplicationView({
   onRescored,
 }: Props) {
   const { job, evaluation } = application
-  const [statusError, setStatusError] = useState<string | null>(null)
 
   // Technologies and the parsed description live on the job's parse result, which only the
   // job detail carries. `undefined`: still loading; `null`: no description (or it failed).
@@ -96,16 +95,12 @@ export default function ApplicationView({
               )}
             </div>
           </div>
-          <div className="app-badges app-view-status">
-            <ApplicationStatusControl
-              application={application}
-              statuses={statuses}
-              onChange={onChange}
-              onError={setStatusError}
-            />
-          </div>
+          <BookmarkRibbon
+            label="Bookmark this application"
+            bookmarked={application.bookmarked}
+            onToggle={(bookmarked) => applicationsApi.setBookmarked(application.id, bookmarked).then(onChange)}
+          />
         </header>
-        {statusError && <p className="error">{statusError}</p>}
 
         <ApplicationDetail
           key={application.id}

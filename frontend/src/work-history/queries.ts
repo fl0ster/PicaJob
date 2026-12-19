@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { qk, queryClient } from '../shell/queryClient.ts'
-import { type Journal, type WorkHistoryEntry, journalApi, workHistoryApi } from './api.ts'
+import { type Journal, type JournalNote, type WorkHistoryEntry, journalApi, workHistoryApi } from './api.ts'
 
 /** How often the entries are reloaded while one is being filled in from its application, in ms. */
 const PREFILL_POLL_MS = 3000
@@ -36,4 +36,14 @@ export function useJournal(roleId: number, pollWhileRefreshing?: number) {
 
 export function setJournal(roleId: number, journal: Journal) {
   queryClient.setQueryData(qk.journal(roleId), journal)
+}
+
+/** Shows a note just saved straight away, in its place (newest first), ahead of the refetch. */
+export function addJournalNote(roleId: number, note: JournalNote) {
+  queryClient.setQueryData<Journal>(qk.journal(roleId), (prev) => {
+    if (!prev) return prev
+    const others = prev.entries.filter((n) => n.id !== note.id)
+    const at = others.findIndex((n) => n.logged_on <= note.logged_on)
+    return { ...prev, entries: at < 0 ? [...others, note] : [...others.slice(0, at), note, ...others.slice(at)] }
+  })
 }

@@ -50,15 +50,20 @@ export type PrepSheet = {
   text: string | null
   /** The user changed `text` since it was made (possible in earlier versions). */
   edited: boolean
+  /** A new sheet is being made, which will drop every edit: until then none is taken. Not while only the
+   * "Watch out for" part is being added. */
+  replacing: boolean
   /** What it was made from; null for a sheet made before that was recorded. */
   sources: { cv_lines: number; posting: boolean; journal_notes: number } | null
   /** What is different since it was made: the round's type or a record it was made from.
    * `unknown` for a sheet made before that was recorded; empty while it is up to date, and when
    * it cannot be made again (a held round, a closed application). */
   changed: ('round' | 'cv' | 'posting' | 'history' | 'journal' | 'unknown')[]
-  /** The user's own answers to the questions in `text`, by question, and their own wording of those
-   * to ask, by the original; shown instead of its. */
+  /** The user's own answers to the questions in `text`, by question; shown instead of its. Also their
+   * wording of those to ask, when stored by an earlier version. */
   answers: Record<string, string>
+  /** The user's own wording of the questions in `text`, by the original; empty for one they removed. */
+  questions: Record<string, string>
   own_questions: OwnQuestion[]
   /** Why the last attempt failed. */
   error: string | null
@@ -83,6 +88,9 @@ export function currentEvent(application: Application): ApplicationEvent | undef
 
 /** An interview round planned but not held yet; `occurred_at` is its optional schedule. */
 export type PlannedRound = Omit<ApplicationEvent, 'occurred_at'> & { occurred_at: string | null }
+
+/** Where a job is; either may be blank, and `city` may name several. */
+export type JobLocation = { city: string; country: string }
 
 export type Application = {
   id: number
@@ -133,14 +141,20 @@ export type Application = {
   parsed_work_mode: WorkMode | null
   /** Work mode entered for this application, replacing `parsed_work_mode`. */
   work_mode_override: WorkMode | null
+  /** Where the job's description says it is, if it does. */
+  parsed_location: JobLocation | null
+  /** Location entered for this application, replacing `parsed_location`; blank when cleared. */
+  location_override: JobLocation | null
   /** The user's edits to how this application's CV is generated (used by the next one). */
   cv_overrides: CvOverrides | null
-  /** The job's technologies split by whether the work history uses them; null when they were
+  /** The job's skills split by whether the work history uses them; null when they were
    * not extracted (yet). */
   technologies: TechnologyMatch | null
-  /** The LLM's assessment of the offered role as a career move, queued automatically when the
-   * application reaches OFFER; null when never assessed. */
+  /** The LLM's assessment of the role as a career move, queued when the application is
+   * opened without a current one or reaches OFFER; null when never assessed. */
   career_growth: CareerGrowth | null
+  /** The application is bookmarked: the side menu links to it. */
+  bookmarked: boolean
 }
 
 export type TechnologyMatch = {
@@ -244,7 +258,7 @@ export function serverDate(value: string): Date {
   return new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(value) ? value : `${value}Z`)
 }
 
-/** `<input type="datetime-local">` value (local time, minutes) for a server timestamp. */
+/** Local `YYYY-MM-DDTHH:MM` for a server timestamp. */
 export function toLocalInput(value: string | Date): string {
   const d = typeof value === 'string' ? serverDate(value) : value
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -256,9 +270,30 @@ export function formatDay(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString()
 }
 
-/** ISO (UTC) string for a `datetime-local` value, or undefined when it is empty. */
-export function fromLocalInput(value: string): string | undefined {
-  return value ? new Date(value).toISOString() : undefined
+/** A day without a time is stored as its last second, which the picker's whole minutes never are:
+ * it sorts after the day's other rounds and is upcoming until the day ends.
+ * shortcut: seen from another time zone it shows with a time, store a flag if that matters. */
+const DAY_ONLY = 'T23:59:59'
+
+/** Only the day of `value` is known. */
+export function isDayOnly(value: Date): boolean {
+  return value.toTimeString().startsWith(DAY_ONLY.slice(1)) && value.getMilliseconds() === 0
+}
+
+/** The moment of a `DateTimePicker` value, `YYYY-MM-DDTHH:MM` or a day alone. */
+export function whenDate(when: string): Date {
+  return new Date(when.length === 10 ? when + DAY_ONLY : when)
+}
+
+/** The `DateTimePicker` value of a server timestamp; empty without one. */
+export function toWhen(occurredAt: string | null): string {
+  if (!occurredAt) return ''
+  return toLocalInput(occurredAt).slice(0, isDayOnly(serverDate(occurredAt)) ? 10 : undefined)
+}
+
+/** The server timestamp of a `DateTimePicker` value; `null` when it is empty. */
+export function fromWhen(when: string): string | null {
+  return when ? whenDate(when).toISOString() : null
 }
 
 async function parse<T>(res: Response): Promise<T> {
@@ -320,9 +355,18 @@ export const applicationsApi = {
   create: (payload: CreateApplication) => fetch(API, json('POST', payload)).then((r) => parse<Application>(r)).then(changed),
   updateNotes: (id: number, notes: string) =>
     fetch(`${API}/${id}`, json('PATCH', { notes })).then((r) => parse<Application>(r)),
+  setBookmarked: (id: number, bookmarked: boolean) =>
+    fetch(`${API}/${id}`, json('PATCH', { bookmarked })).then((r) => parse<Application>(r)),
   /** Sets (or, with `null`, clears) the agreed start date of the offered position. */
-  /** Overrides the parsed salary and/or work mode (`null` falls back to the parsed one). */
-  setOverrides: (id: number, changes: { salary_override?: Salary | null; work_mode_override?: WorkMode | null }) =>
+  /** Overrides the parsed salary, work mode and/or location (`null` falls back to the parsed one). */
+  setOverrides: (
+    id: number,
+    changes: {
+      salary_override?: Salary | null
+      work_mode_override?: WorkMode | null
+      location_override?: JobLocation | null
+    },
+  ) =>
     fetch(`${API}/${id}`, json('PATCH', changes)).then((r) => parse<Application>(r)),
   /** Replaces (or, with `null`, removes) the edits the next CV is generated with. */
   setCvOverrides: (id: number, overrides: CvOverrides | null) =>
@@ -333,25 +377,27 @@ export const applicationsApi = {
     fetch(`${API}/${id}/cv/tailor`, json('POST', { work_history_id: workHistoryId, placement })).then((r) =>
       parse<Application>(r),
     ),
-  /** Queues the career-growth assessment of an offer again (it is queued automatically when the
-   * application reaches OFFER; this retries a failed or outdated one). */
-  reassessCareerGrowth: (id: number) =>
-    fetch(`${API}/${id}/career-growth`, { method: 'POST' }).then((r) => parse<Application>(r)),
+  /** Queues the career-growth assessment of an application (again: this retries a failed or
+   * outdated one). `ifNeeded` does nothing unless it has none or an outdated one: for asking
+   * without the user, whose copy of the application may be out of date. */
+  reassessCareerGrowth: (id: number, { ifNeeded = false } = {}) =>
+    fetch(`${API}/${id}/career-growth${ifNeeded ? '?if_needed=true' : ''}`, { method: 'POST' }).then((r) => parse<Application>(r)),
   /** Queues the prep sheet of a planned interview round whose type is set; it replaces the
    * round's previous sheet once made. `ifMissing` at most adds its missing "Watch out for" when the round has (had) one:
    * for asking without the user, whose copy of the round may be out of date. */
   makePrepSheet: (id: number, eventId: number, { ifMissing = false } = {}) =>
     fetch(`${API}/${id}/events/${eventId}/prep-sheet${ifMissing ? '?if_missing=true' : ''}`, { method: 'POST' }).then((r) => parse<Application>(r)),
-  /** Stores the user's own answer to a question of the prep sheet, or their wording of one to ask; an empty one goes back to the sheet's. */
+  /** Stores the user's own answer to a question of the prep sheet; an empty one goes back to the sheet's. */
   savePrepAnswer: (id: number, eventId: number, question: string, answer: string) =>
     fetch(`${API}/${id}/events/${eventId}/prep-sheet/answers`, json('PUT', { question, answer })).then((r) => parse<Application>(r)),
+  /** Stores the user's wording of a question of the prep sheet (`question`, as its text has it); an empty one removes it. */
+  savePrepQuestion: (id: number, eventId: number, question: string, wording: string) =>
+    fetch(`${API}/${id}/events/${eventId}/prep-sheet/questions`, json('PUT', { question, wording })).then((r) => parse<Application>(r)),
   /** Adds or changes a question of the user's own (they pick its id); without a `question` it is removed. */
-  savePrepQuestion: (id: number, eventId: number, { id: questionId, ...question }: OwnQuestion) =>
+  saveOwnQuestion: (id: number, eventId: number, { id: questionId, ...question }: OwnQuestion) =>
     fetch(`${API}/${id}/events/${eventId}/prep-sheet/questions/${questionId}`, json('PUT', question)).then((r) =>
       parse<Application>(r),
     ),
-  setStartDate: (id: number, startDate: string | null) =>
-    fetch(`${API}/${id}`, json('PATCH', { start_date: startDate })).then((r) => parse<Application>(r)),
   /** Accepts the offer: the application becomes `ACCEPTED` and the position is added to My
    * Career, starting on `startDate` (the stored `start_date` when omitted). */
   accept: (id: number, startDate?: string) =>

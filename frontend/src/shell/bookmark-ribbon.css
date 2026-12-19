@@ -1,0 +1,75 @@
+/* A ribbon hanging from the card's top edge, over its border; the outline has no top line of
+   its own, as the edge is it. */
+.bookmark-ribbon {
+  position: absolute;
+  top: -1px;
+  right: 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+
+  .error {
+    padding-top: 8px;
+  }
+  button {
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    width: 42px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0 0 var(--r-sm, 8px) var(--r-sm, 8px);
+    background: none;
+    /* Part of the card's edge until it is used; on dark, where that edge is too faint, the outline of a secondary button */
+    color: light-dark(var(--border), var(--border-strong));
+    transition: color var(--t-med) var(--ease-out);
+
+    &:hover {
+      background: none;
+      color: var(--accent);
+    }
+    &[aria-pressed='true'] {
+      color: var(--accent);
+
+      .bookmark-ribbon-fill {
+        transform: none;
+        transition-duration: var(--t-slow);
+      }
+      .bookmark-ribbon-outline {
+        opacity: 0;
+        transition: opacity var(--t-med) ease;
+      }
+    }
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+  }
+  /* The svg's top is the card's edge and clips it, so the ribbon slides out from behind the
+     edge, and back up a little quicker */
+  svg {
+    overflow: hidden;
+  }
+  /* Fades out under the ribbon coming in, and back in once the ribbon is mostly gone */
+  .bookmark-ribbon-outline {
+    transition: opacity var(--t-med) ease 160ms;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-delay: 0s;
+    }
+  }
+  .bookmark-ribbon-fill {
+    fill: var(--accent);
+    stroke: var(--accent);
+    transform: translateY(-100%);
+    transition: transform var(--t-med) var(--ease-slide);
+  }
+}
+
+@media (max-width: 600px) {
+  .bookmark-ribbon {
+    right: 6px;
+  }
+}

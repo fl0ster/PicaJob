@@ -11,6 +11,8 @@
   --canvas: #f1ecf7;
   --surface: #ffffff;
   --surface-2: #f7f4fc;
+  /* The tinted box of a detail page (shell/sheet.css): opaque, as rings on it are cut out in its colour */
+  --sheet: #eee9f3;
   --sidebar: #dfd6ef;
   --border: #ddd5ea;
   --border-strong: #c3b9da;
@@ -75,6 +77,8 @@
 
   /* Overlays. The world is flat: depth comes from tone steps, never from shadows. */
   --hover-tint: rgba(29, 24, 56, 0.07);
+  /* Every second year on the career timeline: a step away from the canvas, lighter here, darker in Sunset */
+  --year-alt: var(--surface-2);
   --backdrop: rgba(29, 24, 56, 0.38);
   --shadow-sm: none;
   --shadow-md: none;
@@ -110,6 +114,8 @@
   --r-lg: 24px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  /* Softer start than --ease-out, for short slides that it would make a jump */
+  --ease-slide: cubic-bezier(0.45, 0.05, 0.2, 1);
   --t-fast: 140ms;
   --t-med: 240ms;
   --t-slow: 420ms;
@@ -136,6 +142,7 @@
     --canvas: #24213f;
     --surface: #2e2a52;
     --surface-2: #37335f;
+    --sheet: #3f3a62;
     --sidebar: #1c1836;
     --border: #423d6c;
     --border-strong: #5a5490;
@@ -185,6 +192,7 @@
     --data-coral-fg: #ffb9a8;
     --data-coral-solid: #f39580;
     --hover-tint: rgba(245, 241, 255, 0.08);
+    --year-alt: var(--sidebar);
     --backdrop: rgba(8, 6, 24, 0.62);
     --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
     --photo-grain: 0.4;
@@ -198,6 +206,7 @@
   --canvas: #24213f;
   --surface: #2e2a52;
   --surface-2: #37335f;
+  --sheet: #3f3a62;
   --sidebar: #1c1836;
   --border: #423d6c;
   --border-strong: #5a5490;
@@ -247,6 +256,7 @@
   --data-coral-fg: #ffb9a8;
   --data-coral-solid: #f39580;
   --hover-tint: rgba(245, 241, 255, 0.08);
+  --year-alt: var(--sidebar);
   --backdrop: rgba(8, 6, 24, 0.62);
   --focus-ring: 0 0 0 3px rgba(151, 170, 255, 0.4);
   --photo-grain: 0.4;

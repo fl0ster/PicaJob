@@ -17,30 +17,19 @@
 .kind-education { --kind-bg: var(--sun-bg); --kind-fg: var(--sun-fg); }
 .kind-certificate { --kind-bg: var(--data-coral-bg); --kind-fg: var(--data-coral-fg); }
 
-/* Thin stripe with the kind's icon on education and certificate rows (like applied jobs). */
-.wh-kind-strip {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  color: var(--kind-fg);
-}
-
+/* The type of an entry as a pill, sized like the company pill (CompanyTagBadge); list rows show
+   it for education and certificates only. */
 .wh-kind-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-right: 8px;
-  padding: 1px 8px 1px 6px;
+  padding: 3px 16px;
   border-radius: 999px;
   background: var(--kind-bg);
   color: var(--kind-fg);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.5;
   vertical-align: 1px;
 }
 
@@ -109,27 +98,8 @@
   border-bottom: 1px solid var(--border);
   scroll-margin-top: calc(var(--topbar-h) + var(--wh-head-h, 0px) + var(--wh-tl-h, 0px) + 8px);
 
-  &:has(.wh-kind-strip) {
-    padding-left: 32px;
-  }
-
   &.active {
     background: color-mix(in srgb, var(--tone-fg, var(--accent)) 6%, transparent);
-  }
-
-  /* The position's colour: a leading dot beside the title */
-  &:not(:has(.wh-kind-strip), .tenure-mid, .tenure-last)::before {
-    content: '';
-    position: absolute;
-    top: 22px;
-    left: 10px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--tone-fg, var(--border-strong));
-  }
-  &:not(:has(.wh-kind-strip), .tenure-mid, .tenure-last) {
-    padding-left: 28px;
   }
 
   &:focus-visible {
@@ -138,16 +108,12 @@
   }
 }
 
-/* Kind badge, role and organisation pill on one wrapping line */
+/* Role, badges and dates on one wrapping line */
 .wh-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-
-  .wh-pending {
-    margin: 0;
-  }
 }
 
 .wh-org {
@@ -184,11 +150,18 @@
 
 .wh-org-line {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
   margin-top: 4px;
   min-width: 0;
 
   &:empty {
     display: none;
+  }
+  /* As tall as the pill of a known company. */
+  .wh-org-plain {
+    padding-block: 3px;
   }
 }
 
@@ -215,160 +188,256 @@
   }
 }
 
-.wh-detail-step {
-  display: inline-flex;
-  gap: 6px;
-}
-
-.wh-detail-card {
-  border-color: color-mix(in srgb, var(--tone-fg, var(--kind-fg, var(--border))) 55%, transparent);
-}
-
 .wh-detail-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+
+  .wh-meta {
+    align-items: center;
+    gap: 6px 22px;
+    margin: 8px 0 0;
+    font-size: 14px;
+  }
+  .badge {
+    margin: 0;
+  }
 }
 
-.wh-detail-title {
+.wh-role {
+  h2 {
+    margin: 0;
+    color: var(--text-h);
+  }
+  /* A failed save says so under the role, not as a heading. */
+  .error {
+    display: block;
+    margin-top: 4px;
+    font: 400 14px/1.5 var(--sans);
+    letter-spacing: normal;
+  }
+}
+
+/* The type beside the company, as tall as its pill; one that can be changed is a menu. */
+.wh-kind-pill {
+  gap: 5px;
+  padding: 3px 10px 3px 8px;
+  font-size: 13px;
+
+  &:has(select:not(:disabled):hover, select:focus-visible) {
+    box-shadow: 0 0 0 1px currentColor;
+  }
+  select {
+    margin: -3px -28px;
+    padding: 3px 28px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    appearance: none;
+
+    option {
+      color: var(--text-h);
+      background: var(--surface);
+    }
+    + svg {
+      pointer-events: none;
+    }
+  }
+}
+
+.wh-detail-head > .error {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+/* The sheet with the entry's text: its title names it, the text is a card on the tint. */
+.wh-sheet-head {
+  padding-block: 12px;
+
+  h3 {
+    margin: 0;
+    font-size: 17px;
+  }
+}
+
+.wh-context {
+  max-width: 75ch;
+  color: var(--text-h);
+  line-height: 1.6;
+}
+
+/* The facts beside the sheet, each edited where it stands. */
+.wh-fact {
+  gap: 6px;
+
+  p {
+    margin: 0;
+  }
+  .error {
+    font-size: 13px;
+  }
+}
+
+/* A certificate has no facts: its sheet takes the whole width. */
+.wh-detail .app-detail:has(> .app-side:empty) {
+  grid-template-columns: minmax(0, 1fr);
+
+  .app-main { grid-area: auto; }
+  .app-side { display: none; }
+}
+
+/* The sheet's foot, under a line like its header's: "Hide from CV" left, Delete right. */
+.wh-sheet-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px 12px 16px;
+  border-top: 1px solid var(--border-strong);
+
+  .wh-fact {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.wh-delete {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  min-width: 0;
-
-  .wh-kind-badge,
-  .wh-pending {
-    margin: 0;
-  }
-  h2 {
-    flex-basis: 100%;
-    margin: 4px 0 0;
-    color: var(--text-h);
-  }
+  margin-left: auto;
 }
 
-.wh-detail-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-  flex-shrink: 0;
-
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .danger {
-    color: var(--danger-fg);
-  }
-}
-
-.wh-detail-card > .wh-meta {
-  margin: 10px 0 16px;
+.wh-fact-text {
   font-size: 14px;
-}
-
-.wh-detail-tech {
-  margin-bottom: 18px;
-}
-
-.wh-detail-section h3 {
-  margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text);
-}
-
-.wh-detail-context {
-  margin: 0 0 16px;
+  line-height: 1.5;
   color: var(--text-h);
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
-.wh-detail-empty {
-  margin: 0 0 16px;
+.wh-fact-hint {
+  font-size: 12.5px;
+}
 
-  button {
-    padding: 0;
-    border: 0;
+/* "Hide from CV": a switch with an eye on its knob. On, the track fills and the eye closes. */
+.wh-hide-cv {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 10px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
     background: none;
-    color: var(--accent);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
+
+    .wh-hide-cv-track { border-color: var(--accent); }
   }
 }
 
-/* A position that has not started yet (an accepted offer). */
+.wh-hide-cv-track {
+  flex: none;
+  box-sizing: border-box;
+  width: 52px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  transition: background-color 0.25s, border-color 0.25s;
+
+  svg {
+    display: block;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 50%;
+    background: var(--text);
+    fill: none;
+    stroke: var(--surface);
+    stroke-width: 1.6px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.25s, background-color 0.25s, stroke 0.25s;
+  }
+
+  path,
+  circle {
+    transform-origin: 12px 12px;
+    vector-effect: non-scaling-stroke;
+    transition: transform 0.3s ease-in-out, opacity 0.15s;
+  }
+
+  .lashes { opacity: 0; }
+
+  [aria-checked='true'] > & {
+    border-color: var(--accent-fill);
+    background: var(--accent-fill);
+
+    svg {
+      transform: translateX(22px);
+      background: var(--on-accent-fill);
+      stroke: var(--accent-fill);
+    }
+    /* The upper lid comes down onto the lower one, and the lashes show once it has. */
+    .lid-upper { transform: scaleY(-0.6); }
+    .lid-lower { transform: scaleY(0.6); }
+    circle {
+      transform: scaleY(0);
+      opacity: 0;
+    }
+    .lashes {
+      opacity: 1;
+      transition-delay: 0.2s;
+    }
+  }
+}
+
+/* A position that has not started yet (an accepted offer), as tall as the
+   company's pill beside it: the border takes 1px of its padding. */
 .wh-pending {
-  margin-left: 8px;
-  vertical-align: 1px;
+  padding: 2px 9px;
   background: transparent;
   border: 1px dashed var(--tone-fg, var(--border-strong));
   color: var(--tone-fg, var(--text-h));
-  font-size: 11.5px;
-  padding: 0 8px;
+  font-size: 12px;
+
+  /* In the entry's header, as the type. */
+  .wh-detail-head & {
+    font-size: 13px;
+  }
 }
 
 /* An entry kept out of generated CVs (it still counts toward job scoring): an outlined,
-   crossed-out-eye badge in the muted ink, so it reads as "hidden", not as a state colour. */
+   crossed-out-eye badge in the muted ink, so it reads as "hidden", not as a state colour.
+   Sized like the company pill beside it: the border takes 1px of its padding. */
 .wh-off-cv {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: 8px;
-  vertical-align: 1px;
-  padding: 0 8px;
+  padding: 2px 15px;
   background: transparent;
   border: 1px dashed var(--border-strong);
   color: var(--text);
-  font-size: 11.5px;
-}
+  font-size: 12px;
 
-.wh-off-cv-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 12px 0 4px;
-  padding: 10px 12px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--text);
-
-  svg {
-    flex: none;
-    margin-top: 1px;
-    color: var(--text-h);
-  }
-
-  strong {
-    color: var(--text-h);
-  }
-}
-
-.wh-off-cv-check {
-  align-self: start;
-}
-
-.wh-origin {
-  color: var(--success-fg);
-  font-weight: 600;
-}
-
-a.wh-origin {
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
+  /* In the entry's header, as tall as the type beside it: the border takes 1px of its padding. */
+  .wh-detail-head & {
+    gap: 5px;
+    padding: 2px 9px 2px 7px;
+    font-size: 13px;
   }
 }
 
@@ -390,82 +459,13 @@ a.wh-origin {
   }
 }
 
-.wh-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  margin-bottom: 24px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-
-  h2 {
-    margin: 0;
-    font-size: 18px;
-  }
-
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 14px;
-    color: var(--text);
-  }
-
-  input:not([type='checkbox']),
-  textarea {
-    font: inherit;
-    font-size: 15px;
-    padding: 6px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--text-h);
-    box-sizing: border-box;
-    width: 100%;
-  }
-
-  textarea {
-    resize: vertical;
-    min-height: 120px;
-  }
-}
-
-.wh-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-.wh-check {
-  flex-direction: row !important;
-  align-items: center;
-  align-self: end;
-  gap: 8px !important;
-  padding-bottom: 8px;
-}
-
-.wh-actions {
-  display: flex;
-  gap: 10px;
-}
-
 @media (max-width: 600px) {
-  .wh-grid {
-    grid-template-columns: 1fr;
-  }
-  .wh-detail-head {
-    flex-direction: column;
-  }
-  .wh-detail-actions {
-    justify-content: flex-start;
-  }
-  .wh-detail-actions button,
   .wh-detail-nav button {
     width: auto;
   }
-  .wh-actions {
-    flex-direction: column;
+  /* Room for the floating button below the last one of the column. */
+  .wh-detail:has(> .role-change) {
+    padding-bottom: 60px;
   }
 }
 
@@ -480,8 +480,10 @@ a.wh-origin {
   background: var(--surface);
   overflow: hidden;
 
+  /* Square below, where the entries slide under it; the shadow keeps them out of the round top corners. */
   &.stuck {
-    border-radius: 0 0 var(--r-md) var(--r-md);
+    border-radius: var(--r-md) var(--r-md) 0 0;
+    box-shadow: 0 calc(-1 * var(--r-md)) 0 var(--canvas);
   }
 }
 
@@ -593,7 +595,7 @@ a.wh-origin {
   pointer-events: none;
 
   &:nth-child(even) {
-    background: var(--hover-tint);
+    background: var(--year-alt);
   }
 }
 
@@ -745,6 +747,8 @@ a.wh-origin {
 
   &.selected {
     box-shadow: 0 0 0 2px var(--accent);
+    /* The fade of an ongoing entry would clip the ring away. */
+    mask-image: none;
     z-index: 3;
   }
 
@@ -1004,26 +1008,81 @@ a.wh-origin {
   height: min(600px, calc(100vh - 96px));
 }
 
+/* The role change of an open entry: a pill that says so, as the arrows alone would not. */
+.add-position.role-change {
+  &:not(.open) {
+    width: 158px;
+    height: 52px;
+    border-radius: 26px;
+  }
+  .add-job-fab {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .add-job-dot {
+    right: 14px;
+  }
+}
+
+.add-position-continues {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-bg);
+  font-size: 13px;
+
+  strong {
+    color: var(--text-h);
+  }
+}
+
+/* The location, with the work mode beside it on the same line. */
+.add-position-place {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+
+  > .picker {
+    flex: 1;
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+  .app-work-mode {
+    align-self: center;
+    margin-right: 12px;
+
+    .tab {
+      padding: 5px 11px;
+    }
+  }
+}
+
 .add-position-dates {
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--border);
 
-  label {
+  label,
+  .add-position-date {
     display: flex;
     align-items: center;
     gap: 6px;
+    padding-block: 10px;
     padding-left: 16px;
     font-size: 13px;
     color: var(--text);
   }
 
-  input[type='date'] {
-    border-bottom: 0;
-    padding: 10px 8px;
+  .picker {
+    color: var(--text-h);
   }
 
-  input[type='date']:disabled {
+  .picker-trigger:disabled {
     opacity: 0.45;
   }
 }
@@ -1132,29 +1191,6 @@ a.wh-origin {
  * Promotions and role changes: roles held one after another at one employer (a tenure)
  * --------------------------------------------------------------------------- */
 
-/* The employer of a role change: fixed to the role it continues. */
-.wh-form input[readonly] {
-  background: var(--surface-2);
-  color: var(--text);
-  cursor: default;
-}
-
-/* "Role change at Acme: continues Software Engineer (…)" in the form. */
-.wh-transition-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--accent-bg);
-  color: var(--text);
-  font-size: 13px;
-
-  svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
-  strong { color: var(--text-h); font-weight: 600; }
-}
-
 /* "Promoted from Software Engineer" */
 .wh-transition-chip {
   display: inline-flex;
@@ -1176,8 +1212,7 @@ a.wh-origin {
 }
 
 .wh-tenure-total {
-  align-self: center;
-  margin-left: 10px;
+  margin-left: 2px;
   font-size: 12.5px;
   color: var(--text);
 }
@@ -1191,9 +1226,9 @@ a.wh-origin {
 
 .wh-item.tenure-mid,
 .wh-item.tenure-last {
-  padding-left: 40px;
+  padding-left: 34px;
 
-  /* The rail down from the role above, and this role's node on it. */
+  /* The rail down from the role above. */
   &::before {
     content: '';
     position: absolute;
@@ -1202,44 +1237,21 @@ a.wh-origin {
     left: 19px;
     border-left: 2px solid color-mix(in srgb, var(--tone-fg) 45%, transparent);
   }
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 19px;
-    left: 14px;
-    width: 8px;
-    height: 8px;
-    border: 2px solid var(--tone-fg);
-    border-radius: 50%;
-    background: var(--surface);
-  }
-}
-
-.wh-item.tenure-last::before {
-  bottom: auto;
-  height: 21px;
 }
 
 /* Detail: every role at the employer, oldest first. */
 .wh-progression {
-  margin: 0 0 18px;
-
-  h3 {
-    margin: 0 0 8px;
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+  h3 span {
+    display: block;
+    margin-top: 2px;
+    font: 400 13px/1.4 var(--sans);
+    letter-spacing: normal;
     color: var(--text);
-
-    span { text-transform: none; letter-spacing: 0; font-weight: 400; }
   }
 
   ol {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
     gap: 6px;
     margin: 0;
     padding: 0;
@@ -1248,7 +1260,7 @@ a.wh-origin {
 
   li {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 6px;
   }
 
@@ -1354,395 +1366,31 @@ a.wh-origin {
   color: var(--text-h);
   overflow-wrap: anywhere;
 }
-/* Work journal on the Employment cards: a missing entry rings the card in notification sun. */
-.employment-card.overdue {
-  border: 3px solid var(--sun);
-  padding: 16px;
-}
-.employment-card .journal-composer textarea {
-  min-height: 140px;
-
-  /* Suggestion pills above take some of the height. */
-  &.with-pills {
-    min-height: 96px;
-  }
-}
-/* A roomier Log it on the cards. */
-.employment-card .journal-composer-row button[type='submit'] {
-  padding: 7px 16px;
-}
-/* Long suggestions wrap inside their pill rather than stretching the card. */
-.employment-card .quick-log-pill {
-  max-width: 100%;
-  text-align: left;
-  line-height: 1.35;
-}
-@media (max-width: 640px) {
-  .employment-card .quick-log-pills {
-    gap: 6px;
-  }
-  .employment-card .quick-log-pill {
-    padding: 5px 10px 5px 8px;
-  }
-}
-
-/* Left column: the latest notes as a timeline, cut off at the composer's height. */
-.employment-log-wrap {
-  flex: 1;
-  position: relative;
-  min-height: 120px;
-
-  .employment-log {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
-  }
-
-  @media (max-width: 600px) {
-    min-height: 0;
-
-    .employment-log {
-      position: static;
-      max-height: 180px;
-    }
-  }
-}
-.employment-log {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.employment-log-item {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 0 14px 20px;
-  line-height: 1.35;
-
-  /* The dot, and the line down to the next note. */
-  &::before {
-    content: '';
-    position: absolute;
-    left: 2px;
-    top: 4px;
-    width: 10px;
-    height: 10px;
-    box-sizing: border-box;
-    border-radius: 50%;
-    border: 2px solid var(--accent);
-    background: var(--surface);
-  }
-  &:not(:last-child)::after {
-    content: '';
-    position: absolute;
-    left: 6px;
-    top: 17px;
-    bottom: 1px;
-    width: 2px;
-    border-radius: 1px;
-    background: var(--border);
-  }
-}
-.employment-log-when {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-h);
-}
-.employment-log-body {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 13px;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-.employment-log-empty {
-  margin: 0;
-  font-size: 13px;
-}
-.employment-journal-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 13px;
-  color: var(--text);
-
-  &.overdue {
-    align-self: flex-start;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--warn-bg);
-    color: var(--warn-fg);
-  }
-}
-.employment-journal-due {
-  flex: none;
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--sun);
-  color: var(--on-sun);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.employment-journal-alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0 0 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--warn-border);
-  border-radius: var(--r-md);
-  background: var(--warn-bg);
-  color: var(--warn-fg);
-  font-size: 14px;
-  line-height: 1.5;
-
-  svg {
-    flex: none;
-    margin-top: 2px;
-  }
-  p {
-    margin: 0;
-  }
-}
-
-.journal-composer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  textarea {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 8px 10px;
-    resize: vertical;
-    line-height: 1.5;
-  }
-  .error {
-    margin: 0;
-  }
-}
-.journal-composer-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-
-  button[type='submit'] {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: auto;
-  }
-}
-.journal-composer-day {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-
-  input {
-    padding: 3px 6px;
-  }
-}
-.journal-composer-status {
-  font-size: 13px;
-}
-.journal-composer-backdate,
-.journal-icon-button {
-  all: unset;
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--accent);
-
-  &:hover {
-    text-decoration: underline;
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-}
-
-/* Work journal: the detail view of one position. */
-.journal-card {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.journal-head {
-  h2 {
-    margin: 0;
-    font-family: var(--heading);
-  }
-  p {
-    margin: 4px 0 0;
-  }
-}
-.journal-progress {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 13px;
-  color: var(--text);
-
-  .spinner {
-    width: 14px;
-    height: 14px;
-  }
-}
-.journal-warnings {
-  margin: 0;
-  padding: 10px 14px 10px 30px;
-  border-radius: var(--r-sm);
-  background: var(--warn-bg);
-  color: var(--warn-fg);
-  font-size: 13px;
-}
-.journal-empty {
-  margin: 0;
-}
-.journal-context,
-.journal-month {
-  h3 {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0 0 8px;
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text);
-  }
-  p {
-    margin: 0 0 8px;
-    line-height: 1.6;
-    color: var(--text-h);
-  }
-}
-.journal-month {
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
-.journal-accomplishments {
-  margin: 0 0 8px;
-  padding-left: 20px;
-  line-height: 1.6;
-  color: var(--text-h);
-}
-.journal-tech {
-  margin: 0 0 8px;
-}
-p.journal-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 0;
-  font-size: 12px;
-  color: var(--text);
-}
-.journal-notes {
-  margin-top: 6px;
-  font-size: 14px;
-
-  summary {
-    cursor: pointer;
-    font-size: 13px;
-    color: var(--text);
-  }
-  ul {
-    list-style: none;
-    margin: 8px 0 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-}
-.journal-note {
-  padding: 10px 14px;
-  background: var(--surface-2);
-  border-radius: var(--r-sm);
-  scroll-margin: 96px;
-
-  .error {
-    margin: 6px 0 0;
-  }
-
-  /* The note a prep sheet's citation opened the journal at. */
-  &.focused {
-    box-shadow: inset 3px 0 0 var(--accent-fill);
-    background: color-mix(in srgb, var(--accent-fill) 10%, var(--surface-2));
-  }
-}
-.journal-note-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text);
-}
-.journal-note-actions {
-  display: inline-flex;
-  gap: 10px;
-
-  button.small {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-}
-.journal-icon-button {
-  color: var(--text);
-
-  &.danger:hover {
-    color: var(--danger-fg);
-  }
-}
-.journal-note-body {
-  margin: 4px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.5;
-  color: var(--text-h);
-}
-.journal-note-edit {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 6px;
-
-  textarea {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 6px 8px;
-  }
-}
-
 /* My Career: the journal's description in place of an empty one, and the link to the journal. */
 .wh-journal-says {
-  margin: -6px 0 16px;
+  margin: 14px 0 0;
 }
-.wh-journal-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent);
-}
-.wh-journal-hint {
-  margin: -4px 0 0;
-  font-size: 12px;
+/* Right in the sheet's header, reaching into its padding to keep it low. */
+.wh-sheet-links {
+  display: flex;
+  gap: 6px;
+  margin: -6px 0 -6px auto;
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+  }
+
+  /* Phones: only as much as fits beside the title. */
+  @media (max-width: 600px) {
+    .button {
+      padding-inline: 10px;
+    }
+    .wh-journal-notes,
+    .button:not(:last-child) > span {
+      display: none;
+    }
+  }
 }

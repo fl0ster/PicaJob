@@ -1,0 +1,35 @@
+/* The calendar with the clock beside it, in the panel of picker.css. */
+.when-panel {
+  &:popover-open {
+    grid-template-columns: auto auto;
+    column-gap: 20px;
+  }
+  /* The calendar alone. */
+  &.date-only:popover-open {
+    grid-template-columns: auto;
+  }
+
+  /* Phones: the clock under the calendar. */
+  @media (max-width: 600px) {
+    /* The foot stays at the bottom: what is scrolled to stops above it. */
+    scroll-padding-bottom: 110px;
+
+    &:popover-open {
+      grid-template-columns: auto;
+      justify-items: center;
+      row-gap: 8px;
+    }
+  }
+}
+
+.when-time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.when-time > .picker-hint {
+  line-height: 26px;
+}

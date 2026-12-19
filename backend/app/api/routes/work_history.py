@@ -35,6 +35,7 @@ from app.schemas.work_history import (
     WorkHistoryExport,
     WorkHistoryImport,
     WorkHistoryUpdate,
+    WorkMode,
     _check_dates,
     _check_employer,
     _check_kind_change,
@@ -57,6 +58,10 @@ class WorkHistoryOut(BaseModel):
     employer: str
     role: str
     location: str | None
+    """The city."""
+    country: str | None = None
+    work_mode: WorkMode | None = None
+    """Positions only."""
     tech: list[str]
     context: str | None
     application_id: int | None = None
@@ -148,7 +153,8 @@ def list_entries(session: Annotated[Session, Depends(get_session)]) -> list[Work
 @router.get("/json", response_model=list[WorkHistoryExport])
 def export_entries(session: Annotated[Session, Depends(get_session)]) -> list[WorkHistoryExport]:
     """Work history as a bare JSON array with exactly the keys
-    ``kind, date_start, date_end, employer, role, location, tech, context, transition, exclude_from_cv``."""
+    ``kind, date_start, date_end, employer, role, location, tech, context, transition,
+    exclude_from_cv, work_mode, country``."""
     return [
         WorkHistoryExport(
             kind=e.kind,
@@ -161,6 +167,8 @@ def export_entries(session: Annotated[Session, Depends(get_session)]) -> list[Wo
             context=e.context,
             transition=e.transition,
             exclude_from_cv=e.exclude_from_cv,
+            work_mode=e.work_mode,
+            country=e.country,
         )
         for e in _all_entries(session)
     ]
@@ -250,7 +258,7 @@ def update_entry(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
     if changes.get("kind", entry.kind) != WorkHistoryEntry.KIND_JOB:
-        changes["transition"] = None
+        changes["transition"] = changes["work_mode"] = None
     for field, value in changes.items():
         setattr(entry, field, value)
     close_previous_role(session, entry)

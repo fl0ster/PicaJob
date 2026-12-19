@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
-import { type Application, INTERVIEW_STATUS } from './api.ts'
+import type { Application } from './api.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
-import InterviewProgress from './InterviewProgress.tsx'
 import JobLink from '../jobs/JobLink.tsx'
 import RelevanceMeter from '../jobs/RelevanceMeter.tsx'
 import type { EvaluatedJobDetail } from '../jobs/api.ts'
@@ -62,7 +61,6 @@ export default function ApplicationRow({ application: a, onOpen, onOpenCompany, 
             e.preventDefault()
           }}
         >
-          {a.status?.key === INTERVIEW_STATUS && <InterviewProgress application={a} compact />}
           {actions}
         </div>
       </button>

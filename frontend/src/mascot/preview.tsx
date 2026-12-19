@@ -172,16 +172,11 @@ function Usage() {
       <Level n={2} title="Pica speaks (a still bust facing right, AI-written advice only)">
         <div style={{ display: 'grid', gap: 14, maxWidth: 560, padding: 20, borderRadius: 24, background: 'var(--surface)' }}>
           <MagpieSays>
-            Recommended: you would lead a team for the first time, on a stack you already know well. It adds little new
-            technology to your CV.
+            Recommended: you would lead a team for the first time, in a field you already know well. It adds few new
+            skills to your CV.
           </MagpieSays>
           <MagpieSays compact tip>They ask for these, and your record doesn’t show them.</MagpieSays>
           <MagpieSays compact>I wrote this from your work journal. Write your own to replace it.</MagpieSays>
-          <div style={{ width: 320, padding: '9px 12px', borderRadius: 8, background: 'var(--tip-bg)', color: 'var(--tip-strong)' }}>
-            <MagpieSays compact bare>
-              Your backend work matches most of what they ask for. Kubernetes is the one thing missing.
-            </MagpieSays>
-          </div>
         </div>
       </Level>
       <Level n={3} title="Illustration (large, dialogs and docs)">

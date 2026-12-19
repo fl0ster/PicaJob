@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ChevronRight, Coffee } from 'lucide-react'
 import { PathLink } from '../auth/PathLink.tsx'
 import { useAuth } from '../auth/session.ts'
@@ -7,7 +8,7 @@ import ProfileCard from './ProfileCard.tsx'
 import ThemeSwitch from './ThemeSwitch.tsx'
 import { prepHref } from '../interviews/prepReturn.ts'
 import { openSupport, useSupport } from '../support/store.ts'
-import type { InterviewBookmark } from './api.ts'
+import type { ApplicationBookmark, InterviewBookmark } from './api.ts'
 import {
   DASHBOARD_PAGE,
   NAV_SECTIONS,
@@ -17,6 +18,7 @@ import {
   SETTINGS,
   findPage,
   isGroup,
+  pageHref,
 } from './nav.ts'
 import { useStoredState } from './useStoredState.ts'
 import type { Theme } from './useTheme.ts'
@@ -39,10 +41,12 @@ type Props = {
   /** Opens a group (My Profile, Settings) on its last-used tab. */
   onOpenGroup: (id: NavGroup['id']) => void
   badges: Badges
-  /** The bookmarked interview rounds, listed under Interviews. */
-  bookmarks: InterviewBookmark[]
-  /** Id of the interview round on screen (from the URL), if one is. */
-  openRound: string | null
+  /** Listed under Applications. Undefined until loaded. */
+  applicationBookmarks: ApplicationBookmark[] | undefined
+  /** The bookmarked rounds, listed under Interviews. Undefined until loaded. */
+  interviewBookmarks: InterviewBookmark[] | undefined
+  /** The page and detail view on screen, as a link to it. */
+  openHref: string
   mobileOpen: boolean
   onCloseMobile: () => void
   theme: Theme
@@ -91,57 +95,161 @@ function PageLink({
   )
 }
 
-/** The Interviews entry with the bookmarked rounds under it, which its chevron shows or hides.
- * The open round carries the bookmark tab while the list shows it, else the entry does. */
-function InterviewsEntry({
+/** A bookmarked detail view, as its entry in the menu shows it. */
+type BookmarkLink = {
+  href: string
+  label: string
+  /** Second, quieter line. */
+  sub: string | null
+  title: string
+}
+
+const applicationLink = (b: ApplicationBookmark): BookmarkLink => {
+  const label = b.job_title ?? 'Untitled job'
+  return {
+    href: pageHref('applications', b.application_id),
+    label,
+    sub: b.company,
+    title: [label, b.company].filter(Boolean).join(' · '),
+  }
+}
+
+const roundLink = (b: InterviewBookmark): BookmarkLink => {
+  const label = b.title || `Round ${b.number}`
+  return {
+    href: prepHref(b.application_id, b.event_id),
+    label,
+    sub: b.company ?? b.job_title,
+    title: [label, b.job_title, b.company].filter(Boolean).join(' · '),
+  }
+}
+
+/** A bookmark in the list, while it slides in or out too. */
+type BookmarkRow = { link: BookmarkLink; motion?: 'arriving' | 'leaving' }
+
+/** The rows to show for the links. One added after the first load is `arriving` and a removed one
+ * stays in its place as `leaving`, until `settle` is called for it. */
+function useBookmarkRows(links: BookmarkLink[] | undefined) {
+  const [seen, setSeen] = useState<string | null>(null)
+  const [rows, setRows] = useState<BookmarkRow[]>([])
+  const key = links && JSON.stringify(links)
+  if (links && key !== undefined && key !== seen) {
+    const next = links.map((link): BookmarkRow => {
+      const old = rows.find((row) => row.link.href === link.href)
+      const arriving = old ? old.motion !== undefined : seen !== null
+      return { link, motion: arriving ? 'arriving' : undefined }
+    })
+    rows.forEach((row, i) => {
+      if (links.some((link) => link.href === row.link.href)) return
+      const above = i > 0 ? next.findIndex(({ link }) => link.href === rows[i - 1].link.href) : -1
+      next.splice(above + 1, 0, { link: row.link, motion: 'leaving' })
+    })
+    setSeen(key)
+    setRows(next)
+  }
+
+  /** Ends the motion of one row, or of all. */
+  const settle = (href?: string) =>
+    setRows((current) =>
+      current
+        .filter((row) => row.motion !== 'leaving' || (href !== undefined && row.link.href !== href))
+        .map((row) => (href === undefined || row.link.href === href ? { link: row.link } : row)),
+    )
+  return { rows, settle }
+}
+
+/** How many bookmarks a list shows before the rest fold away behind "Show more". */
+const BOOKMARKS_SHOWN = 5
+
+/** The hrefs of the rows past the first few. The open one never folds, so a bookmark just added
+ * is always in view. A leaving row keeps its own place but takes none from the others: the next
+ * one moves up as it goes. */
+function foldedRows(rows: BookmarkRow[], openHref: string): Set<string> {
+  const folded = new Set<string>()
+  let place = 0
+  rows.forEach(({ link, motion }, i) => {
+    const leaving = motion === 'leaving'
+    if ((leaving ? i : place) >= BOOKMARKS_SHOWN && link.href !== openHref) folded.add(link.href)
+    if (!leaving) place += 1
+  })
+  return folded
+}
+
+/** A page's entry with its bookmarks under it, which its chevron shows or hides. A long list
+ * shows its first few until asked for all. The open one carries the bookmark tab while the list
+ * shows it, else the page's entry does. */
+function BookmarksEntry({
   item,
   active,
   badge,
-  bookmarks,
-  openRound,
+  name,
+  storageKey,
+  links,
+  openHref,
   onNavigate,
   onCloseMobile,
 }: {
   item: NavItem
   active: boolean
   badge?: Badges[PageId]
-  bookmarks: InterviewBookmark[]
-  openRound: string | null
+  /** What the list holds: "bookmarked rounds". */
+  name: string
+  /** Where it is remembered whether the list is open, and in full. */
+  storageKey: string
+  /** Undefined until loaded. */
+  links: BookmarkLink[] | undefined
+  openHref: string
   onNavigate: (id: PageId) => void
   onCloseMobile: () => void
 }) {
-  const [state, setState] = useStoredState('pica-interview-bookmarks', ['open', 'closed'], 'open')
-  const open = state === 'open' && bookmarks.length > 0
-  const isOpenRound = (b: InterviewBookmark) => String(b.event_id) === openRound
-  const roundMarked = open && bookmarks.some(isOpenRound)
+  const [state, setState] = useStoredState(storageKey, ['open', 'all', 'closed'], 'open')
+  const { rows, settle } = useBookmarkRows(links)
+  // Nothing moves in a closed list, so nothing there would end a motion
+  if (state === 'closed' && rows.some((row) => row.motion)) settle()
+  const open = state !== 'closed' && rows.length > 0
+  const foldable = foldedRows(rows, openHref)
+  const folded = state === 'all' ? new Set<string>() : foldable
+  // Nor does anything move in a folded row
+  const still = rows.find((row) => row.motion && folded.has(row.link.href))
+  if (still) settle(still.link.href)
+  const more = rows.filter((row) => row.motion !== 'leaving' && foldable.has(row.link.href)).length
+  const linkMarked = open && rows.some((row) => row.link.href === openHref)
   return (
     <li className="nav-expandable">
-      <PageLink item={item} active={active} marked={active && !roundMarked} badge={badge} onNavigate={onNavigate} />
-      {bookmarks.length > 0 && (
+      <PageLink item={item} active={active} marked={active && !linkMarked} badge={badge} onNavigate={onNavigate} />
+      {rows.length > 0 && (
         <button
           type="button"
           className="nav-toggle"
-          aria-label="Bookmarked rounds"
+          aria-label={name[0].toUpperCase() + name.slice(1)}
           aria-expanded={open}
-          title={open ? 'Hide bookmarked rounds' : 'Show bookmarked rounds'}
-          onClick={() => setState(open ? 'closed' : 'open')}
+          title={`${open ? 'Hide' : 'Show'} ${name}`}
+          onClick={() => {
+            settle()
+            setState(open ? 'closed' : 'open')
+          }}
         >
           <ChevronRight size={16} aria-hidden="true" />
         </button>
       )}
       {open && (
-        <ul className="nav-sub" aria-label="Bookmarked rounds">
-          {bookmarks.map((b) => {
-            const current = isOpenRound(b)
-            const label = b.title || `Round ${b.number}`
-            const job = b.company ?? b.job_title
+        <ul className="nav-sub" aria-label={name[0].toUpperCase() + name.slice(1)}>
+          {rows.map(({ link, motion }) => {
+            const current = link.href === openHref
             return (
-              <li key={b.event_id}>
+              <li
+                key={link.href}
+                className={folded.has(link.href) ? 'folded' : motion}
+                inert={motion === 'leaving' || folded.has(link.href)}
+                onTransitionEnd={(e) => {
+                  if (e.target === e.currentTarget && e.propertyName === 'height') settle(link.href)
+                }}
+              >
                 <a
-                  href={prepHref(b.application_id, b.event_id)}
+                  href={link.href}
                   className={`nav-item${current ? ' active bookmark' : ''}`}
                   aria-current={current ? 'page' : undefined}
-                  title={[label, b.job_title, b.company].filter(Boolean).join(' · ')}
+                  title={link.title}
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey) return
                     onCloseMobile()
@@ -149,13 +257,21 @@ function InterviewsEntry({
                   }}
                 >
                   <span className="nav-label">
-                    {label}
-                    {job && <span className="nav-sub-job">{job}</span>}
+                    {link.label}
+                    {link.sub && <span className="nav-sub-job">{link.sub}</span>}
                   </span>
                 </a>
               </li>
             )
           })}
+          {more > 0 && (
+            <li className="nav-more">
+              <button type="button" onClick={() => setState(state === 'all' ? 'open' : 'all')}>
+                {state === 'all' ? 'Show fewer' : `Show ${more} more`}
+                <span className="sr-only"> {name}</span>
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </li>
@@ -167,8 +283,9 @@ export default function Sidebar({
   onNavigate,
   onOpenGroup,
   badges,
-  bookmarks,
-  openRound,
+  applicationBookmarks,
+  interviewBookmarks,
+  openHref,
   mobileOpen,
   onCloseMobile,
   theme,
@@ -181,6 +298,19 @@ export default function Sidebar({
   const extraLinks = getExtensions().sidebarLinks.filter((link) => link.show?.(auth) ?? true)
   // "Buy me a coffee" joins the menu once the first offer has been accepted.
   const { unlocked: supportUnlocked } = useSupport()
+
+  const bookmarkLists: Partial<Record<PageId, { name: string; storageKey: string; links: BookmarkLink[] | undefined }>> = {
+    applications: {
+      name: 'bookmarked applications',
+      storageKey: 'pica-application-bookmarks',
+      links: applicationBookmarks?.map(applicationLink),
+    },
+    interviews: {
+      name: 'bookmarked rounds',
+      storageKey: 'pica-interview-bookmarks',
+      links: interviewBookmarks?.map(roundLink),
+    },
+  }
 
   const groupLink = (group: NavGroup) => {
     const current = group.id === activeGroup
@@ -218,15 +348,16 @@ export default function Sidebar({
             </h2>
             <ul className="nav-list">
               {section.nodes.map((node) => {
-                if (node.id === 'interviews') {
+                const bookmarks = isGroup(node) ? undefined : bookmarkLists[node.id]
+                if (!isGroup(node) && bookmarks) {
                   return (
-                    <InterviewsEntry
+                    <BookmarksEntry
                       key={node.id}
                       item={node}
                       active={node.id === active}
                       badge={badges[node.id]}
-                      bookmarks={bookmarks}
-                      openRound={openRound}
+                      {...bookmarks}
+                      openHref={openHref}
                       onNavigate={onNavigate}
                       onCloseMobile={onCloseMobile}
                     />

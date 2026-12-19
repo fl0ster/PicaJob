@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import './work-history.css'
-import { type WorkHistoryEntry, type WorkHistoryExport, type WorkHistoryInput, workHistoryApi } from './api.ts'
-import { useWorkHistory } from './queries.ts'
+import { placeOf, type WorkHistoryEntry, type WorkHistoryExport, type WorkHistoryInput, workHistoryApi } from './api.ts'
+import { setWorkHistory, useWorkHistory } from './queries.ts'
 import { type Bar, formatDuration, layout, type TenureSpan, todayIndex } from './timeline-model.ts'
 import { orderForList, tenureOf, tenures, type Tenures } from './tenure.ts'
 import { useScrollPointer } from './useScrollPointer.ts'
 import AddPositionComposer from './AddPositionComposer.tsx'
 import WorkHistoryTimeline from './WorkHistoryTimeline.tsx'
-import EntryDetail, { EntryPeriod, OffCvBadge, Organisation, PrefillStatus, TransitionChip } from './EntryDetail.tsx'
+import EntryDetail, { EntryPeriod, OffCvBadge, Organisation, PendingBadge, PrefillStatus, TransitionChip } from './EntryDetail.tsx'
 import type { Crumb } from '../shell/nav.ts'
 import { RowChevron } from '../shell/OpenChevron.tsx'
 import { openOnClick } from '../shell/openOnClick.ts'
@@ -63,7 +63,6 @@ function EntryCard({
   onOpen: () => void
   onOpenCompany: (companyId: string) => void
 }) {
-  const { icon: Icon, label: kindLabel } = KINDS[entry.kind]
   const continuation = place === 'mid' || place === 'last'
   return (
     <li
@@ -80,32 +79,20 @@ function EntryCard({
         onOpen()
       }}
     >
-      {entry.kind !== 'job' && (
-        <span className="wh-kind-strip" title={kindLabel} aria-label={kindLabel}>
-          <Icon size={11} aria-hidden="true" />
-        </span>
-      )}
       <div className="wh-main">
         <div className="wh-title">
           <strong className="item-title">{entry.role}</strong>
-          {entry.pending && (
-            <span
-              className="badge wh-pending"
-              title="Not started yet: left out of your CVs and candidate profile until the start date."
-            >
-              Pending
-            </span>
-          )}
-          {entry.exclude_from_cv && <OffCvBadge />}
           <span className="wh-meta">
             <EntryPeriod entry={entry} bar={bar} />
-            {entry.location && <span>{entry.location}</span>}
-            {entry.application_id != null && <span className="wh-origin">From an accepted offer</span>}
+            {placeOf(entry) && <span>{placeOf(entry)}</span>}
           </span>
         </div>
-        {!continuation && (
+        {(!continuation || entry.pending || entry.exclude_from_cv) && (
           <div className="wh-org-line">
-            <Organisation entry={entry} onOpenCompany={onOpenCompany} />
+            {entry.kind !== 'job' && <span className="wh-kind-badge">{KINDS[entry.kind].label}</span>}
+            {!continuation && <Organisation entry={entry} onOpenCompany={onOpenCompany} />}
+            {entry.exclude_from_cv && <OffCvBadge />}
+            {entry.pending && <PendingBadge />}
             {place === 'first' && tenure && (
               <span className="wh-tenure-total">
                 {formatDuration(tenure.end - tenure.start)} in {tenure.roles} roles
@@ -281,9 +268,11 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
     onOpen(created.id)
   }
 
-  const update = (id: number) => async (input: WorkHistoryInput) => {
-    await workHistoryApi.update(id, input)
-    await load()
+  /** Saves changed fields of an entry; what else they changed (its company, the role before it)
+   * comes with the reload every change sets off. */
+  const update = (id: number) => async (changes: Partial<WorkHistoryInput>) => {
+    const updated = await workHistoryApi.update(id, changes)
+    setWorkHistory((prev) => prev.map((e) => (e.id === id ? updated : e)))
   }
 
   const remove = async (entry: WorkHistoryEntry) => {
@@ -433,7 +422,6 @@ export default function WorkHistoryPage({ detailId = null, onOpen, onBack, onCru
               newer={ordered?.[openIndex - 1] ?? null}
               older={ordered?.[openIndex + 1] ?? null}
               onOpen={onOpen}
-              onOpenCompany={setCompanyId}
               onBack={onBack}
               onUpdate={update(open.id)}
               onAddNext={addNext}

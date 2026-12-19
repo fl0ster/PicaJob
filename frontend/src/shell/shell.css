@@ -388,7 +388,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   display: none;
 }
 
-/* Interviews, with its bookmarked rounds under it */
+/* Applications and Interviews, with their bookmarks under them */
 .nav-expandable {
   position: relative;
 }
@@ -425,16 +425,111 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
 }
 
-/* Hung from a guide line under the entry's icon */
+/* Hung from a guide line under the entry's icon. A bookmark added slides in from the right edge
+   while the ones below move down to make room; one removed goes back the same way. Transitions,
+   so that a quick change of mind turns around midway. */
 .sidebar-nav .nav-sub {
-  margin: 2px 0 4px 23px;
+  --make-room: var(--t-med) var(--ease-slide);
+  --slide: var(--t-slow) var(--ease-slide);
+  gap: 0;
+  margin: 2px 0 2px 23px;
   padding-left: 8px;
   border-left: 1px solid var(--border-strong);
+  transition:
+    margin var(--make-room),
+    border-color var(--make-room);
 
   .nav-item {
+    flex: none;
     height: 44px;
     font-size: 13px;
     line-height: 1.35;
+  }
+
+  /* The entry and the gap under it, so that both open and close together. The clip leaves room
+     for the bookmark tab and the focus ring, and shuts with the row. */
+  > li {
+    height: 46px;
+    clip-path: inset(-20px);
+    transition:
+      height var(--make-room),
+      clip-path var(--make-room),
+      translate var(--slide) 80ms;
+
+    /* The clip keeps the tab's corner inside its row, so the row goes above its neighbours */
+    &:has(> .bookmark) {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
+  /* The way in, played backwards: out to the right first, then the room closes */
+  > .leaving {
+    height: 0;
+    clip-path: inset(0 -20px);
+    translate: calc(100% + var(--sidebar-pad));
+    transition:
+      height var(--make-room) 260ms,
+      clip-path var(--make-room) 260ms,
+      translate var(--slide);
+  }
+  @starting-style {
+    > .arriving {
+      height: 0;
+      clip-path: inset(0 -20px);
+      translate: calc(100% + var(--sidebar-pad));
+    }
+  }
+
+  /* Past the first few, until "Show more" */
+  > .folded {
+    height: 0;
+    clip-path: inset(0 -20px);
+    visibility: hidden;
+    transition:
+      height var(--make-room),
+      clip-path var(--make-room),
+      visibility var(--make-room);
+  }
+
+  > .nav-more {
+    height: 34px;
+
+    button {
+      width: auto;
+      height: 32px;
+      padding: 0 14px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+
+      &:hover {
+        background: var(--hover-tint);
+        color: var(--text-h);
+      }
+    }
+  }
+
+  /* The first one brings the list with it, the last one takes it away */
+  &:not(:has(> li:not(.leaving))) {
+    margin-block: 0;
+    border-color: transparent;
+    transition-delay: 260ms;
+  }
+  @starting-style {
+    &:not(:has(> li:not(.arriving))) {
+      margin-block: 0;
+      border-color: transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    > li {
+      transition-delay: 0s !important;
+    }
   }
 }
 
@@ -511,13 +606,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
 }
 
-/* The nod, used by the dashboard's magpie on hover. */
-@keyframes magpie-tilt {
-  40% {
-    transform: rotate(-14deg);
-  }
-}
-
 .sidebar-foot {
   display: flex;
   align-items: center;
@@ -538,6 +626,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 }
 
 .topbar {
+  --topbar-pad: 32px;
   position: sticky;
   top: 0;
   z-index: 50;
@@ -545,7 +634,7 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   align-items: center;
   gap: 12px;
   height: var(--topbar-h);
-  padding: 0 32px;
+  padding: 0 var(--topbar-pad);
   box-sizing: border-box;
   background: var(--canvas);
   border-bottom: 1px solid var(--border);
@@ -555,26 +644,59 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 
   .worker {
     margin-left: auto;
-    /* The incoming-jobs ticker gives way to the breadcrumb first. */
-    flex-shrink: 1000;
   }
 }
 
 .menu-button {
   display: none;
+  flex: none;
 }
 
+/* Over the incoming-jobs ticker, which runs the whole width of the bar. */
 .breadcrumb {
+  position: relative;
+  z-index: 1;
+  will-change: transform; /* its own layer, so it stays over the cards while they glide */
+  align-self: stretch;
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  /* A long title leaves the other half of the bar to the ticker. */
+  max-width: max(50%, 360px);
   font-size: 14px;
   white-space: nowrap;
+
+  /* Dims the cards passing under the trail, then lets them out gradually. */
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 -64px 0 calc(-1 * var(--topbar-pad));
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--canvas) 92%, transparent) calc(100% - 64px),
+      transparent
+    );
+    pointer-events: none;
+  }
 }
 
-.crumb-group {
+/* Entries keep their full width, except the one that gives way (TopBar picks it). */
+.crumb {
+  flex: none;
   color: var(--text);
+
+  &.gives-way {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &[aria-current] {
+    color: var(--text-h);
+    font-weight: 650;
+  }
 }
 
 .crumb-sep {
@@ -583,18 +705,8 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   opacity: 0.6;
 }
 
-.crumb-page {
-  min-width: 0;
-  color: var(--text-h);
-  font-weight: 650;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* Links back up the trail while a detail view is open. */
-.crumb-link {
-  flex: none;
-  color: var(--text);
+a.crumb {
   font-weight: 500;
   text-decoration: none;
   border-radius: 6px;
@@ -608,19 +720,6 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   &:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
-  }
-}
-
-/* A trail entry after the page name; only the last one (the open item's title) shrinks. */
-.crumb-step {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-
-  &:last-child {
-    flex: 0 1 auto;
-    min-width: 0;
   }
 }
 
@@ -857,7 +956,13 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   }
 
   .topbar {
-    padding: 0 12px 0 8px;
+    --topbar-pad: 12px;
+    padding-left: 8px;
+  }
+
+  /* No ticker here, so the trail has the bar to itself. */
+  .breadcrumb {
+    max-width: none;
   }
 
   .content {

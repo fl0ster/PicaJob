@@ -3,8 +3,12 @@ import {
   type ApplicationEvent,
   type PlannedRound,
   heldRounds,
+  isDayOnly,
   isFinalStatus,
 } from '../applications/api.ts'
+
+/** In the empty notes of a round still to come, on its interview card and in the timeline. */
+export const PREP_NOTES_PLACEHOLDER = 'Prep notes: who you meet, topics, questions…'
 
 /** Suggestions for the kind of an interview round. */
 export const ROUND_TYPES = [
@@ -40,14 +44,15 @@ export function interviewRounds(application: Application): { rounds: Round[]; cu
   return { rounds, current }
 }
 
-/** "Thu, 28 Nov, 14:00" in the user's locale. */
+/** "Thu, 28 Nov, 14:00" in the user's locale, with the year unless it is this one;
+ * "Thu, 28 Nov" for a day without a time. */
 export function formatWhen(value: Date): string {
   return value.toLocaleString(undefined, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
+    year: value.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+    ...(isDayOnly(value) ? {} : { hour: '2-digit', minute: '2-digit' }),
   })
 }
 

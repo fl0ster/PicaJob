@@ -9,6 +9,7 @@
   finds them.
 * ``GET /api/applications`` lists them newest first (``?status=INTERVIEW`` filters by
   current state, ``?q=acme`` by job title or company name); ``GET``/``PATCH``/``DELETE /api/applications/{id}`` work on one.
+  ``PATCH`` with ``{"bookmarked": true}`` bookmarks it, for the menu.
 * ``POST /api/applications/{id}/events`` records a state change with its own note;
   ``PATCH``/``DELETE /api/applications/{id}/events/{event_id}`` edit or remove one.
   ``SHORTLISTED`` is only recorded at creation: it cannot be added, removed or switched
@@ -37,21 +38,26 @@
   offer of an application in ``OFFER`` (``409`` otherwise): it records the final state
   ``DECLINED``. Like ``ACCEPTED`` it cannot be added or switched to/from any other way
   (``422``); removing it reopens the offer.
-* Career growth: when an application reaches ``OFFER`` (created in it, or a state added,
-  changed or removed so that it is current) the worker assesses the offered role against the
-  work history (``app.tasks.career_growth``): ``career_growth`` is ``queued``, then ``done``
+* Career growth: when an application is opened, or its offer card shown, without an assessment
+  for the current work history (the UI asks with ``?if_needed=true``, except for rejected and
+  closed ones, and for accepted and declined ones that have an outdated one) or reaches
+  ``OFFER`` (created in it, or a state added, changed or removed so that it is current) the
+  worker assesses its role against the work history
+  (``app.tasks.career_growth``): ``career_growth`` is ``queued``, then ``done``
   with a 1-10 score, a verdict and a recommendation (or ``failed``). It is ``outdated`` once
   the work history changes; ``POST /api/applications/{id}/career-growth`` queues it again.
 * Prep sheets: the next planned round of an application in ``INTERVIEW`` gets a prep sheet by
   itself once its type (``title``) is set (``app.tasks.interview_prep``), and never a second one.
   ``POST /api/applications/{id}/events/{event_id}/prep-sheet`` queues one for any planned round,
   replacing its sheet (``?if_missing=true``: only if it never had one, or just its missing
-  "Watch out for" part): ``409`` for a held round
+  "Watch out for" part): ``409`` for a held round without a sheet
   or one without a type. The round's ``prep_sheet`` is ``queued``, then ``done``
   with its Markdown ``text`` (or ``failed``, keeping the previous text). ``changed`` lists what
   it was made from that is different now, which is when making it again is worth it.
-  ``PUT .../prep-sheet/answers`` stores the user's own answer to one of its questions (until the
-  sheet is made again) and ``PUT .../prep-sheet/questions/{id}`` a question they added (kept).
+  ``PUT .../prep-sheet/answers`` stores the user's own answer to one of its questions,
+  ``PUT .../prep-sheet/questions`` rewords or removes one and ``PUT .../prep-sheet/questions/{id}``
+  stores one they added. Making the sheet again drops all of these, and refuses them (``409``)
+  until it is done.
 * ``technologies``: the job's technologies split into those the work history uses and those
   it does not (``app.services.technologies.match_technologies``).
 * ``POST /api/applications/{id}/cv`` generates the CV again: without CV edits
@@ -61,11 +67,13 @@
   theme (``cv_overrides.theme``, else the one in CV settings) or whether it prints the profile
   picture (``cv_overrides.photo``, else CV settings) -- is typeset again the same way: that
   last CV in the new look, without any LLM call.
-* Salary and work mode: ``parsed_salary`` / ``parsed_work_mode`` are what parsing the job
-  found (``job_parse_results``); ``PATCH /api/applications/{id}`` with ``salary_override``
-  (``{"min", "max", "currency", "period", "gross"}``) and/or ``work_mode_override``
-  (``remote`` / ``hybrid`` / ``office``) overrides them for this application (``null``
-  clears the override, falling back to the parsed value again).
+* Salary, work mode and location: ``parsed_salary`` / ``parsed_work_mode`` are what parsing the job
+  found (``job_parse_results``), ``parsed_location`` what its description says
+  (``app.services.job_location``); ``PATCH /api/applications/{id}`` with ``salary_override``
+  (``{"min", "max", "currency", "period", "gross"}``), ``work_mode_override``
+  (``remote`` / ``hybrid`` / ``office``) and/or ``location_override`` (``{"city", "country"}``)
+  overrides them for this application (``null`` clears the override, falling back to the parsed
+  value again).
 * ``GET /api/applications/statuses`` lists the available states;
   ``POST /api/applications/statuses`` adds a custom one.
 """
@@ -128,7 +136,6 @@ from app.services.applications import (
     reject_if_final,
     reject_initial_only,
     reject_offer_decision,
-    reject_out_of_order,
     reorder_plan,
     set_cv_edits,
     set_interview_rounds,
@@ -147,6 +154,7 @@ from app.services.candidate_profile import (
     work_history_payload,
 )
 from app.services.evaluations import newest_evaluations
+from app.services.job_location import parsed_location
 from app.services.llm_access import llm_available, require_llm
 from app.services.relevance import location_excluded, relevance
 from app.services.technologies import match_technologies
@@ -242,6 +250,13 @@ class PrepAnswerIn(BaseModel):
     """Blank goes back to the sheet's own answer."""
 
 
+class PrepQuestionIn(BaseModel):
+    question: str = Field(min_length=1, max_length=5000)
+    """The question as the sheet's ``text`` has it."""
+    wording: str = Field(max_length=1000)
+    """Blank removes the question."""
+
+
 class PrepSheetOut(BaseModel):
     """The prep sheet of a planned interview round (``app.tasks.interview_prep``)."""
 
@@ -252,13 +267,19 @@ class PrepSheetOut(BaseModel):
     """Markdown; kept while a new sheet is queued or after one failed."""
     edited: bool = False
     """The user changed ``text`` since it was made (possible in earlier versions)."""
+    replacing: bool = False
+    """A new sheet is being made, which will drop every edit: until then none is taken. Not while only
+    the "Watch out for" part is being added."""
     sources: PrepSourcesOut | None = None
     """``None`` for a sheet made before they were recorded."""
     changed: list[Literal["round", "cv", "posting", "history", "journal", "unknown"]] = []
     """What is different since it was made (``interview_prep.prep_changes``)."""
     answers: dict[str, str] = {}
-    """The user's own answers to the questions in ``text``, by question, and their own wording
-    of those to ask, by the original; shown instead of its."""
+    """The user's own answers to the questions in ``text``, by question; shown instead of its. Also
+    their wording of those to ask, when stored by an earlier version."""
+    questions: dict[str, str] = {}
+    """The user's own wording of the questions in ``text``, by the original; blank for one they
+    removed."""
     own_questions: list[OwnQuestionOut] = []
     """Questions the user added, oldest first."""
     error: str | None = None
@@ -357,6 +378,16 @@ class SalaryOut(BaseModel):
     """The text the salary was parsed from (parsed salaries only)."""
 
 
+class JobLocation(BaseModel):
+    """Where a job is; either may be blank."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    city: str = Field(default="", max_length=256)
+    country: str = Field(default="", max_length=128)
+    """By its English name, as in the personal details."""
+
+
 class TechnologyMatchOut(BaseModel):
     matched: list[str]
     """The job's technologies the work history uses."""
@@ -365,7 +396,7 @@ class TechnologyMatchOut(BaseModel):
 
 
 class CareerGrowthOut(BaseModel):
-    """The LLM's assessment of the offered role as a career move (``app.tasks.career_growth``)."""
+    """The LLM's assessment of the role as a career move (``app.tasks.career_growth``)."""
 
     status: Literal["queued", "done", "failed"]
     score: int | None = None
@@ -410,14 +441,20 @@ class ApplicationOut(BaseModel):
     """``remote`` / ``hybrid`` / ``office`` found by parsing the job, if any."""
     work_mode_override: str | None = None
     """Work mode entered for this application, replacing ``parsed_work_mode``."""
+    parsed_location: JobLocation | None = None
+    """Where the job's description says it is, if it does."""
+    location_override: JobLocation | None = None
+    """Location entered for this application, replacing ``parsed_location``; blank when cleared."""
     cv_overrides: CvOverrides | None = None
     """The user's edits to how this application's CV is generated (used by the next one)."""
     technologies: TechnologyMatchOut | None = None
     """The job's technologies split by whether the work history uses them; ``None`` when they
     were not extracted (yet)."""
     career_growth: CareerGrowthOut | None = None
-    """The career-growth assessment of the offered role, queued automatically when the
-    application reaches ``OFFER``; ``None`` when never assessed."""
+    """The career-growth assessment of the role, queued when the application is
+    opened without a current one or reaches ``OFFER``; ``None`` when never assessed."""
+    bookmarked: bool = False
+    """The application is bookmarked: the menu links to it (``GET /api/nav/counts``)."""
 
 
 class ApplicationPage(BaseModel):
@@ -446,8 +483,12 @@ class ApplicationUpdate(BaseModel):
     """Only applied when sent; ``null`` (or all fields empty) clears it."""
     work_mode_override: WorkMode | None = None
     """Only applied when sent; ``null`` clears it."""
+    location_override: JobLocation | None = None
+    """Only applied when sent; ``null`` clears it. Both fields blank hide the parsed location."""
     cv_overrides: CvOverrides | None = None
     """Replaces the CV edits when sent; ``null`` (or all fields empty) removes them."""
+    bookmarked: bool | None = None
+    """Bookmarks the application, or removes its bookmark."""
 
 
 class AcceptOffer(BaseModel):
@@ -532,6 +573,10 @@ def _reject_fixed_status(key: str) -> None:
         raise _http_error(exc) from exc
 
 
+def _being_replaced(sheet: dict) -> bool:
+    return sheet.get("status") == PREP_QUEUED and sheet.get("part") != PREP_WATCH_OUT
+
+
 def _prep_sheet_out(sheet: dict | None, changed: list[str]) -> PrepSheetOut | None:
     if not sheet or sheet.get("status") not in (PREP_QUEUED, PREP_DONE, PREP_FAILED):
         return None
@@ -540,9 +585,11 @@ def _prep_sheet_out(sheet: dict | None, changed: list[str]) -> PrepSheetOut | No
         round_type=sheet.get("round_type"),
         text=sheet.get("text"),
         edited=bool(sheet.get("edited")),
+        replacing=_being_replaced(sheet),
         sources=sheet.get("sources"),
         changed=changed,
         answers=sheet.get("answers") or {},
+        questions=sheet.get("questions") or {},
         own_questions=sheet.get("own_questions") or [],
         error=sheet.get("error") if sheet["status"] == PREP_FAILED else None,
         generated_at=sheet.get("generated_at"),
@@ -653,6 +700,7 @@ def _to_out(
         history = _history_context(session)
     parsed = application.job_parse_result
     job = parsed.job
+    place = parsed_location(parsed.description)
     current = application.current_event
     cv = None
     # Loaded by ``_query()``; its job is the application's own, already in the session.
@@ -692,9 +740,14 @@ def _to_out(
         salary_override=SalaryOut.model_validate(application.salary_override) if application.salary_override else None,
         parsed_work_mode=parsed.work_mode,
         work_mode_override=application.work_mode_override,
+        parsed_location=JobLocation(city=place[0], country=place[1]) if place else None,
+        location_override=(
+            JobLocation.model_validate(application.location_override) if application.location_override else None
+        ),
         cv_overrides=CvOverrides.model_validate(application.cv_overrides) if application.cv_overrides else None,
         technologies=TechnologyMatchOut(matched=match.matched, missing=match.missing) if match is not None else None,
         career_growth=_career_growth_out(application.career_growth, history.work_history_id),
+        bookmarked=bool(application.bookmarked),
     )
 
 
@@ -709,7 +762,8 @@ def _queue_automatic_work(session: Session, queue: Queue, settings: Settings, ap
     sheet of its next interview round when that never had one."""
     session.expire_all()
     application = _get_or_404(session, application_id)
-    enqueue_career_growth(session, queue, application, settings)
+    if is_offer(application):
+        enqueue_career_growth(session, queue, application, settings)
     enqueue_upcoming_prep(session, application, settings, queue)
 
 
@@ -855,17 +909,21 @@ def update_application(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> ApplicationOut:
-    """Replace the application's notes, its start date, its salary / work mode overrides
-    and/or its number of interview rounds (``422`` when fewer than the rounds already held)."""
+    """Replace the application's notes, its start date, its salary / work mode / location
+    overrides, its bookmark and/or its number of interview rounds (``422`` when fewer than the rounds already held)."""
     application = _get_or_404(session, application_id)
     if payload.notes is not None:
         application.notes = payload.notes
+    if payload.bookmarked is not None:
+        application.bookmarked = payload.bookmarked
     if "start_date" in payload.model_fields_set:
         application.start_date = payload.start_date
     if "salary_override" in payload.model_fields_set:
         application.salary_override = payload.salary_override.stored() if payload.salary_override else None
     if "work_mode_override" in payload.model_fields_set:
         application.work_mode_override = payload.work_mode_override
+    if "location_override" in payload.model_fields_set:
+        application.location_override = payload.location_override.model_dump() if payload.location_override else None
     if "cv_overrides" in payload.model_fields_set:
         edits = payload.cv_overrides
         set_cv_edits(session, application, edits.stored() if edits else None, clear=edits is None)
@@ -1018,16 +1076,21 @@ def reassess_career_growth(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(get_settings)],
+    if_needed: bool = False,
 ) -> ApplicationOut:
-    """Queue the career-growth assessment again (it is queued automatically when the
-    application reaches ``OFFER``; this retries a failed or outdated one). ``202`` with
-    ``career_growth`` ``queued``; asking again while one is queued changes nothing.
+    """Queue the career-growth assessment, whatever the application's status (again: this
+    retries a failed or outdated one). ``202`` with ``career_growth`` ``queued``; asking again
+    while one is queued changes nothing, and neither does ``if_needed`` unless the
+    application has no assessment or a finished one that is outdated (a failed one is left for
+    the user to retry).
 
-    ``409`` when the application is not in ``OFFER`` or the work history is empty, ``503``
-    while the LLM is unavailable (no key, allowance used up)."""
+    ``409`` when the work history is empty, ``503`` while the LLM is unavailable (no key, allowance used up)."""
     application = _get_or_404(session, application_id)
-    if not is_offer(application):
-        raise HTTPException(status.HTTP_409_CONFLICT, "only an offer can be assessed")
+    growth = application.career_growth
+    if if_needed and growth:
+        history = _history_context(session)
+        if growth.get("status") != CAREER_DONE or not is_outdated(growth, history.work_history_id):
+            return _to_out(application, request, session, queue, history=history)
     if not started_positions(session):
         raise HTTPException(status.HTTP_409_CONFLICT, "add your work history first")
     require_llm(session, settings)
@@ -1086,7 +1149,8 @@ def add_event(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
     """Record a state change; it becomes the current state unless ``occurred_at`` puts it
-    before a later one. Reaching ``OFFER`` queues the career-growth assessment."""
+    before a later one (an outcome always comes after the rounds, whatever its date).
+    Reaching ``OFFER`` queues the career-growth assessment."""
     application = _get_or_404(session, application_id)
     try:
         record_event(session, application, payload.status, note=payload.note, occurred_at=payload.occurred_at)
@@ -1108,7 +1172,8 @@ def update_event(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ApplicationOut:
     """Change a recorded state's note, date, status, title or duration, or (``planned:
-    false``) mark a planned round as held; omitted fields are kept."""
+    false``) mark a planned round as held; omitted fields are kept. Dates are not checked: they may
+    be out of order or in the future."""
     application = _get_or_404(session, application_id)
     event = _event_or_404(application, event_id)
     sent = payload.model_fields_set
@@ -1122,13 +1187,6 @@ def update_event(
         if payload.status.upper() == APPLIED_STATUS and any(e.status.key == APPLIED_STATUS for e in application.events):
             raise HTTPException(status.HTTP_409_CONFLICT, "application is already APPLIED")
         event.status = _status_or_422(session, payload.status)
-    if not event.planned:
-        new_key = payload.status or event.status.key
-        new_time = payload.occurred_at if payload.occurred_at is not None else event.occurred_at
-        try:
-            reject_out_of_order(application, new_key, new_time, event=event)
-        except EventRejected as exc:
-            raise _http_error(exc) from exc
     if payload.note is not None:
         event.note = payload.note
     if "occurred_at" in sent and (payload.occurred_at is not None or event.planned):
@@ -1160,12 +1218,12 @@ def make_prep_sheet(
     settings: Annotated[Settings, Depends(get_settings)],
     if_missing: bool = False,
 ) -> ApplicationOut:
-    """Queue the prep sheet of a planned interview round (again: it replaces the previous one
-    once made). ``202`` with the round's ``prep_sheet`` ``queued``; asking again while one is
+    """Queue the prep sheet of a planned interview round, or of a held one that has a sheet (again:
+    it replaces the previous one once made). ``202`` with the round's ``prep_sheet`` ``queued``; asking again while one is
     queued changes nothing, and neither does ``if_missing`` for a round that has (had) one,
     except that a sheet without its "Watch out for" part gets that, once.
 
-    ``409`` for a held round, a round without a type (``title``) or an empty work history,
+    ``409`` for a held round without a sheet, a round without a type (``title``) or an empty work history,
     ``503`` while the LLM is unavailable (no key, allowance used up)."""
     application = _get_or_404(session, application_id)
     event = _event_or_404(application, event_id)
@@ -1174,7 +1232,7 @@ def make_prep_sheet(
             enqueue_prep_sheet(session, queue, application, event, settings, part=PREP_WATCH_OUT)
             return _reload_out(session, application_id, request, queue)
         return _to_out(application, request, session, queue)
-    if not event.planned:
+    if not event.planned and not (event.prep_sheet or {}).get("text"):
         raise HTTPException(status.HTTP_409_CONFLICT, "only an upcoming round can be prepared for")
     if not (event.title or "").strip():
         raise HTTPException(status.HTTP_409_CONFLICT, "set the round type first")
@@ -1186,9 +1244,20 @@ def make_prep_sheet(
 
 
 def _written_sheet_or_409(event: ApplicationEvent) -> dict:
+    """The round's sheet, to be edited: not while a new one is being made, which would drop the edit
+    (its "Watch out for" part is only added to it)."""
     sheet = event.prep_sheet or {}
     if not sheet.get("text"):
         raise HTTPException(status.HTTP_409_CONFLICT, "this round has no prep sheet")
+    if _being_replaced(sheet):
+        raise HTTPException(status.HTTP_409_CONFLICT, "a new prep sheet is being made")
+    return sheet
+
+
+def _sheet_with_question_or_409(event: ApplicationEvent, question: str) -> dict:
+    sheet = _written_sheet_or_409(event)
+    if question not in sheet["text"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, "the prep sheet no longer has this question")
     return sheet
 
 
@@ -1201,17 +1270,34 @@ def set_prep_answer(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> ApplicationOut:
-    """Store the user's own answer to a question of the round's prep sheet, or their wording of one
-    to ask the interviewers; a blank one goes back to the sheet's. ``409`` when the sheet does not
-    have the question (it was made again)."""
+    """Store the user's own answer to a question of the round's prep sheet; a blank one goes back to
+    the sheet's. ``409`` when the sheet does not have the question (it was made again)."""
     event = _event_or_404(_get_or_404(session, application_id), event_id)
-    sheet = _written_sheet_or_409(event)
-    if payload.question not in sheet["text"]:
-        raise HTTPException(status.HTTP_409_CONFLICT, "the prep sheet no longer has this question")
+    sheet = _sheet_with_question_or_409(event, payload.question)
     answers = {q: a for q, a in (sheet.get("answers") or {}).items() if q != payload.question}
     if payload.answer.strip():
         answers[payload.question] = payload.answer.strip()
     event.prep_sheet = {**sheet, "answers": answers}
+    session.commit()
+    return _reload_out(session, application_id, request, queue)
+
+
+@router.put("/{application_id}/events/{event_id}/prep-sheet/questions", response_model=ApplicationOut)
+def set_prep_question(
+    application_id: int,
+    event_id: int,
+    payload: PrepQuestionIn,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    queue: Annotated[Queue, Depends(get_queue)],
+) -> ApplicationOut:
+    """Store the user's wording of a question of the round's prep sheet (also of one to ask the
+    interviewers); a blank one removes it. ``409`` when the sheet does not have the question (it was
+    made again)."""
+    event = _event_or_404(_get_or_404(session, application_id), event_id)
+    sheet = _sheet_with_question_or_409(event, payload.question)
+    questions = {**(sheet.get("questions") or {}), payload.question: payload.wording.strip()}
+    event.prep_sheet = {**sheet, "questions": questions}
     session.commit()
     return _reload_out(session, application_id, request, queue)
 

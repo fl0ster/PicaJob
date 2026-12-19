@@ -1,3 +1,5 @@
+import { type WorkMode, WORK_MODES } from '../applications/api.ts'
+
 const API = '/api/work-history'
 
 /** Fired after entries are added, changed or removed here, so the menu's setup progress and the career marks on company pills follow. */
@@ -24,7 +26,12 @@ export type WorkHistoryEntry = {
   employer: string
   /** Role, degree or certificate name. */
   role: string
+  /** The city. */
   location: string | null
+  /** By its English name (places/countries.ts). */
+  country: string | null
+  /** Positions only; null: not set. */
+  work_mode: WorkMode | null
   tech: string[]
   context: string | null
   /** The application whose accepted offer created the entry. */
@@ -46,7 +53,7 @@ export type WorkHistoryEntry = {
   previous_role_id: number | null
   /** A position's description built from its work journal; used while `context` is blank. */
   journal_context: string | null
-  /** The technologies from its work journal; used while `tech` is empty. */
+  /** The skills from its work journal; used while `tech` is empty. */
   journal_tech: string[]
   /** Notes in the position's work journal. */
   journal_count: number
@@ -58,7 +65,7 @@ export type WorkHistoryEntry = {
   journal_suggestions: string[]
   /** Days of the last week, ending today, with a journal note (ISO dates, oldest first); current positions only. */
   journal_recent_days: string[]
-  /** Kept off generated CVs; still counts toward job scoring and the technology match. */
+  /** Kept off generated CVs; still counts toward job scoring and the skills match. */
   exclude_from_cv: boolean
 }
 
@@ -97,6 +104,10 @@ export type WorkHistoryExport = {
   transition?: Transition | null
   /** Missing in older exports: listed on CVs. */
   exclude_from_cv?: boolean
+  /** Missing in older exports: read from a position's location. */
+  work_mode?: WorkMode | null
+  /** Missing in older exports: read from the location. */
+  country?: string | null
 }
 
 async function parse<T>(res: Response): Promise<T> {
@@ -127,11 +138,12 @@ export const workHistoryApi = {
     })
       .then((r) => parse<WorkHistoryEntry>(r))
       .then(notifyChanged),
-  update: (id: number, input: WorkHistoryInput) =>
+  /** Changes the given fields only. */
+  update: (id: number, changes: Partial<WorkHistoryInput>) =>
     fetch(`${API}/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify(changes),
     })
       .then((r) => parse<WorkHistoryEntry>(r))
       .then(notifyChanged),
@@ -186,7 +198,7 @@ export type Journal = {
   journal_tech: string[]
   /** The user's own description is used instead of `journal_context`. */
   context_overridden: boolean
-  /** The user's own technologies are used instead of `journal_tech`. */
+  /** The user's own skills are used instead of `journal_tech`. */
   tech_overridden: boolean
   /** The description could not be built truthfully from the current summaries; tried again once the notes change. */
   context_failed: boolean
@@ -225,6 +237,10 @@ export const journalApi = {
       .then((r) => parse<void>(r))
       .then(notifyChanged),
 }
+
+/** Where a position was held, as CVs print it: "Kraków, Poland · Hybrid". */
+export const placeOf = (e: WorkHistoryEntry) =>
+  [[e.location, e.country].filter(Boolean).join(', '), WORK_MODES.find((m) => m.key === e.work_mode)?.label].filter(Boolean).join(' · ')
 
 /** A position held now: started, with no end date (what the Employment tab and the dashboard's work log list). */
 export const isCurrentPosition = (e: WorkHistoryEntry) => e.kind === 'job' && e.date_end === null && !e.pending

@@ -1,7 +1,7 @@
-"""Assessing an offered role as a career move, as a background (RQ) job.
+"""Assessing an application's role as a career move, as a background (RQ) job.
 
-When an application reaches ``OFFER`` (``app.api.routes.applications`` calls
-:func:`enqueue_career_growth` after every change that can make it the current state), its
+When an application is opened without a current assessment, or reaches ``OFFER`` (``app.api.routes.applications`` calls
+:func:`enqueue_career_growth` for both), its
 ``Application.career_growth`` is marked ``queued`` and :func:`assess_career_growth` is put on
 the queue. The task gives the chat model the work history (the same export the candidate
 profile is built from) and the job posting, and asks whether taking the role is a sensible
@@ -12,7 +12,8 @@ The answer is a 1-10 score, a short verdict and a recommendation addressed to th
 
 The assessment is tied to the work history it was made against (``work_history_id``, the
 hash of ``candidate_profile._work_history_payload``): once the work history changes it is
-reported ``outdated`` and the next trigger (or the retry endpoint) queues a new one.
+reported ``outdated`` and the next trigger (opening the application or the offers, or the
+retry endpoint) queues a new one.
 """
 
 from __future__ import annotations
@@ -53,28 +54,28 @@ OVEREMPLOYMENT = "Overemployment opportunity"
 VERDICTS = ("Strong step up", "Step up", "Sideways", "Step back", OVEREMPLOYMENT)
 
 SYSTEM = (
-    "You are a career advisor. You assess whether accepting a job offer is a sensible career "
+    "You are a career advisor. You assess whether taking a role is a sensible career "
     "move for a candidate, judged against their work history. Consider whether the role would "
     "make their CV stronger (more seniority, wider scope or ownership, a stronger employer or "
-    "domain, in-demand technologies) and whether it offers growth (new responsibilities, skills "
-    "or technologies they have not used yet), or whether it is a sideways move or a step back. "
+    "domain, in-demand skills) and whether it offers growth (new responsibilities, skills "
+    "or tools they have not used yet), or whether it is a sideways move or a step back. "
     "Also consider whether the role is a good candidate for overemployment: a secondary role "
     "held simultaneously with the candidate's current job (fully remote, asynchronous, few "
-    "meetings, no exclusivity or on-call demands, a stack and domain they already know so it "
+    "meetings, no exclusivity or on-call demands, skills and a domain they already know so it "
     "needs little ramp-up). Ignore salary and benefits; consider location only as far as "
     "remote work matters for holding a second role. Answer with a single JSON object and "
     "nothing else."
 )
 PROMPT = """\
-Assess the offered role against the candidate's work history and answer with a JSON object
+Assess the role against the candidate's work history and answer with a JSON object
 {{"score": ..., "verdict": ..., "recommendation": ...}} where
 - "score" is an integer from 1 to 10: 1-3 a step back, 4-5 a sideways move, 6-7 a step up,
   8-10 a strong step up for the candidate's career,
 - "verdict" is exactly one of {verdicts}. Use "{overemployment}" instead of "Sideways" or
   "Step back" when the role adds little to the CV but is a good candidate for a secondary
   role held simultaneously with the candidate's current job: fully remote, asynchronous or
-  flexible hours, few meetings, no exclusivity, on-call or relocation demands, and a stack
-  and domain the candidate already knows well so it needs little ramp-up. The score still
+  flexible hours, few meetings, no exclusivity, on-call or relocation demands, and skills
+  and a domain the candidate already knows well so it needs little ramp-up. The score still
   rates the role as a career move,
 - "recommendation" is 2-3 short sentences (at most 70 words) addressed to the candidate as
   "you". Write it as a recommendation, not as a personal opinion: start with
@@ -89,9 +90,9 @@ Candidate's work history (newest first; an entry with a "kind" of "education" or
 experience):
 {work_history}
 
-Offered role: {title}
+Role: {title}
 Company: {company}
-Technologies: {technologies}
+Skills: {technologies}
 Job description:
 {description}
 """
@@ -215,13 +216,13 @@ def enqueue_career_growth(
     *,
     force: bool = False,
 ) -> bool:
-    """Queue :func:`assess_career_growth` for ``application`` when it is in ``OFFER``, the work
+    """Queue :func:`assess_career_growth` for ``application`` when the work
     history is not empty, the LLM is available (``app.services.llm_access``) and no assessment is queued or already made
     against the current work history (``force`` re-queues a finished one anyway). When the queue
     is unreachable the assessment is marked ``failed`` instead of raising. Commits; returns
     whether a job was queued."""
     settings = settings or get_settings()
-    if not is_offer(application) or not llm_available(session, settings):
+    if not llm_available(session, settings):
         return False
     wh_id = work_history_id(_work_history_payload(session))
     if wh_id is None:

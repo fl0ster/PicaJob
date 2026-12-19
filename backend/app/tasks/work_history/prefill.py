@@ -28,6 +28,8 @@ from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import Application, WorkHistoryEntry
 from app.services.applications import seeded_role, seeded_tech
+from app.services.career import split_location
+from app.services.countries import split_country
 from app.services.openrouter import OpenRouterError, OpenRouterService
 
 log = logging.getLogger(__name__)
@@ -50,8 +52,9 @@ Write a compelling work experience section for my CV/resume as a JSON object
   unless it is clearly not a title),
 - "location" is where the job is based as stated (city and country, or "Remote" /
   "Hybrid, <city>"), or null when not stated,
-- "tech" lists the technologies, languages, frameworks and tools the role works with, most
-  important first, as short names ("Python", "PostgreSQL", "Kubernetes"),
+- "tech" lists the hard skills the role works with (technologies, software, tools, equipment,
+  methods, techniques, standards; no soft skills), most important first, as short names
+  without commas ("Python", "Kubernetes", or "Excel", "IFRS", or "wound care"),
 - "context" is 2-4 sentences, in an implied first-person perspective. Translate the listed
   responsibilities into concrete accomplishments rather than a passive list of duties. Focus
   on outcomes, efficiency, and value added. Naturally weave in the most important keywords,
@@ -122,8 +125,10 @@ def apply_prefill(entry: WorkHistoryEntry, data: dict[str, Any]) -> None:
         return
     if data.get("role") and entry.role == seeded_role(parsed):
         entry.role = data["role"]
-    if data.get("location") and not (entry.location or "").strip():
-        entry.location = data["location"]
+    if data.get("location") and not (entry.location or "").strip() and not entry.country:
+        work_mode, location = split_location(data["location"])
+        entry.location, entry.country = split_country(location)
+        entry.work_mode = entry.work_mode or work_mode
     if data.get("tech") and list(entry.tech or []) == seeded_tech(parsed):
         entry.tech = data["tech"]
     if data.get("context") and not (entry.context or "").strip():
