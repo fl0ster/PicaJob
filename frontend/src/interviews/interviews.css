@@ -450,7 +450,25 @@
  * its own on the tint. */
 .prep-questions {
   overflow: hidden;
+  container-type: inline-size;
 
+  /* Next to the interviewer and the tabs it goes to two lines rather than pushing either off the row. */
+  .sheet-head h3 {
+    flex: 1;
+    text-wrap: balance;
+  }
+  /* Too narrow even for that: the tabs get their strip (shell/sheet.css) by the width of the sheet, which
+   * beside the column on the right is narrow in a wide window too. */
+  @container (max-width: 510px) {
+    .sheet-tabs {
+      flex: 0 0 100%;
+      box-sizing: content-box;
+      margin: 0 -14px 0 -16px;
+      padding: 8px 14px 8px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+  }
   .prep-list {
     gap: 10px;
     padding: 12px;
@@ -497,6 +515,8 @@
   flex: none;
   align-self: flex-end;
   display: block;
+  /* Not the full width buttons take on phones, which would push the heading under the figure. */
+  width: auto;
   margin-top: 8px;
   padding: 0;
   border: 0;
