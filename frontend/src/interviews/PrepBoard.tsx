@@ -6,8 +6,7 @@ import MagpieSays from '../mascot/MagpieSays.tsx'
 import EditableText from '../shell/EditableText.tsx'
 import { SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import '../shell/sheet.css'
-import { useSaveState } from '../shell/useSaveState.ts'
-import CardTitle from './CardTitle.tsx'
+import { type SaveState, useSaveState } from '../shell/useSaveState.ts'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
 import PrepMarkdown, { PrepAnswer } from './PrepMarkdown.tsx'
 import type { Evidence, PrepBoardModel } from './prepSheetModel.ts'
@@ -173,41 +172,46 @@ function AddQuestion({ onAdd }: { onAdd: () => void }) {
   )
 }
 
-/** Turns the edit mode of a card on (a pencil) and off again (Done). */
+/** Turns the edit mode of a card on (a pencil) and off again (Done). Its icon gives way to a spinner
+ * while a text of the card is saved, then to a green check. */
 function EditToggle({
   editing,
+  state,
   label,
   onEdit,
   onDone,
 }: {
   editing: boolean
+  state: SaveState
   /** What the pencil edits. */
   label: string
   onEdit: () => void
   onDone: () => void
 }) {
-  if (!editing) {
-    return (
-      <button type="button" className="icon-button prep-edit" onClick={onEdit} title="Edit" aria-label={label}>
-        <Pencil size={16} aria-hidden="true" />
-      </button>
-    )
+  const done = () => {
+    // Leaving the text being edited saves it. Pressed with the keyboard, the button itself has the
+    // focus, and keeps it as it turns back into the pencil.
+    const active = document.activeElement
+    if (active instanceof HTMLElement && active.isContentEditable) active.blur()
+    onDone()
   }
+  // One button for both, so that a save started by Done is still shown on the pencil.
   return (
     <button
       type="button"
-      className="small prep-done"
-      // Pressing it does not take the focus: the save that follows could move it from under the pointer.
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => {
-        // Leaving the text being edited saves it. Pressed with the keyboard, the button itself has the
-        // focus, and keeps it as it turns back into the pencil.
-        const active = document.activeElement
-        if (active instanceof HTMLElement && active.isContentEditable) active.blur()
-        onDone()
-      }}
+      className={editing ? 'small prep-done' : 'icon-button prep-edit'}
+      // Pressing Done does not take the focus: the save that follows could move it from under the pointer.
+      onMouseDown={editing ? (e) => e.preventDefault() : undefined}
+      onClick={editing ? done : onEdit}
+      title={editing ? undefined : 'Edit'}
+      aria-label={editing ? undefined : label}
     >
-      <Check size={15} aria-hidden="true" /> Done
+      <span className="prep-mark" data-save={state ?? undefined} aria-hidden="true">
+        {editing ? <Check className="prep-mark-idle" size={15} /> : <Pencil className="prep-mark-idle" size={16} />}
+        <span className="spinner" />
+        <Check className="prep-mark-saved" size={17} strokeWidth={3} />
+      </span>
+      {editing && 'Done'}
     </button>
   )
 }
@@ -217,6 +221,7 @@ function EditToggle({
 function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
   const { own, add, save } = useOwnQuestions(sheet, onSaveOwn)
   const [editing, setEditing] = useState(false)
+  const { state, track } = useSaveState()
   const list = useRef<HTMLOListElement>(null)
   const suggested = remaining(sheet, model.askThem.map((question) => ({ question })), 'ask')
   const ownAsk = own.filter((q) => q.section === 'ask')
@@ -235,11 +240,13 @@ function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
         {!locked && suggested.length + ownAsk.length > 0 && (
           <EditToggle
             editing={editing}
+            state={state}
             label="Edit the questions to ask them"
             onEdit={edit}
             onDone={() => setEditing(false)}
           />
         )}
+        <SaveAnnouncement state={state} />
       </div>
       <ol ref={list} className="prep-ask-them">
         {suggested.map((q) => (
@@ -248,6 +255,7 @@ function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
             // Earlier versions stored the user's wording as an answer.
             value={sheet.questions[q.question] ?? sheet.answers[q.question] ?? q.question}
             editing={editing && !locked}
+            track={track}
             onSave={(wording) => onSaveQuestion(q.question, wording)}
           />
         ))}
@@ -256,6 +264,7 @@ function AskThem({ sheet, model, locked, onSaveQuestion, onSaveOwn }: Props) {
             key={q.id}
             value={q.question}
             editing={editing && !locked}
+            track={track}
             onSave={(question) => save({ ...q, question })}
           />
         ))}
@@ -270,33 +279,32 @@ const REMOVE_HINT = 'Leave it empty to remove the question'
 function AskItem({
   value,
   editing,
+  track,
   onSave,
 }: {
   value: string
   editing: boolean
+  /** Shows a save of the question. */
+  track: <T>(save: Promise<T>) => Promise<T>
   /** Stores the question; an empty one is removed. */
   onSave: (question: string) => Promise<unknown>
 }) {
   const [isNew] = useState(!value)
-  const { state, track } = useSaveState()
   return (
     <li>
-      <CardTitle state={state}>
-        <EditableText
-          className="prep-q boxed"
-          value={value}
-          label="Question to ask them"
-          placeholder={isNew ? 'What do you want to ask?' : REMOVE_HINT}
-          singleLine
-          autoFocus={isNew && !value}
-          disabled={!editing}
-          onSave={(text) => track(onSave(text))}
-          onEmpty={() => void onSave('')}
-        >
-          {(text) => text}
-        </EditableText>
-      </CardTitle>
-      <SaveAnnouncement state={state} />
+      <EditableText
+        className="prep-q boxed"
+        value={value}
+        label="Question to ask them"
+        placeholder={isNew ? 'What do you want to ask?' : REMOVE_HINT}
+        singleLine
+        autoFocus={isNew && !value}
+        disabled={!editing}
+        onSave={(text) => track(onSave(text))}
+        onEmpty={() => void onSave('')}
+      >
+        {(text) => text}
+      </EditableText>
     </li>
   )
 }
@@ -348,7 +356,12 @@ function QuestionCard({
       }}
     >
       <summary>
-        <CardTitle state={state} editing={editing}>
+        <span
+          className="prep-card-main prep-card-title"
+          // Clicks and spaces are for the text being edited, not for closing the card.
+          onClick={editing ? (e) => e.preventDefault() : undefined}
+          onKeyUp={editing ? (e) => e.key === ' ' && e.preventDefault() : undefined}
+        >
           <EditableText
             className="prep-q boxed"
             value={question}
@@ -363,7 +376,7 @@ function QuestionCard({
           >
             {(text) => text}
           </EditableText>
-        </CardTitle>
+        </span>
         <ChevronDown size={18} className="prep-chevron" aria-hidden="true" />
       </summary>
       <div className="prep-card-body">
@@ -390,6 +403,7 @@ function QuestionCard({
           {!locked && (
             <EditToggle
               editing={editing}
+              state={state}
               label={`Edit the question and answer: ${question}`}
               onEdit={edit}
               onDone={() => setEditMode(false)}

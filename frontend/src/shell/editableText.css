@@ -24,8 +24,7 @@
     font-weight: 400;
   }
 
-  /* The box is drawn around the text, which stays where it was. Its 7px at the sides also keep it
-   * clear of the save slide's spinner. */
+  /* The box is drawn around the text, which stays where it was. */
   &.boxed:read-write {
     margin: -6px -7px;
     padding: 5px 6px;
