@@ -481,6 +481,37 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
     }
   }
 
+  /* Past the first few, until "Show more" */
+  > .folded {
+    height: 0;
+    clip-path: inset(0 -20px);
+    visibility: hidden;
+    transition:
+      height var(--make-room),
+      clip-path var(--make-room),
+      visibility var(--make-room);
+  }
+
+  > .nav-more {
+    height: 34px;
+
+    button {
+      width: auto;
+      height: 32px;
+      padding: 0 14px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+
+      &:hover {
+        background: var(--hover-tint);
+        color: var(--text-h);
+      }
+    }
+  }
+
   /* The first one brings the list with it, the last one takes it away */
   &:not(:has(> li:not(.leaving))) {
     margin-block: 0;

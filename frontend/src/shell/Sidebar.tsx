@@ -158,8 +158,26 @@ function useBookmarkRows(links: BookmarkLink[] | undefined) {
   return { rows, settle }
 }
 
-/** A page's entry with its bookmarks under it, which its chevron shows or hides. The open one
- * carries the bookmark tab while the list shows it, else the page's entry does. */
+/** How many bookmarks a list shows before the rest fold away behind "Show more". */
+const BOOKMARKS_SHOWN = 5
+
+/** The hrefs of the rows past the first few. The open one never folds, so a bookmark just added
+ * is always in view. A leaving row keeps its own place but takes none from the others: the next
+ * one moves up as it goes. */
+function foldedRows(rows: BookmarkRow[], openHref: string): Set<string> {
+  const folded = new Set<string>()
+  let place = 0
+  rows.forEach(({ link, motion }, i) => {
+    const leaving = motion === 'leaving'
+    if ((leaving ? i : place) >= BOOKMARKS_SHOWN && link.href !== openHref) folded.add(link.href)
+    if (!leaving) place += 1
+  })
+  return folded
+}
+
+/** A page's entry with its bookmarks under it, which its chevron shows or hides. A long list
+ * shows its first few until asked for all. The open one carries the bookmark tab while the list
+ * shows it, else the page's entry does. */
 function BookmarksEntry({
   item,
   active,
@@ -176,7 +194,7 @@ function BookmarksEntry({
   badge?: Badges[PageId]
   /** What the list holds: "bookmarked rounds". */
   name: string
-  /** Where it is remembered whether the list is open. */
+  /** Where it is remembered whether the list is open, and in full. */
   storageKey: string
   /** Undefined until loaded. */
   links: BookmarkLink[] | undefined
@@ -184,11 +202,17 @@ function BookmarksEntry({
   onNavigate: (id: PageId) => void
   onCloseMobile: () => void
 }) {
-  const [state, setState] = useStoredState(storageKey, ['open', 'closed'], 'open')
+  const [state, setState] = useStoredState(storageKey, ['open', 'all', 'closed'], 'open')
   const { rows, settle } = useBookmarkRows(links)
   // Nothing moves in a closed list, so nothing there would end a motion
   if (state === 'closed' && rows.some((row) => row.motion)) settle()
-  const open = state === 'open' && rows.length > 0
+  const open = state !== 'closed' && rows.length > 0
+  const foldable = foldedRows(rows, openHref)
+  const folded = state === 'all' ? new Set<string>() : foldable
+  // Nor does anything move in a folded row
+  const still = rows.find((row) => row.motion && folded.has(row.link.href))
+  if (still) settle(still.link.href)
+  const more = rows.filter((row) => row.motion !== 'leaving' && foldable.has(row.link.href)).length
   const linkMarked = open && rows.some((row) => row.link.href === openHref)
   return (
     <li className="nav-expandable">
@@ -215,8 +239,8 @@ function BookmarksEntry({
             return (
               <li
                 key={link.href}
-                className={motion}
-                inert={motion === 'leaving'}
+                className={folded.has(link.href) ? 'folded' : motion}
+                inert={motion === 'leaving' || folded.has(link.href)}
                 onTransitionEnd={(e) => {
                   if (e.target === e.currentTarget && e.propertyName === 'height') settle(link.href)
                 }}
@@ -240,6 +264,14 @@ function BookmarksEntry({
               </li>
             )
           })}
+          {more > 0 && (
+            <li className="nav-more">
+              <button type="button" onClick={() => setState(state === 'all' ? 'open' : 'all')}>
+                {state === 'all' ? 'Show fewer' : `Show ${more} more`}
+                <span className="sr-only"> {name}</span>
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </li>
