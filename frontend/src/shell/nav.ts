@@ -15,6 +15,7 @@ import {
   Settings,
   UserRound,
 } from 'lucide-react'
+import { getExtensions } from '../extensions.ts'
 
 export type PageId =
   | 'dashboard'
@@ -84,8 +85,14 @@ export const SETTINGS: NavGroup = {
   ],
 }
 
-/** The ids of a group's pages, in tab order. */
-export const groupPageIds = (group: NavGroup): PageId[] => group.items.map((i) => i.id)
+/** False for a page a wrapping build leaves out (`hiddenPages`, see extensions.ts). */
+export const pageShown = (id: PageId): boolean => !getExtensions().hiddenPages.includes(id)
+
+/** A group's pages that are shown, in tab order. */
+export const groupItems = (group: NavGroup): NavItem[] => group.items.filter((i) => pageShown(i.id))
+
+/** The ids of a group's shown pages, in tab order. */
+export const groupPageIds = (group: NavGroup): PageId[] => groupItems(group).map((i) => i.id)
 
 /** A labelled block of the menu. */
 export type NavSection = { label: string; nodes: NavNode[] }
@@ -149,11 +156,11 @@ export type Crumb = {
   heading?: string
 }
 
-/** Parses `#/<page>`, `#/<page>/<id>` and `#/<page>/<id>/<anchor>`; anything unknown falls
- * back to the default page. */
+/** Parses `#/<page>`, `#/<page>/<id>` and `#/<page>/<id>/<anchor>`; anything unknown or
+ * hidden falls back to the default page. */
 export function routeFromHash(hash: string): Route {
   const [id, detail, anchor] = hash.replace(/^#\/?/, '').split('/')
-  if (!NAV_ITEMS.some((i) => i.id === id)) return { page: DEFAULT_PAGE, detail: null, anchor: null }
+  if (!NAV_ITEMS.some((i) => i.id === id && pageShown(i.id))) return { page: DEFAULT_PAGE, detail: null, anchor: null }
   return {
     page: id as PageId,
     detail: detail ? decodeURIComponent(detail) : null,

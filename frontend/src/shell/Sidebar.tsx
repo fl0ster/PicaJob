@@ -17,6 +17,7 @@ import {
   type PageId,
   SETTINGS,
   findPage,
+  groupItems,
   isGroup,
   pageHref,
 } from './nav.ts'
@@ -320,7 +321,7 @@ export default function Sidebar({
     const Icon = group.icon
     return (
       <a
-        href={`#/${group.items[0].id}`}
+        href={`#/${groupItems(group)[0].id}`}
         className={`nav-item${current ? ' active bookmark' : ''}`}
         aria-current={current ? 'page' : undefined}
         onClick={(e) => {

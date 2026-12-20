@@ -5,7 +5,7 @@ import { useQueueStatus } from '../queue/useQueueStatus.ts'
 import type { QueueJob } from '../queue/api.ts'
 import { jobCompany, jobLabel, jobTitle, kindLabel } from '../queue/labels.ts'
 import { useLlmStatus } from '../llm/store.ts'
-import { pageHref } from '../shell/nav.ts'
+import { pageHref, pageShown } from '../shell/nav.ts'
 
 const CELEBRATE_DELAY_MS = 2000
 
@@ -202,9 +202,11 @@ export default function WorkerMascot() {
                     : 'No OpenRouter API key is configured, so AI features (CV generation, job scoring, journal summaries) are off.'}{' '}
                   Your journal, work history and application statuses work as usual.
                 </p>
-                <a href={pageHref('cost')} onClick={() => setOpen(false)}>
-                  {hungry && llm.editable ? 'Raise the allowance in Settings → Cost' : 'Open Settings → Cost'}
-                </a>
+                {pageShown('cost') && (
+                  <a href={pageHref('cost')} onClick={() => setOpen(false)}>
+                    {hungry && llm.editable ? 'Raise the allowance in Settings → Cost' : 'Open Settings → Cost'}
+                  </a>
+                )}
               </div>
             )}
 
