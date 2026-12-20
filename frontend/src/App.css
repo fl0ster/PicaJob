@@ -210,15 +210,10 @@ label {
 }
 
 /* Page sections that hold forms, settings and charts get the same card surface */
-.content :is(.cp-form, .wh-form, .gmail-section, .cost-tile, .chart, .cost-allowance) {
+.content :is(.cp-form, .wh-form, .cost-tile, .chart, .cost-allowance) {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-}
-
-.content .gmail-section {
-  margin: 18px 0;
-  padding: 20px 22px;
 }
 
 .wh-list,

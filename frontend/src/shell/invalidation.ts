@@ -14,7 +14,7 @@ const STALE_AFTER: Record<string, QueryKey[]> = {
   [JOBS_CHANGED]: [qk.jobs.all, qk.dashboard, qk.navCounts],
   [WORK_HISTORY_CHANGED]: [qk.workHistory, qk.journals, qk.navCounts, qk.companies.all],
   // The worker finished something: a scrape, scoring, the Gmail monitor.
-  [QUEUE_JOB_FINISHED]: [qk.dashboard, qk.navCounts],
+  [QUEUE_JOB_FINISHED]: [qk.dashboard, qk.navCounts, qk.gmail.all],
 }
 
 for (const [event, keys] of Object.entries(STALE_AFTER)) {

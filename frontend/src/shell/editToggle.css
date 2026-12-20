@@ -45,6 +45,9 @@
       opacity var(--t-med) ease,
       scale var(--t-med) ease;
   }
+  .edit-mark-idle {
+    display: grid;
+  }
   .spinner {
     animation-play-state: paused;
   }

@@ -382,6 +382,13 @@ def test_an_empty_account_round_trips(client, db_session):
     assert set(res.json()["restored"].values()) == {0}
 
 
+def test_an_older_archive_with_a_retired_table_restores(client):
+    old = _rezip(_export(client), lambda m: m.__setitem__("data/support_prompt.json", b'[{"id": 1}]'))
+    res = _upload(client, old)
+    assert res.status_code == 200, res.text
+    assert "support_prompt" not in res.json()["restored"]
+
+
 def test_a_tampered_account_file_changes_nothing(client, db_session):
     """``account.json`` is for reading only: editing it never changes the account, and the
     users table cannot be smuggled in as a data file."""

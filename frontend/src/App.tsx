@@ -18,7 +18,6 @@ import ErrorBoundary from './shell/ErrorBoundary.tsx'
 import SettingsHeader from './shell/SettingsHeader.tsx'
 import Sidebar from './shell/Sidebar.tsx'
 import TopBar from './shell/TopBar.tsx'
-import SupportDialog from './support/SupportDialog.tsx'
 import UpdateDialog from './updates/UpdateDialog.tsx'
 import {
   type Crumb,
@@ -264,7 +263,6 @@ function App() {
           {group && <SettingsHeader key={group.id} group={group} active={page} onNavigate={navigate} />}
           {group ? (
             <section key={page} className="settings-panel" aria-label={item.title ?? item.label}>
-              {item.description && <p className="settings-intro">{item.description}</p>}
               {pageContent}
             </section>
           ) : (
@@ -276,7 +274,6 @@ function App() {
                   <h1 id={`page-${page}`} className={detailHeading ? 'page-title-detail' : undefined} title={detailHeading}>
                     {detailHeading ?? item.title ?? item.label}
                   </h1>
-                  {item.description && <p>{item.description}</p>}
                 </header>
                 {pageContent}
               </div>
@@ -284,7 +281,6 @@ function App() {
           )}
         </main>
       </div>
-      <SupportDialog />
       <UpdateDialog />
     </div>
   )
