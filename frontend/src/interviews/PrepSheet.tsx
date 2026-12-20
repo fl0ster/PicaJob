@@ -111,7 +111,7 @@ export default function PrepSheet({ application, event, held, locked, trackSave,
         <MagpieSays>
           {roundType
             ? `I can prepare your ${roundType} round from your CV for this role, the job posting and your journal: what they’ll ask, what to watch out for and what to ask them.`
-            : 'What kind of round is it? The questions depend on it. Once you set the type with the pencil above, I’ll prepare it from your CV for this role, the job posting and your journal.'}
+            : 'Set the round type and I’ll make your prep sheet.'}
         </MagpieSays>
         {failed && <p className="error">Could not make the prep sheet{sheet?.error ? ` (${sheet.error})` : ''}.</p>}
         {roundType && (

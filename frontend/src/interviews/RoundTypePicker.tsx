@@ -17,15 +17,13 @@ type Props = {
   title: string
   /** "Round 2". */
   defaultName: string
-  /** Open from the start. */
-  defaultOpen?: boolean
   /** Called once, when the panel closes on a changed name; with a blank one for the default. */
   onChange: (title: string) => void
 }
 
 /** A circled pencil which opens a field to name an interview round, over the usual types of rounds.
  * Done, Enter or a click outside applies it; Cancel and Escape don't. */
-export default function RoundTypePicker({ title, defaultName, defaultOpen, onChange }: Props) {
+export default function RoundTypePicker({ title, defaultName, onChange }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const current: Choice = { typed: '', picked: title }
   const [choice, setChoice] = useState(current)
@@ -37,7 +35,6 @@ export default function RoundTypePicker({ title, defaultName, defaultOpen, onCha
       text={title || defaultName}
       label={`Rename ${defaultName.toLowerCase()}`}
       panelClass="round-type-panel"
-      defaultOpen={defaultOpen}
       onOpen={() => setChoice(current)}
       onApply={() => {
         const name = nameOf(choice)
