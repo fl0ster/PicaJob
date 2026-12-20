@@ -609,12 +609,13 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 .sidebar-foot {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   padding-top: 12px;
   margin-top: 12px;
 }
 
-/* As tall as the theme switch beside it, on the same ground */
+/* At the right edge, as tall as the theme switch and on the same ground */
 .report-bug {
   display: grid;
   place-items: center;
