@@ -13,7 +13,10 @@ services:
       # SQLite file on the persistent /data volume (no separate DB container needed on the Pi).
       DATABASE_URL: sqlite:////data/careervault.db
       REDIS_URL: redis://redis:6379/0
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Your own LLM server instead of OpenRouter (README, "Choose your AI models").
+      LLM_DEFAULT_PROVIDER: ${LLM_DEFAULT_PROVIDER:-openrouter}
+      LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
       # Optional per-call LLM model overrides (defaults live in app/llm_calls.py). To use:
       #   docker compose exec pica cp llm_models.example.toml /data/llm_models.toml
       # edit it on the volume, then: docker compose restart pica worker
@@ -37,7 +40,10 @@ services:
       DEBUG: "false"
       DATABASE_URL: sqlite:////data/careervault.db
       REDIS_URL: redis://redis:6379/0
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Your own LLM server instead of OpenRouter (README, "Choose your AI models").
+      LLM_DEFAULT_PROVIDER: ${LLM_DEFAULT_PROVIDER:-openrouter}
+      LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
       # Same model overrides as the API (see above).
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
       JOB_REPOSITORY_URL: http://job-repository:8100
@@ -50,7 +56,8 @@ services:
 
   # Scheduler: enqueues periodic jobs (catch-up evaluation, cleanup, job feed syncs) on
   # the worker's queue. The Gmail scheduler keeps its plan in the SQLite database, so it
-  # needs the same /data volume (but no API key).
+  # needs the same /data volume. It makes no LLM calls, but pauses the jobs that need them
+  # while no LLM is configured, so it gets the same two settings.
   scheduler:
     image: ${IMAGE:-ghcr.io/fl0ster/picajob:latest}
     container_name: pica-scheduler
@@ -60,6 +67,8 @@ services:
       DEBUG: "false"
       DATABASE_URL: sqlite:////data/careervault.db
       REDIS_URL: redis://redis:6379/0
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      LLM_DEFAULT_PROVIDER: ${LLM_DEFAULT_PROVIDER:-openrouter}
       SCHEDULER_SLEEP_SECONDS: 30
     volumes:
       - careervaulthq-data:/data
@@ -78,8 +87,9 @@ services:
     restart: unless-stopped
     environment:
       JOB_REPOSITORY_DB: sqlite:////data/scraper.db
-      # Enrichment (technologies, interview steps) of shortlisted jobs runs here.
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      # Enrichment (technologies, interview steps) of shortlisted jobs runs here; without a
+      # key the app runs it on its own models.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       # Empty: a token is generated into /data/ingest-token, which the scraper below reads.
       JOB_REPOSITORY_INGEST_TOKEN: ${JOB_REPOSITORY_INGEST_TOKEN:-}
     volumes:

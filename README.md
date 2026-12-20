@@ -102,8 +102,13 @@ the position and works it into that month's summary, ready for the next search.
 
 - **A computer with [Docker](https://docs.docker.com/get-started/get-docker/).** Linux, macOS or
   Windows. A Raspberry Pi 2 is enough: there are images for amd64, arm64 and armv7.
-- **An [OpenRouter key](https://openrouter.ai/keys)** for the AI parts. OpenRouter charges for
-  what you use, and Pica shows every cost on its Cost settings page.
+- **AI models of your choice**, for the AI parts. Either an
+  [OpenRouter key](https://openrouter.ai/keys) (OpenRouter charges for what you use, and Pica
+  shows every cost on its Cost settings page), or [your own LLMs](#choose-your-ai-models)
+  without a key.
+
+In the steps below, leave `OPENROUTER_API_KEY=` empty if you use your own LLMs, and connect them
+once Pica is running.
 
 ### Linux and Raspberry Pi
 
@@ -213,16 +218,44 @@ Set `SCRAPER_ADMIN_TOKEN` in `.env` to put a password on that page.
 
 ### Choose your AI models
 
-Every AI task has a default OpenRouter model. To change them, or to send them to your own
-OpenAI-compatible server (Ollama, LM Studio, vLLM and others):
+Every AI task has a default OpenRouter model. The models file changes them, or sends them to your
+own OpenAI-compatible server (Ollama, LM Studio, vLLM and others). Get a copy, in the folder with
+`docker-compose.yml`:
 
 ```sh
-docker compose exec pica cp llm_models.example.toml /data/llm_models.toml
-# edit /data/llm_models.toml on the volume, then:
+docker compose cp pica:/app/llm_models.example.toml llm_models.toml
+```
+
+Edit `llm_models.toml` (it explains every setting), then put it in place:
+
+```sh
+docker compose cp llm_models.toml pica:/data/llm_models.toml
 docker compose restart pica worker
 ```
 
-The example file explains every setting.
+**To use your own LLMs, with no OpenRouter key:**
+
+1. In `llm_models.toml`, uncomment the provider and fill in your server's address and model:
+
+   ```toml
+   [providers.local]
+     base_url = "http://192.168.1.20:11434/v1"
+     default_model = "qwen3:14b"
+   ```
+
+   Pica runs in containers, so `localhost` will not reach a server on the same computer. Use the
+   computer's network address, or `host.docker.internal` with Docker Desktop. The server must
+   accept connections from the network (for Ollama, set `OLLAMA_HOST=0.0.0.0`).
+2. Put it in place: `docker compose cp llm_models.toml pica:/data/llm_models.toml`.
+3. In `.env`, set the default provider to the name you gave it. If the server needs an API key,
+   also set `LOCAL_LLM_API_KEY` and uncomment `api_key_env` in the models file.
+
+   ```sh
+   LLM_DEFAULT_PROVIDER=local
+   ```
+4. Run `docker compose up -d` to apply it.
+
+If you installed Pica before these settings existed, download `docker-compose.yml` again first.
 
 ### Run the job repository somewhere else
 

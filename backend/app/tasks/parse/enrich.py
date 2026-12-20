@@ -12,7 +12,8 @@ for the job (it is accepted from the inbox and shortlisted, ``POST /api/applicat
 A job from the job feed (``feed_posting_id`` set) is enriched by the scraper
 (``POST /v1/postings/{id}/enrich``): it runs the same shared extractions once per posting
 and serves the result to every client. A manual job (or one from a previous scraper) runs
-them here, through the app's ``OpenRouterService``.
+them here, through the app's ``OpenRouterService``, and so does a feed job when enrichment is
+not configured on the scraper (it has no OpenRouter key, but the app may have its own LLM).
 
 A value that is already set (e.g. interview steps taken from a recruiter's e-mail, or a
 previous enrichment) is kept, so re-running the task makes no OpenRouter calls for it. An
@@ -30,7 +31,7 @@ from sqlalchemy import select
 
 from app.config import Settings, get_settings
 from app.db import session_factory
-from app.integrations.scraper import ScraperClient, ScraperError
+from app.integrations.scraper import ScraperClient, ScraperError, ScraperUnavailable
 from app.models import Application, JobParseResult
 from app.services.applications import FINAL_STATUSES, plan_parsed_rounds
 from app.tasks.interview_prep import enqueue_upcoming_prep
@@ -43,18 +44,23 @@ ENRICH_TIMEOUT = 300
 for the technologies)."""
 
 
-def _enrich_from_feed(parsed: JobParseResult, client: ScraperClient) -> None:
+def _enrich_from_feed(parsed: JobParseResult, client: ScraperClient) -> bool:
     """Fill the missing values from the scraper's enrichment of the posting (not committed).
-    A scraper failure is logged and leaves them unset."""
+    A scraper failure is logged and leaves them unset. False when enrichment is not configured
+    on the scraper, so the app has to run it."""
     try:
         enrichment = client.enrich(parsed.feed_posting_id)
+    except ScraperUnavailable:
+        log.info("The scraper does not enrich postings; enriching job %d here", parsed.job_id)
+        return False
     except ScraperError as exc:
         log.warning("Enriching job %d through the scraper failed: %s", parsed.job_id, exc)
-        return
+        return True
     if parsed.interview_steps is None:
         parsed.interview_steps = enrichment.interview_steps
     if parsed.technologies is None:
         parsed.technologies = enrichment.technologies
+    return True
 
 
 def enrich_job(job_parse_result_id: int, client: ScraperClient | None = None) -> dict[str, Any]:
@@ -75,9 +81,9 @@ def enrich_job(job_parse_result_id: int, client: ScraperClient | None = None) ->
         if parsed is None:
             raise ValueError(f"unknown job parse result: {job_parse_result_id}")
 
-        if parsed.feed_posting_id is not None and (parsed.interview_steps is None or parsed.technologies is None):
-            _enrich_from_feed(parsed, client or ScraperClient())
-        else:
+        missing = parsed.interview_steps is None or parsed.technologies is None
+        from_feed = parsed.feed_posting_id is not None and missing
+        if not from_feed or not _enrich_from_feed(parsed, client or ScraperClient()):
             if parsed.interview_steps is None:
                 store_interview_steps(session, parsed)
             if parsed.technologies is None:
