@@ -662,21 +662,41 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   svg {
     grid-area: 1 / 1;
     fill: currentColor;
-    animation: heart-pop 900ms var(--ease-out) both;
+    animation: heart-pop 600ms both;
   }
 }
 
+/* Shot out past full size, then gone while still drifting up */
 @keyframes heart-pop {
   from {
-    transform: scale(0);
+    transform: scale(0.2);
     opacity: 1;
+    animation-timing-function: cubic-bezier(0.1, 0.8, 0.3, 1);
   }
-  55% {
+  50% {
+    transform: translate(var(--x), var(--y)) rotate(var(--tilt)) scale(1.15);
     opacity: 1;
+    animation-timing-function: ease-in;
   }
   to {
-    transform: translate(var(--x), var(--y)) rotate(var(--tilt));
+    transform: translate(var(--x), calc(var(--y) - 14px)) rotate(var(--tilt)) scale(0.6);
     opacity: 0;
+  }
+}
+
+/* The icon itself kicks as they leave */
+.support-heart .beat {
+  animation: heart-beat 600ms var(--ease-out);
+}
+
+@keyframes heart-beat {
+  from {
+    transform: scale(0.6);
+    fill: currentColor;
+  }
+  30% {
+    transform: scale(1.5);
+    fill: currentColor;
   }
 }
 

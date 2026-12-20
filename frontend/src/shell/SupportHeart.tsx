@@ -8,12 +8,13 @@ const OPEN_AFTER_MS = 700
 
 /** Where each heart flies from the icon (px), its size, tilt and delay (ms). */
 const HEARTS = [
-  { x: -30, y: -44, size: 13, tilt: -24, delay: 0 },
-  { x: -12, y: -66, size: 16, tilt: -8, delay: 60 },
-  { x: 8, y: -50, size: 11, tilt: 14, delay: 20 },
-  { x: 24, y: -70, size: 14, tilt: 20, delay: 100 },
-  { x: 36, y: -38, size: 12, tilt: 30, delay: 50 },
-  { x: -42, y: -22, size: 10, tilt: -34, delay: 90 },
+  { x: -54, y: -30, size: 16, tilt: -38, delay: 20 },
+  { x: -36, y: -62, size: 22, tilt: -22, delay: 0 },
+  { x: -10, y: -88, size: 26, tilt: -8, delay: 30 },
+  { x: 8, y: -48, size: 18, tilt: 10, delay: 0 },
+  { x: 30, y: -80, size: 22, tilt: 20, delay: 40 },
+  { x: 48, y: -44, size: 18, tilt: 34, delay: 10 },
+  { x: -22, y: -34, size: 14, tilt: -14, delay: 50 },
 ]
 
 /** The heart at the menu's foot: hearts pop out of it, then Buy Me a Coffee opens in a new tab. */
@@ -45,7 +46,7 @@ export default function SupportHeart() {
       aria-label="Support Pica on Buy Me a Coffee"
       onClick={onClick}
     >
-      <Heart size={15} strokeWidth={1.9} aria-hidden="true" />
+      <Heart key={`icon-${burst}`} className={burst > 0 ? 'beat' : undefined} size={15} strokeWidth={1.9} aria-hidden="true" />
       {burst > 0 && (
         <span key={burst} className="heart-burst" aria-hidden="true">
           {HEARTS.map((h) => (
