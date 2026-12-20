@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from 'react'
-import { BookOpen, ChevronDown, Trophy } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronRight, Trophy } from 'lucide-react'
 import { formatDay, type WorkMode } from '../applications/api.ts'
 import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
 import CompanyPicker from '../companies/CompanyPicker.tsx'
@@ -355,6 +355,7 @@ function JournalLink({ entry }: { entry: WorkHistoryEntry }) {
         Work journal
         {notes > 0 && <span className="wh-journal-notes">{` · ${notes} note${notes === 1 ? '' : 's'}`}</span>}
       </span>
+      <ChevronRight className="open-chevron" size={14} aria-hidden="true" />
     </a>
   )
 }
@@ -366,6 +367,7 @@ function OfferLink({ entry }: { entry: WorkHistoryEntry }) {
     <a className="button secondary" href={pageHref('applications', entry.application_id)} aria-label="Accepted offer">
       <Trophy size={14} aria-hidden="true" />
       <span>Accepted offer</span>
+      <ChevronRight className="open-chevron" size={14} aria-hidden="true" />
     </a>
   )
 }
