@@ -77,7 +77,7 @@ function onCheckFinished() {
   notifyApplicationsChanged()
 }
 
-/** Until connected: what it does and how to connect. From then on: is it running, what it does, its settings. */
+/** Until connected: how to connect and what it does. From then on: is it running, what it does, its settings. */
 export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () => void }) {
   // Shown from the cache straight away, reloaded on entry and after a check.
   const settingsQuery = useQuery({
@@ -144,8 +144,9 @@ export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () 
           {error}
         </p>
       )}
+      {!configured && <Setup settings={settings} onOpenDetails={onOpenDetails} onConnect={connect} />}
       <MailFlow settings={settings} onSave={save} />
-      {configured ? (
+      {configured && (
         <>
           <Tuning settings={settings} onSave={save} />
           <Connected
@@ -163,8 +164,6 @@ export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () 
             }
           />
         </>
-      ) : (
-        <Setup settings={settings} onOpenDetails={onOpenDetails} onConnect={connect} />
       )}
       {(configured || mails.length > 0) && <Activity mails={mails} />}
     </div>

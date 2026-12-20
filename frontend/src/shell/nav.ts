@@ -38,8 +38,6 @@ export type NavItem = {
   icon: LucideIcon
   /** Page heading; defaults to the label. */
   title?: string
-  /** Shown under the heading, for pages that have no introduction of their own. */
-  description?: string
 }
 
 /** A set of related pages: one menu entry, then tabs inside the page (see SettingsHeader). */
@@ -70,15 +68,9 @@ export const SETTINGS: NavGroup = {
   id: 'settings',
   label: 'Settings',
   icon: Settings,
-  // A tab with a description opens with it as a one-line introduction (see SettingsHeader).
   items: [
     { id: 'cv-settings', label: 'CV Settings', icon: FileText },
-    {
-      id: 'gmail',
-      label: 'Gmail monitor',
-      icon: Mail,
-      description: 'Reads your job mail and keeps your applications up to date.',
-    },
+    { id: 'gmail', label: 'Gmail monitor', icon: Mail },
     { id: 'cost', label: 'Cost', icon: Coins },
     { id: 'import-export', label: 'Import & Export', icon: ArrowDownUp },
   ],

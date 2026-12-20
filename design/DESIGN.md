@@ -487,7 +487,7 @@ The decision fills the foot of the card edge to edge: Decline on the left half (
 
 ### Gmail Monitor
 The feature explains itself with one picture instead of text: an unread job mail branches into three lanes, rejection (coral), interview steps (sun) and anything else (neutral), each with what happens to the application and to the mail. The Gmail labels are tags in their lanes, renamed where they stand.
-- **Until it is connected** the page is that picture and four numbered steps; done steps turn into a check on `success-bg`. Nothing else shows.
+- **Until it is connected** the page is four numbered steps, then that picture; done steps turn into a check on `success-bg`. Nothing else shows.
 - **Once connected** the state leads, with a light (a green one that sends out a ring while it watches, `warn-solid` when paused or failing) and the last and next check. The numbers are sliders, as in the CV settings, and the script's upkeep is folded away.
 - **Recent mail** lists what changed something or needs a look. Mail left alone is one folded line.
 

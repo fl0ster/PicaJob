@@ -863,12 +863,6 @@ a.crumb {
   animation: rise-in var(--t-med) var(--ease-out);
 }
 
-.settings-intro {
-  max-width: 76ch;
-  margin-bottom: 18px;
-  color: var(--text);
-}
-
 .content {
   width: 100%;
   max-width: 1120px;
