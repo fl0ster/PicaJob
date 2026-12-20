@@ -18,7 +18,6 @@ import ErrorBoundary from './shell/ErrorBoundary.tsx'
 import SettingsHeader from './shell/SettingsHeader.tsx'
 import Sidebar from './shell/Sidebar.tsx'
 import TopBar from './shell/TopBar.tsx'
-import SupportDialog from './support/SupportDialog.tsx'
 import UpdateDialog from './updates/UpdateDialog.tsx'
 import {
   type Crumb,
@@ -282,7 +281,6 @@ function App() {
           )}
         </main>
       </div>
-      <SupportDialog />
       <UpdateDialog />
     </div>
   )
