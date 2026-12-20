@@ -24,8 +24,8 @@ import {
 import { useStoredState } from './useStoredState.ts'
 import type { Theme } from './useTheme.ts'
 
-/** A new issue on the project's tracker, on the form in .github/ISSUE_TEMPLATE. */
-const REPORT_BUG_URL = 'https://github.com/fl0ster/PicaJob/issues/new?template=bug_report.yml'
+/** The public issue list, not the new-issue form: that one sends signed-out visitors to a GitHub login. */
+const REPORT_BUG_URL = 'https://github.com/fl0ster/PicaJob/issues'
 
 type Badges = Partial<
   Record<
