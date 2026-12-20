@@ -1293,6 +1293,13 @@
     gap: 6px;
     width: auto;
   }
+  .open-chevron {
+    margin-right: -4px;
+    color: inherit;
+  }
+  .button:is(:hover, :focus-visible) .open-chevron {
+    translate: 2px 0;
+  }
 
   /* Phones: only as much as fits beside the title. */
   @media (max-width: 600px) {
@@ -1300,7 +1307,7 @@
       padding-inline: 10px;
     }
     .wh-journal-notes,
-    .button:not(:last-child) > span {
+    .button:not(:last-child) > :is(span, .open-chevron) {
       display: none;
     }
   }
