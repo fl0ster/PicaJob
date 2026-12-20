@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ExternalLink } from 'lucide-react'
 import { notifyApplicationsChanged } from '../applications/api.ts'
 import NotesEditor from '../notes/NotesEditor.tsx'
 import { CompanyTagBadge } from './CompanyTag.tsx'
@@ -11,8 +10,12 @@ import { setCompanyFilteredOut, useCompanyFilteredOut } from './tags.ts'
 import { describeError } from '../cv/api.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
+import JobLink from '../jobs/JobLink.tsx'
 import EyeSwitch from '../shell/EyeSwitch.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
+import { pageHref } from '../shell/nav.ts'
+import { RowChevron } from '../shell/OpenChevron.tsx'
+import { openOnClick } from '../shell/openOnClick.ts'
 import { qk, queryClient } from '../shell/queryClient.ts'
 
 const JOBS_LIMIT = 10
@@ -48,6 +51,11 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
 
   const closeOnBackdrop = (event: React.MouseEvent<HTMLDialogElement>) => {
     if (event.target === ref.current) onClose()
+  }
+
+  const openJob = (jobId: number) => {
+    window.location.assign(pageHref('jobs', jobId))
+    onClose()
   }
 
   const filterOut = async (next: boolean) => {
@@ -132,14 +140,30 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
               ) : (
                 <ul className="company-jobs">
                   {detail.jobs.map((job) => (
-                    <li key={job.parse_result_id}>
-                      <a href={job.link} target="_blank" rel="noreferrer">
-                        <span className="company-job-title">{job.title || job.link}</span>
-                        <span className="company-job-meta">
-                          {job.source} · {formatDate(job.parsed_at)}
-                        </span>
-                        <ExternalLink size={15} aria-hidden="true" />
-                      </a>
+                    <li
+                      key={job.parse_result_id}
+                      className="clickable-row"
+                      onClick={openOnClick(() => openJob(job.job_id))}
+                    >
+                      <div className="company-job-head">
+                        <a
+                          className="company-job-title item-title"
+                          href={pageHref('jobs', job.job_id)}
+                          onClick={(e) => {
+                            // A new tab or window leaves the popup open.
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                            e.preventDefault()
+                            openJob(job.job_id)
+                          }}
+                        >
+                          {job.title || job.link}
+                        </a>
+                        <JobLink href={job.link} title={job.title} />
+                      </div>
+                      <span className="company-job-meta">
+                        {job.source} · {formatDate(job.parsed_at)}
+                      </span>
+                      <RowChevron />
                     </li>
                   ))}
                 </ul>

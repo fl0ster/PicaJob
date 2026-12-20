@@ -110,51 +110,41 @@
   border: 1px solid var(--border);
   border-radius: var(--r-md);
 
+  li {
+    /* Room for the chevron on the right. */
+    padding: 11px 44px 11px 16px;
+  }
   li + li {
     border-top: 1px solid var(--border);
   }
+}
 
-  /* The whole row opens the posting. */
-  a {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 2px 14px;
-    padding: 11px 16px;
-    color: var(--text);
-    text-decoration: none;
-    transition: background-color var(--t-fast) ease;
+.company-job-head {
+  display: flex;
+  align-items: center;
 
-    &:hover {
-      background: var(--hover-tint);
-
-      .company-job-title,
-      svg {
-        color: var(--accent);
-      }
-    }
-    &:focus-visible {
-      outline-offset: -2px;
-      border-radius: var(--r-md);
-    }
-  }
-
-  svg {
-    grid-area: 1 / 2 / span 2;
+  .job-link {
+    flex: none;
   }
 }
 
 .company-job-title {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
   color: var(--text-h);
+  text-decoration: none;
+  transition: color var(--t-fast) ease;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .company-job-meta {
-  grid-column: 1;
   font-size: 13px;
 }
 
