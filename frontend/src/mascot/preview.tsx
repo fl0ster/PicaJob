@@ -179,13 +179,7 @@ function Usage() {
           <MagpieSays compact>I wrote this from your work journal. Write your own to replace it.</MagpieSays>
         </div>
       </Level>
-      <Level n={3} title="Illustration (large, dialogs and docs)">
-        <span style={{ background: 'var(--surface)', borderRadius: 24, padding: 24, display: 'grid', justifyItems: 'center', gap: 8 }}>
-          <span style={disc(96)}>
-            <Magpie size={80} />
-          </span>
-          <strong style={{ color: 'var(--text-h)' }}>Support dialog: 80px on a 96px stage</strong>
-        </span>
+      <Level n={3} title="Illustration (large, docs)">
         <span style={disc(200)}>
           <Magpie size={176} />
         </span>

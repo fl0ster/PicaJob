@@ -23,7 +23,6 @@ from app.api.routes import (
     nav,
     openrouter,
     queue_status,
-    support,
     version,
     work_history,
     work_journal,
@@ -60,7 +59,6 @@ def build_api_router(
     tenant_router.include_router(gmail_monitor.router, prefix="/gmail-monitor", tags=["gmail-monitor"])
     tenant_router.include_router(nav.router, prefix="/nav", tags=["nav"])
     tenant_router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
-    tenant_router.include_router(support.router, prefix="/support", tags=["support"])
     tenant_router.include_router(version.router, prefix="/version", tags=["version"])
     tenant_router.include_router(account.router, prefix="/account", tags=["account"])
     api_router.include_router(tenant_router)

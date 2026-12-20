@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { Bug, ChevronRight, Coffee } from 'lucide-react'
+import { Bug, ChevronRight } from 'lucide-react'
 import { PathLink } from '../auth/PathLink.tsx'
 import { useAuth } from '../auth/session.ts'
 import { getExtensions } from '../extensions.ts'
 import Magpie from '../mascot/Magpie.tsx'
 import ProfileCard from './ProfileCard.tsx'
+import SupportHeart from './SupportHeart.tsx'
 import ThemeSwitch from './ThemeSwitch.tsx'
 import { prepHref } from '../interviews/prepReturn.ts'
-import { openSupport, useSupport } from '../support/store.ts'
 import type { ApplicationBookmark, InterviewBookmark } from './api.ts'
 import {
   DASHBOARD_PAGE,
@@ -300,8 +300,6 @@ export default function Sidebar({
   // Entries a wrapping build adds (extensions.ts), each shown when it says so.
   const auth = useAuth()
   const extraLinks = getExtensions().sidebarLinks.filter((link) => link.show?.(auth) ?? true)
-  // "Buy me a coffee" joins the menu once the first offer has been accepted.
-  const { unlocked: supportUnlocked } = useSupport()
 
   const bookmarkLists: Partial<Record<PageId, { name: string; storageKey: string; links: BookmarkLink[] | undefined }>> = {
     applications: {
@@ -396,34 +394,23 @@ export default function Sidebar({
               </PathLink>
             </li>
           ))}
-          {supportUnlocked && (
-            <li>
-              <button
-                type="button"
-                className="nav-item"
-                aria-haspopup="dialog"
-                onClick={openSupport}
-              >
-                <Coffee className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span className="nav-label">Buy me a coffee</span>
-              </button>
-            </li>
-          )}
         </ul>
       </nav>
 
       <div className="sidebar-foot">
         <ThemeSwitch theme={theme} onChange={onThemeChange} />
-        <a
-          className="report-bug"
-          href={REPORT_BUG_URL}
-          target="_blank"
-          rel="noreferrer"
-          title="Report a bug"
-          aria-label="Report a bug"
-        >
-          <Bug size={15} strokeWidth={1.9} aria-hidden="true" />
-        </a>
+        <div className="foot-links">
+          <SupportHeart />
+          <a
+            href={REPORT_BUG_URL}
+            target="_blank"
+            rel="noreferrer"
+            title="Report a bug"
+            aria-label="Report a bug"
+          >
+            <Bug size={15} strokeWidth={1.9} aria-hidden="true" />
+          </a>
+        </div>
       </div>
     </aside>
   )

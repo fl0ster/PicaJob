@@ -60,7 +60,6 @@ from app.models import (
     JobParseResult,
     OpenRouterUsage,
     ScrapeSource,
-    SupportPrompt,
     User,
     WorkHistoryEntry,
     WorkJournalEntry,
@@ -98,7 +97,6 @@ EXPORTED: tuple[type, ...] = (
     GmailMonitorSettings,
     GmailProcessedMail,
     GmailInterviewMail,
-    SupportPrompt,
     OpenRouterUsage,
 )
 """Tenant tables written to ``data/<table>.json``."""
@@ -121,6 +119,9 @@ must be added to ``EXPORTED`` or here (a test checks)."""
 
 EXPORT_ONLY: frozenset[str] = frozenset({OpenRouterUsage.__tablename__})
 """Exported but never restored: the LLM usage is what the token allowance counts."""
+
+RETIRED: frozenset[str] = frozenset({"support_prompt"})
+"""Tables that no longer exist; older archives still hold their files, which are skipped."""
 
 OMITTED: dict[str, frozenset[str]] = {
     GmailMonitorSettings.__tablename__: frozenset({"secret"}),
@@ -181,7 +182,6 @@ data/<table>.json    one file per kind of data, one object per row, in id order:
   generated_cvs           the CVs generated for jobs
   gmail_*                 the Gmail monitor's settings and the mails it looked at
   openrouter_usage        LLM usage per hour (no prompts or answers are stored)
-  support_prompt          when the support prompt was first shown
 data/jobs.json       the jobs you applied to or generated a CV for
                      (applications and CVs point at them by job_parse_result_id)
 files/cv/<id>/       the PDF of the generated CV with that id
@@ -438,6 +438,8 @@ def read_archive(raw: IO[bytes]) -> Archive:
                 continue
             if match := _DATA_FILE.match(name):
                 table = match.group(1)
+                if table in RETIRED:
+                    continue
                 if table not in known:
                     raise ArchiveError(f"unknown data file in the archive: {name}")
                 data[table] = _load_rows(archive, name)
@@ -604,7 +606,6 @@ def _wipe(session: Session, settings: Settings) -> list[Path]:
         CandidateDetails,
         CVSettings,
         JobCategorySettings,
-        SupportPrompt,
     ):
         session.execute(delete(model).where(model.tenant_id == tenant))
     session.execute(
@@ -719,8 +720,8 @@ def restore(session: Session, settings: Settings, archive: Archive, *, dry_run: 
 
     Replaced: the work history and its journal, personal details, CV settings, job
     categories, application states, applications and their events, generated CVs (and their
-    files), the Gmail monitor's mail log and the support prompt. Merged: company tags and
-    notes (cleared on every company first), followed sources, the candidate profile (see
+    files) and the Gmail monitor's mail log. Merged: company tags and notes
+    (cleared on every company first), followed sources, the candidate profile (see
     ``_restore_profile``) and the Gmail monitor's settings (its secret stays). Never touched:
     the account, the LLM usage (``openrouter_usage``, which the allowance counts) and
     the job feed."""
@@ -759,7 +760,6 @@ def restore(session: Session, settings: Settings, archive: Archive, *, dry_run: 
         r.insert(CandidateDetails)
         r.insert(CVSettings)
         r.insert(JobCategorySettings)
-        r.insert(SupportPrompt)
         _restore_profile(r)
         _restore_gmail(r)
         r.insert(ApplicationStatus)

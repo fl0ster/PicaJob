@@ -3,19 +3,11 @@ import { createPortal } from 'react-dom'
 import { describeError } from '../cv/api.ts'
 import Calendar from '../shell/Calendar.tsx'
 import { PickerPanel } from '../shell/Picker.tsx'
-import { noteOfferAccepted } from '../support/store.ts'
 import { type Application, applicationsApi } from './api.ts'
 
 /** "Title at Company", or empty without either. */
 const jobLine = (application: Application) =>
   [application.job.title, application.job.company].filter(Boolean).join(' at ')
-
-/** Accepts the offer; the first acceptance ever also asks for support ("Buy me a coffee"). */
-async function acceptOffer(application: Application, startDate: string): Promise<Application> {
-  const accepted = await applicationsApi.accept(application.id, startDate)
-  void noteOfferAccepted()
-  return accepted
-}
 
 /** A modal form about an offer. Rendered in `document.body`, so it can be opened from
  * inside a list row's button. */
@@ -180,7 +172,7 @@ export function AcceptOfferButton({
   const close = () => panel.current?.hidePopover()
   const accept = () =>
     void run(async () => {
-      const accepted = await acceptOffer(application, day)
+      const accepted = await applicationsApi.accept(application.id, day)
       close()
       onAccepted(accepted)
     })

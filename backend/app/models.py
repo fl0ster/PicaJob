@@ -1092,15 +1092,3 @@ class GmailInterviewMail(TenantMixin, Base):
     application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id", ondelete="SET NULL"), index=True)
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
-class SupportPrompt(TenantMixin, Base):
-    """The voluntary "Buy me a coffee" prompt. One row per tenant, created by the first
-    accepted offer (``app.api.routes.support``): the popup shows once then, and the menu offers
-    it from that moment on."""
-
-    __tablename__ = "support_prompt"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), unique=True, index=True)
-    first_shown_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
