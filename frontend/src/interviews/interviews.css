@@ -285,6 +285,11 @@
   gap: 4px 8px;
   margin-bottom: 8px;
   font-size: 14px;
+
+  /* The position: text with an underline, blue only under the pointer, as the dates are. */
+  > a:not(:hover) {
+    color: var(--text-h);
+  }
 }
 
 /* Before the first sheet: what it takes, the button, or the board to come. */
