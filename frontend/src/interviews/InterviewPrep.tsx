@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ComponentProps, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { type Application, applicationsApi, roundLabel } from '../applications/api.ts'
 import { describeError } from '../cv/api.ts'
@@ -26,25 +26,26 @@ type Props = {
   onChange: (updated: Application) => void
 }
 
-/** The round's name, with a pencil beside it to change it. */
+/** The round's name, and beside it a pencil to change it and the button to make its sheet again. */
 function RoundTitle({
   id,
   application,
   round: { event, index },
   onChange,
+  ...regenerate
 }: {
   id: string
   application: Application
   round: Round
   onChange: (updated: Application) => void
-}) {
+} & Pick<ComponentProps<typeof RegeneratePrep>, 'saves' | 'busy' | 'onBusy'>) {
   const { state, track } = useSaveState()
   const [error, setError] = useState<string | null>(null)
 
   const save = (title: string) => {
     setError(null)
     track(applicationsApi.updateEvent(application.id, event.id, { title })).then(onChange, (e) =>
-      setError(describeError(e)),
+      setError(`Not saved: ${describeError(e)}`),
     )
   }
 
@@ -58,10 +59,17 @@ function RoundTitle({
         </SaveSlide>
         <SaveAnnouncement state={state} />
         <RoundTypePicker title={event.title} defaultName={`Round ${index + 1}`} onChange={save} />
+        <RegeneratePrep
+          {...regenerate}
+          application={application}
+          event={event}
+          onError={(message) => setError(message && `Not regenerated: ${message}`)}
+          onChange={onChange}
+        />
       </div>
       {error && (
         <p className="error" role="alert">
-          Not saved: {error}
+          {error}
         </p>
       )}
     </>
@@ -126,10 +134,12 @@ export default function InterviewPrep({ application, error, roundId, application
               id={`iv-prep-${event.id}`}
               application={application}
               round={round}
+              saves={saves}
+              busy={regenerating}
+              onBusy={setRegenerating}
               onChange={onChange}
             />
           </div>
-          <RegeneratePrep key={`regenerate-${event.id}`} application={application} event={event} saves={saves} busy={regenerating} onBusy={setRegenerating} onChange={onChange} />
           <div className="iv-prep-job">
             {job.company_id != null && job.company ? (
               <CompanyTagBadge

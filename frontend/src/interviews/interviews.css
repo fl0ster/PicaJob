@@ -248,10 +248,11 @@
   gap: 4px;
   flex: 1;
   /* The name keeps some room: the position is cut off first. */
-  min-width: 220px;
+  min-width: 264px;
 }
 
-/* The round's name, and beside it the pencil that changes it. */
+/* The round's name, and beside it the circled buttons: the pencil that changes it, and the one that
+   makes its sheet again. */
 .iv-prep-title {
   display: flex;
   align-items: center;
@@ -262,25 +263,13 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .picker {
+  .picker,
+  button {
     flex: none;
   }
-}
-
-/* Right of the round: the button to make its sheet again. */
-.iv-prep-refresh {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  font-size: 13px;
-
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    /* As big as the Back button above the card. */
-    padding: 9px 18px 9px 14px;
+  /* The save status already keeps the pencil off the name. */
+  .picker + button {
+    margin-left: 8px;
   }
 }
 
@@ -312,7 +301,7 @@
 }
 
 /* Too narrow for both side by side: the job goes under the round. */
-@container iv-prep-card (max-width: 800px) {
+@container iv-prep-card (max-width: 700px) {
   .iv-prep-head {
     flex-wrap: wrap;
     padding-right: 0;
