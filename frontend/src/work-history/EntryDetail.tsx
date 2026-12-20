@@ -1,4 +1,4 @@
-import { ArrowLeft, EyeOff, Trash2 } from 'lucide-react'
+import { ArrowLeft, EyeOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import '../jobs/jobs.css'
 import '../applications/applications.css'
@@ -13,7 +13,6 @@ import {
   ContextSheet,
   KindPill,
   LocationField,
-  OffCvField,
   OrganisationField,
   PeriodField,
   RoleTitle,
@@ -268,12 +267,7 @@ export default function EntryDetail({
 
         <div className="app-detail">
           <div className="app-main">
-            <ContextSheet {...field}>
-              <OffCvField {...field} />
-              <button type="button" className="secondary danger wh-delete" onClick={onDelete}>
-                <Trash2 size={16} aria-hidden="true" /> Delete {info.noun}
-              </button>
-            </ContextSheet>
+            <ContextSheet {...field} onDelete={onDelete} />
           </div>
           <aside className="app-side" aria-label="Details">
             {info.showLocation && <LocationField {...field} />}
