@@ -23,6 +23,14 @@ export const ROUND_TYPES = [
   'Final',
 ]
 
+/** The listed type with this name, ignoring case; undefined for a name of the user's own. */
+export const roundTypeOf = (name: string): string | undefined =>
+  ROUND_TYPES.find((t) => t.toLowerCase() === name.trim().toLowerCase())
+
+/** The types with a word that starts with what is typed; all of them with nothing typed. */
+export const findRoundTypes = (typed: string): string[] =>
+  ROUND_TYPES.filter((t) => ` ${t.toLowerCase()}`.includes(` ${typed.trim().toLowerCase()}`))
+
 export type Round = {
   event: ApplicationEvent | PlannedRound
   /** Position among all rounds (0-based). */
