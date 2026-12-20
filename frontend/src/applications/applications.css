@@ -373,8 +373,9 @@
 }
 .app-pay-actions {
   display: inline-flex;
-  gap: 2px;
-  margin-left: auto;
+  gap: 6px;
+  /* The circles are taller than the row: they reach past it, so it keeps its height. */
+  margin: -5px 0 -5px auto;
 }
 /* A segmented control of icons only; each mode's name is in its tooltip. */
 .app-work-mode.segmented {
@@ -940,18 +941,23 @@
     position: relative;
     top: 1px;
     flex: none;
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--border);
-    border-radius: 50%;
-    background: var(--surface);
-    color: var(--accent);
+  }
+}
 
-    &:hover:not(:disabled),
-    &:focus-visible {
-      background: var(--accent-bg);
-      color: var(--accent);
-    }
+/* The circled icon buttons: the pencil that adds a note, and those that edit the salary. */
+.app-card-head.no-note > button.app-icon-btn,
+.app-detail .app-pay-actions > button.app-icon-btn {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: var(--accent-bg);
+    color: var(--accent);
   }
 }
 
