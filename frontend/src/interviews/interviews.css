@@ -97,12 +97,12 @@
 }
 
 /* The current step: the round being prepared for (or the last one held) on a tinted header, its
- * notes filling the rest of the box (as an open gap card, .prep-card.gap). */
+ * notes filling the rest of the box. Feather, as it says where you are: in sun it read as a warning. */
 .iv-current {
   margin: 0;
   overflow: hidden;
   background: var(--surface);
-  border: 1px solid var(--sun);
+  border: 1px solid var(--accent-border);
   border-radius: var(--r-md);
   color: var(--text-h);
 
@@ -145,7 +145,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  background: var(--interview-bg);
+  background: var(--accent-bg);
 
   .iv-current.held & {
     background: var(--surface-2);
@@ -165,6 +165,9 @@
   text-transform: uppercase;
   color: var(--sun-fg);
 
+  .iv-current & {
+    color: var(--accent);
+  }
   .iv-current.held & {
     color: var(--text);
   }
