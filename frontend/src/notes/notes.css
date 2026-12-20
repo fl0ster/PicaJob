@@ -48,6 +48,40 @@
   }
 }
 
+/* The button says how the save goes. Its labels share one cell, so it never changes its size. */
+.notes-save {
+  display: inline-grid;
+  place-items: center;
+
+  > span {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    visibility: hidden;
+  }
+  &[data-save='idle'] > .notes-save-idle,
+  &[data-save='saving'] > .notes-save-saving,
+  &[data-save='saved'] > .notes-save-saved {
+    visibility: visible;
+  }
+
+  .spinner {
+    border-color: color-mix(in srgb, currentColor 25%, transparent);
+    border-top-color: currentColor;
+  }
+
+  /* Still the button that was pressed, not one that isn't ready. */
+  &[data-save='saving']:disabled {
+    color: var(--on-sun);
+    background: var(--sun);
+  }
+  &[data-save='saved']:disabled {
+    color: var(--success-fg);
+    background: var(--success-bg);
+  }
+}
+
 /* Application / Company switch above the notes */
 .notes-switch {
   display: inline-flex;
