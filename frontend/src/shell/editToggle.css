@@ -1,0 +1,51 @@
+/* The circle a step's notes are added with on the application page. */
+.icon-button.edit-pen {
+  flex: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+}
+
+/* As tall as the circle it stands in for. */
+.edit-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding-inline: 14px;
+}
+
+/* The icon of either: on a save it gives way to a spinner, then to a check, in the same spot. */
+.edit-mark {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+
+  > * {
+    grid-area: 1 / 1;
+    opacity: 0;
+    scale: 0.5;
+    transition:
+      opacity var(--t-med) ease,
+      scale var(--t-med) ease;
+  }
+  .spinner {
+    animation-play-state: paused;
+  }
+  .edit-mark-saved {
+    color: var(--success-strong);
+  }
+  &:not([data-save]) .edit-mark-idle,
+  &[data-save='saving'] .spinner,
+  &[data-save='saved'] .edit-mark-saved {
+    opacity: 1;
+    scale: 1;
+    animation-play-state: running;
+  }
+}

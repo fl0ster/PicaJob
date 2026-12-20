@@ -305,11 +305,27 @@
   }
 }
 
+/* On the right: the pencil or, while editing, Delete and Done. */
+.wh-sheet-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+
+  > button {
+    flex: none;
+  }
+  > button:not(.edit-pen) {
+    width: auto;
+    height: 36px;
+    padding-block: 0;
+  }
+}
+
 .wh-delete {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
 }
 
 .wh-fact-text {
