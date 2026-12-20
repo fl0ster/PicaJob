@@ -305,11 +305,19 @@
   }
 }
 
-.wh-delete {
-  display: inline-flex;
+/* On the right: the pencil or, while editing, Delete and Done. */
+.wh-sheet-actions {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin-left: auto;
+
+  > button {
+    flex: none;
+  }
+  > .edit-done {
+    width: auto;
+  }
 }
 
 .wh-fact-text {
@@ -1293,6 +1301,13 @@
     gap: 6px;
     width: auto;
   }
+  .open-chevron {
+    margin-right: -4px;
+    color: inherit;
+  }
+  .button:is(:hover, :focus-visible) .open-chevron {
+    translate: 2px 0;
+  }
 
   /* Phones: only as much as fits beside the title. */
   @media (max-width: 600px) {
@@ -1300,7 +1315,7 @@
       padding-inline: 10px;
     }
     .wh-journal-notes,
-    .button:not(:last-child) > span {
+    .button:not(:last-child) > :is(span, .open-chevron) {
       display: none;
     }
   }

@@ -1,5 +1,6 @@
-import { type ReactNode, useId, useState } from 'react'
-import { BookOpen, ChevronDown, Trophy } from 'lucide-react'
+import { type ReactNode, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { BookOpen, ChevronDown, ChevronRight, Trash2, Trophy } from 'lucide-react'
 import { formatDay, type WorkMode } from '../applications/api.ts'
 import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
 import CompanyPicker from '../companies/CompanyPicker.tsx'
@@ -9,6 +10,7 @@ import MagpieSays from '../mascot/MagpieSays.tsx'
 import PlacePicker from '../places/PlacePicker.tsx'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
 import EditableText from '../shell/EditableText.tsx'
+import EditToggle from '../shell/EditToggle.tsx'
 import EyeSwitch from '../shell/EyeSwitch.tsx'
 import { pageHref } from '../shell/nav.ts'
 import SaveSlide, { type Revert, SaveAnnouncement } from '../shell/SaveSlide.tsx'
@@ -316,7 +318,7 @@ export function TechField({ entry, locked, onSave }: FieldProps) {
 }
 
 /** The switch that keeps the entry off generated CVs. Its eye closes as it turns on. */
-export function OffCvField({ entry, locked, onSave }: FieldProps) {
+function OffCvField({ entry, locked, onSave }: FieldProps) {
   const { state, track } = useSaveState()
   const [picked, setPicked] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -355,6 +357,7 @@ function JournalLink({ entry }: { entry: WorkHistoryEntry }) {
         Work journal
         {notes > 0 && <span className="wh-journal-notes">{` · ${notes} note${notes === 1 ? '' : 's'}`}</span>}
       </span>
+      <ChevronRight className="open-chevron" size={14} aria-hidden="true" />
     </a>
   )
 }
@@ -366,19 +369,23 @@ function OfferLink({ entry }: { entry: WorkHistoryEntry }) {
     <a className="button secondary" href={pageHref('applications', entry.application_id)} aria-label="Accepted offer">
       <Trophy size={14} aria-hidden="true" />
       <span>Accepted offer</span>
+      <ChevronRight className="open-chevron" size={14} aria-hidden="true" />
     </a>
   )
 }
 
 /** The entry's text, on a sheet of its own: the user's, else the one built from the work journal,
- * which a dot by the title brings back. Its foot has what concerns the entry as a whole (`children`). */
-export function ContextSheet({ entry, locked, onSave, children }: FieldProps & { children: ReactNode }) {
+ * which a dot by the title brings back. It is for reading until the pencil in its foot turns it into
+ * a field and shows the button that deletes the entry. */
+export function ContextSheet({ entry, locked, onSave, onDelete }: FieldProps & { onDelete: () => void }) {
   const id = useId()
+  const sheet = useRef<HTMLElement>(null)
+  const [editing, setEditing] = useState(false)
   const { state, track } = useSaveState()
   // Reverting starts the editor over, without what it may still hold unsaved.
   const [resets, setResets] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const { contextLabel, contextPlaceholder } = KINDS[entry.kind]
+  const { contextLabel, contextPlaceholder, noun } = KINDS[entry.kind]
   const own = entry.context || null
   const journal = entry.journal_context || null
 
@@ -387,13 +394,18 @@ export function ContextSheet({ entry, locked, onSave, children }: FieldProps & {
     // Exactly the journal's text is no edit at all.
     return track(onSave({ context: text && text !== journal ? text : null }))
   }
+  const edit = () => {
+    flushSync(() => setEditing(true))
+    sheet.current?.querySelector<HTMLElement>('.wh-context')?.focus()
+  }
 
   return (
-    <section className="sheet" aria-labelledby={id}>
+    <section ref={sheet} className="sheet" aria-labelledby={id}>
       <header className="sheet-head wh-sheet-head">
         <h3 id={id}>
           <SaveSlide
-            state={state}
+            // The pencil shows the saves.
+            state={null}
             revert={{
               edited: own !== null && journal !== null,
               onRevert: () =>
@@ -417,12 +429,12 @@ export function ContextSheet({ entry, locked, onSave, children }: FieldProps & {
       <div className="app-sheet-card">
         <EditableText
           key={resets}
-          className="wh-context"
+          className="wh-context boxed"
           value={own ?? journal ?? ''}
           fallback={journal ?? ''}
           label={contextLabel}
           placeholder={contextPlaceholder}
-          disabled={locked}
+          disabled={locked || !editing}
           onSave={save}
         >
           {(text) => text}
@@ -436,11 +448,34 @@ export function ContextSheet({ entry, locked, onSave, children }: FieldProps & {
         )}
         {journal && !own && (
           <MagpieSays compact className="wh-journal-says">
-            I wrote this from your work journal. Click the text to make it your own.
+            I wrote this from your work journal. {editing ? 'Change it' : 'Press the pencil'} to make it your own.
           </MagpieSays>
         )}
       </div>
-      <footer className="wh-sheet-foot">{children}</footer>
+      <footer className="wh-sheet-foot">
+        <OffCvField entry={entry} locked={locked} onSave={onSave} />
+        <div className="wh-sheet-actions">
+          {editing && (
+            <button
+              type="button"
+              className="icon-button edit-pen edit-delete"
+              onClick={onDelete}
+              title={`Delete ${noun}`}
+              aria-label={`Delete ${noun}`}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          )}
+          {/* Also while the entry is being filled in, as it can be deleted then. */}
+          <EditToggle
+            editing={editing}
+            state={state}
+            label={`Edit the ${contextLabel.toLowerCase()}, or delete this ${noun}`}
+            onEdit={edit}
+            onDone={() => setEditing(false)}
+          />
+        </div>
+      </footer>
     </section>
   )
 }

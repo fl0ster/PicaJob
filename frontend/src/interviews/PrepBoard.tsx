@@ -1,13 +1,15 @@
 import { type ReactNode, type ToggleEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Check, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import type { OwnQuestion, PrepSheet } from '../applications/api.ts'
 import { describeError } from '../cv/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
 import EditableText from '../shell/EditableText.tsx'
+import EditToggle from '../shell/EditToggle.tsx'
+import { leaveText } from '../shell/leaveText.ts'
 import { SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import '../shell/sheet.css'
-import { type SaveState, useSaveState } from '../shell/useSaveState.ts'
+import { useSaveState } from '../shell/useSaveState.ts'
 import InterviewerAvatar from './InterviewerAvatar.tsx'
 import PrepMarkdown, { PrepAnswer } from './PrepMarkdown.tsx'
 import type { Evidence, PrepBoardModel } from './prepSheetModel.ts'
@@ -171,55 +173,6 @@ function AddQuestion({ onAdd }: { onAdd: () => void }) {
     // Pressing it does not take the focus, which could move it from under the pointer.
     <button type="button" className="prep-add" onMouseDown={(e) => e.preventDefault()} onClick={onAdd}>
       <Plus size={16} aria-hidden="true" /> Add your own question
-    </button>
-  )
-}
-
-/** Leaves the text being edited, which saves it. */
-function leaveText() {
-  const active = document.activeElement
-  if (active instanceof HTMLElement && active.isContentEditable) active.blur()
-}
-
-/** Turns the edit mode of a card on (a pencil) and off again (Done). Its icon gives way to a spinner
- * while a text of the card is saved, then to a green check. */
-function EditToggle({
-  editing,
-  state,
-  label,
-  onEdit,
-  onDone,
-}: {
-  editing: boolean
-  state: SaveState
-  /** What the pencil edits. */
-  label: string
-  onEdit: () => void
-  onDone: () => void
-}) {
-  const done = () => {
-    // Pressed with the keyboard, the button itself has the focus, and keeps it as it turns back into
-    // the pencil.
-    leaveText()
-    onDone()
-  }
-  // One button for both, so that a save started by Done is still shown on the pencil.
-  return (
-    <button
-      type="button"
-      className={editing ? 'small prep-done' : 'icon-button prep-edit'}
-      // Pressing Done does not take the focus: the save that follows could move it from under the pointer.
-      onMouseDown={editing ? (e) => e.preventDefault() : undefined}
-      onClick={editing ? done : onEdit}
-      title={editing ? undefined : 'Edit'}
-      aria-label={editing ? undefined : label}
-    >
-      <span className="prep-mark" data-save={state ?? undefined} aria-hidden="true">
-        {editing ? <Check className="prep-mark-idle" size={15} /> : <Pencil className="prep-mark-idle" size={16} />}
-        <span className="spinner" />
-        <Check className="prep-mark-saved" size={17} strokeWidth={3} />
-      </span>
-      {editing && 'Done'}
     </button>
   )
 }
@@ -453,7 +406,7 @@ function QuestionCard({
           {editing && (
             <button
               type="button"
-              className="icon-button prep-edit prep-delete"
+              className="icon-button edit-pen edit-delete"
               // As for Done: the focus stays until the click.
               onMouseDown={(e) => e.preventDefault()}
               onClick={del}
