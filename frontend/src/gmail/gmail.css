@@ -1,219 +1,256 @@
-/* Gmail rejection monitor (Settings) */
-.gmail-section {
-  margin: 28px 0;
+/* Gmail monitor (Settings). The cards, values and sliders are the CV settings' (cv-settings.css). */
 
-  h2 {
-    font-size: 18px;
-    margin: 0 0 12px;
-  }
-}
-
-.gmail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px 20px;
-  margin: 12px 0;
-}
-
-.gmail-field {
+.gm-actions {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 14px;
-
-  input {
-    padding: 6px 8px;
-    font: inherit;
-    color: var(--text-h);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-  }
-  .muted,
-  .error {
-    font-size: 12px;
-    margin: 0;
-  }
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
-.gmail-field-label {
-  font-weight: 600;
-  color: var(--text-h);
+.gm-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
-/* The monitored address comes from the personal details: shown read-only, or a warning when missing. */
-.gmail-address {
-  padding: 6px 0;
-  color: var(--text-h);
-  overflow-wrap: anywhere;
-}
-
-.gmail-missing {
-  padding: 8px 12px;
-  font-size: 13px;
-  color: var(--warn-fg);
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  border-radius: 6px;
-}
-
-.gmail-link {
+.gm-link {
   width: auto;
   padding: 0;
-  font: inherit;
-  text-align: inherit;
-  border-radius: 0;
-  color: var(--accent);
+  border: 0;
+  border-radius: 4px;
   background: none;
-  border: none;
+  font-size: 13px;
   text-decoration: underline;
-  cursor: pointer;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 
-  &:hover {
+  &:hover:not(:disabled) {
     color: var(--accent-hover);
   }
 }
 
-.gmail-missing .gmail-link {
-  color: inherit;
-  font-weight: 600;
-}
-
-.gmail-toolbar {
-  display: flex;
+/* --- Is it on? ------------------------------------------------------------ */
+.gm-status {
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin: 12px 0;
-}
+  gap: 12px 16px;
 
-.gmail-ok {
-  color: var(--success-fg);
-}
-
-.gmail-setup {
-  margin-top: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 14px;
-
-  summary {
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--text-h);
-  }
-  ol {
-    padding-left: 20px;
-    line-height: 1.7;
-  }
-}
-
-.gmail-inline-buttons {
-  display: inline-flex;
-  gap: 6px;
-  vertical-align: middle;
-}
-
-.gmail-script {
-  width: 100%;
-  box-sizing: border-box;
-  font-family: var(--mono);
-  font-size: 12px;
-  background: var(--code-bg);
-  color: var(--text-h);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px;
-}
-
-.gmail-status {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px 16px;
-  font-size: 14px;
-
-  dt {
-    font-weight: 600;
-    color: var(--text-h);
-  }
-  dd {
-    margin: 0;
+  h2 {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 12px;
+    margin: 0;
+  }
+  .error {
+    font-size: 13px;
   }
 }
 
-.gmail-mails-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-
-table.gmail-mails {
-  width: 100%;
-  border-collapse: collapse;
+.gm-status-main {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
   font-size: 14px;
-
-  th {
-    text-align: left;
-    padding: 10px 14px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text);
-    background: var(--surface-2);
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-  }
-  td {
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--border);
-    vertical-align: top;
-  }
-  tbody tr:last-child td {
-    border-bottom: 0;
-  }
-  tbody tr:hover td {
-    background: var(--surface-2);
-  }
-  td:first-child {
-    min-width: 260px;
-  }
-  .nowrap {
-    white-space: nowrap;
-  }
-  .muted {
-    font-size: 12.5px;
-    margin-top: 2px;
-  }
-}
-
-.gmail-subject,
-.gmail-company {
-  color: var(--text-h);
-  font-weight: 500;
-}
-
-.gmail-error {
-  max-width: 320px;
   overflow-wrap: anywhere;
 }
 
-/* What the mail was classified as */
-.gmail-kind {
+.gm-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+  font-variant-numeric: tabular-nums;
+
+  b {
+    color: var(--text-h);
+    font-weight: 650;
+  }
+  .spinner {
+    display: inline-block;
+    margin-right: 4px;
+    vertical-align: -2px;
+  }
+}
+
+/* The light beside the state: a ring spreads from it while the monitor is on. */
+.gm-light {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--neutral-solid);
+
+  :is(.paused, .failing) & {
+    background: var(--warn-solid);
+  }
+  .on & {
+    background: var(--success-solid);
+  }
+  .on &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--success-solid);
+    border-radius: 50%;
+    opacity: 0;
+    animation: gm-watch 2.8s var(--ease-out) infinite;
+  }
+}
+
+@keyframes gm-watch {
+  from {
+    opacity: 0.8;
+  }
+  70%,
+  to {
+    opacity: 0;
+    scale: 2.4;
+  }
+}
+
+/* --- What happens to a mail: one source, three lanes ----------------------- */
+.gm-flow {
+  --line: var(--border-strong);
+  --branch: 34px;
+  display: flex;
+  align-items: stretch;
+  margin-top: 6px;
+}
+
+.gm-source {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 112px;
+  padding: 16px 10px;
+  border-radius: var(--r-md);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: center;
+
+  /* From the mail to the trunk the lanes branch off. */
+  &::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 1px);
+    left: 100%;
+    width: calc(var(--branch) / 2);
+    border-top: 2px solid var(--line);
+  }
+}
+
+.gm-lanes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 var(--branch);
+  list-style: none;
+}
+
+.gm-lane {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 34px;
+  padding: 8px 14px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+
+  /* The branch into the lane, and the trunk down to the next one. */
+  &::before,
+  &:not(:first-child, :last-child)::after {
+    content: '';
+    position: absolute;
+    left: calc(var(--branch) / -2 - 1px);
+    box-sizing: border-box;
+    width: calc(var(--branch) / 2 + 1px);
+    border: 0 solid var(--line);
+  }
+  &::before {
+    top: calc(50% - 1px);
+    border-top-width: 2px;
+  }
+  &:first-child::before {
+    bottom: -8px;
+    border-left-width: 2px;
+    border-top-left-radius: 10px;
+  }
+  &:last-child::before {
+    top: 0;
+    bottom: calc(50% - 1px);
+    border-top-width: 0;
+    border-bottom-width: 2px;
+    border-left-width: 2px;
+    border-bottom-left-radius: 10px;
+  }
+  &:not(:first-child, :last-child)::after {
+    top: 0;
+    bottom: -8px;
+    border-left-width: 2px;
+  }
+}
+
+.gm-lane-arrow {
+  color: var(--text);
+}
+
+.gm-lane-result {
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.gm-lane-mail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+.gm-mail-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* What a mail is: the colours of the application states. */
+.gm-kind,
+.gm-mail-icon {
+  justify-self: start;
   white-space: nowrap;
 
   &.rejection {
-    background: var(--danger-bg);
-    color: var(--danger-fg);
+    background: var(--data-coral-bg);
+    color: var(--data-coral-fg);
   }
   &.interview {
-    background: var(--accent-bg);
-    color: var(--accent);
+    background: var(--sun-bg);
+    color: var(--sun-fg);
+  }
+  &.other {
+    background: var(--neutral-bg);
+    color: var(--neutral-fg);
   }
   &.error {
     background: var(--warn-bg);
@@ -221,20 +258,307 @@ table.gmail-mails {
   }
 }
 
-/* What the app did with it */
-.gmail-result {
-  display: flex;
-  align-items: center;
+/* A Gmail label, cut like a tag; its name is edited in place. */
+.gm-label {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
   gap: 6px;
+  padding: 2px 0 2px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
   color: var(--text-h);
+  font-size: 12.5px;
+  font-weight: 600;
+
+  > svg {
+    flex: none;
+    align-self: center;
+    color: var(--accent);
+  }
+  &:hover {
+    border-color: var(--accent-border);
+  }
+  &:focus-within {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+  .editable-text {
+    min-width: 3ch;
+  }
+  /* In the room kept for the save status, which takes its place. */
+  > .gm-label-edit {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    color: var(--text);
+    pointer-events: none;
+    transition: opacity var(--t-fast) ease;
+  }
+  &:has([data-save], .editable-text:focus) > .gm-label-edit {
+    opacity: 0;
+  }
+  .error {
+    font-weight: 400;
+  }
+}
+
+/* --- How often, how far back, how sure -------------------------------------- */
+.gm-tuning {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 14px;
+
+  .error {
+    font-size: 13px;
+  }
+}
+
+/* --- Connecting -------------------------------------------------------------- */
+.gm-safe {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--success-strong);
+  }
+}
+
+.gm-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gm-step {
+  --mark: 28px;
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding-bottom: 22px;
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+  /* The line down to the next step. */
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--mark) + 4px);
+    bottom: 4px;
+    left: calc(var(--mark) / 2 - 1px);
+    width: 2px;
+    border-radius: 999px;
+    background: var(--border);
+  }
+}
+
+.gm-step-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--mark);
+  height: var(--mark);
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 750;
+
+  .done > & {
+    background: var(--success-bg);
+    color: var(--success-fg);
+  }
+}
+
+.gm-step-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 4px;
+  font-size: 13.5px;
+
+  h4 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 680;
+    line-height: 20px;
+  }
+  b {
+    color: var(--text-h);
+    font-weight: 600;
+  }
+  p {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The two answers to give in Google's dialog, laid out as it has them. */
+.gm-deploy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+
+  > div {
+    min-width: 150px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+  }
+  dt {
+    font-size: 12px;
+  }
+  dd {
+    margin: 0;
+    color: var(--text-h);
+    font-size: 14px;
+    font-weight: 650;
+  }
+}
+
+.gm-url {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  max-width: 620px;
+
+  input {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+  .error {
+    flex-basis: 100%;
+  }
+}
+
+.gm-script {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  font-size: 13px;
+
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--code-bg);
+    font-family: var(--mono);
+    font-size: 12px;
+    resize: vertical;
+  }
+}
+
+.gm-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 14px;
+
+  b {
+    color: var(--text-h);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.gm-test:empty {
+  display: none;
+}
+
+.gm-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--success-fg);
+  font-weight: 600;
+}
+
+.gm-upkeep > summary,
+.gm-rest > summary,
+.gm-mail-outcome summary {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.gm-upkeep[open] > summary {
+  margin-bottom: 14px;
+}
+
+/* --- Recent mail --------------------------------------------------------------- */
+.gm-mails {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gm-mail {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 4px 14px;
+  padding: 12px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.gm-mail-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+
+.gm-mail-subject {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.gm-mail-outcome {
+  a {
+    font-size: 13px;
+  }
+  ol {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+  }
+}
+
+/* What the app did with it. */
+.gm-result {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--text-h);
+  font-weight: 600;
 
   &::before {
     content: '';
     flex: none;
+    align-self: center;
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--border);
+    background: var(--neutral-solid);
   }
   &.done::before {
     background: var(--success-solid);
@@ -244,19 +568,53 @@ table.gmail-mails {
   }
   &.none {
     color: var(--text);
+    font-weight: 400;
   }
 }
 
-.gmail-steps {
-  margin-top: 4px;
-  font-size: 12.5px;
-
-  summary {
-    cursor: pointer;
-    color: var(--accent);
+@media (max-width: 760px) {
+  /* Too narrow to branch: the mail on top, its lanes below. */
+  .gm-flow {
+    flex-direction: column;
+    gap: 8px;
   }
-  ol {
-    margin: 4px 0 0;
-    padding-left: 18px;
+  .gm-source {
+    flex-direction: row;
+    justify-content: center;
+    width: 100%;
+    padding: 10px;
+
+    &::after {
+      content: none;
+    }
+  }
+  .gm-lanes {
+    grid-template-columns: max-content max-content minmax(0, 1fr);
+    padding: 0;
+  }
+  .gm-lane::before,
+  .gm-lane:not(:first-child, :last-child)::after {
+    content: none;
+  }
+  .gm-lane-mail {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .gm-mail {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+  .gm-mail-outcome {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 600px) {
+  .gm-status > .gm-actions {
+    flex-basis: 100%;
+  }
+  .gm-label {
+    max-width: 100%;
+    box-sizing: border-box;
   }
 }

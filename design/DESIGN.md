@@ -485,6 +485,14 @@ The facts are `surface-2` tiles. Career growth has no tile: its label and score,
 
 The decision fills the foot of the card edge to edge: Decline on the left half (`surface-2`), Accept on the right (`data-teal-bg`), 52px tall. The whole card answers the half under the pointer or keyboard focus: toward Accept it rises 4px and its hairline turns teal, and for Decline it shrinks back to 98.8% and its hairline turns coral. Its ground stays `surface`. There is no shadow; the move and the edge carry it. With reduced motion only the hairline changes. The jobs swipe card uses the same bar and edge colours (`shell/decision.css`), labelled Pass and Apply, but keeps still, with the round undo button under the deck. A row in the jobs "To decide" list answers its ✓ / ✕ with a teal or coral hairline around the whole row and keeps still.
 
+### Gmail Monitor
+The feature explains itself with one picture instead of text: an unread job mail branches into three lanes, rejection (coral), interview steps (sun) and anything else (neutral), each with what happens to the application and to the mail. The Gmail labels are tags in their lanes, renamed where they stand.
+- **Until it is connected** the page is that picture and four numbered steps; done steps turn into a check on `success-bg`. Nothing else shows.
+- **Once connected** the state leads, with a light (a green one that sends out a ring while it watches, `warn-solid` when paused or failing) and the last and next check. The numbers are sliders, as in the CV settings, and the script's upkeep is folded away.
+- **Recent mail** lists what changed something or needs a look. Mail left alone is one folded line.
+
+In code, this is `gmail/`.
+
 ### Dialogs and Panels
 Dialogs: `surface`, 24px radius, `border` hairline, `backdrop` scrim, opening with a 420ms scale-and-rise. The company popup works like a small detail page: its name and facts on `surface`, then notes and jobs as cards on the `--sheet` tint, and its eye switch in a foot that stays in view. Floating panels (worker dropdown): `surface`, 24px radius, `border-strong` hairline, 380px wide, opening from their anchor corner.
 

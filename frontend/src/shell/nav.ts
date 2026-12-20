@@ -76,9 +76,8 @@ export const SETTINGS: NavGroup = {
     {
       id: 'gmail',
       label: 'Gmail monitor',
-      title: 'Gmail rejection monitor',
       icon: Mail,
-      description: 'Watches a Gmail inbox for rejection e-mails and marks the matching applications as rejected.',
+      description: 'Reads your job mail and keeps your applications up to date.',
     },
     { id: 'cost', label: 'Cost', icon: Coins },
     { id: 'import-export', label: 'Import & Export', icon: ArrowDownUp },

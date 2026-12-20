@@ -45,6 +45,9 @@ export type MonitorSettingsUpdate = Partial<
   Pick<MonitorSettings, 'enabled' | 'script_url' | 'label' | 'interview_label' | 'interval_seconds' | 'lookback_days' | 'threshold'>
 >
 
+/** Saves some of the settings; rejects when that fails. */
+export type SaveSettings = (patch: MonitorSettingsUpdate) => Promise<void>
+
 export type ConnectionTest = {
   ok: boolean
   email: string | null
@@ -117,8 +120,10 @@ export const SCRIPT_URL_PATTERN = /^https:\/\/script\.google\.com\/(?:a\/macros\
 /** Label names the Apps Script accepts. */
 export const LABEL_PATTERN = /^[\w ./-]{1,128}$/
 
-/** Shortest interval the API accepts (seconds). */
-export const MIN_INTERVAL_SECONDS = 60
+/** What a new install starts with (the backend's `GmailMonitorSettings.DEFAULT_*`): the marks on the sliders. */
+export const DEFAULT_INTERVAL_MINUTES = 30
+export const DEFAULT_LOOKBACK_DAYS = 7
+export const DEFAULT_THRESHOLD_PERCENT = 90
 
 async function parse<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T
