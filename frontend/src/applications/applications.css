@@ -580,7 +580,8 @@
   display: block;
 }
 
-/* A card's name above its date, and the Prepare button beside the two, in the middle. */
+/* A card's name above its date, and beside the two, in the middle, a round's pencil and its Prepare
+   button at the far end. */
 .app-card-head {
   display: flex;
   align-items: center;
@@ -628,10 +629,6 @@
   .app-timeline .boxed .iv-step-name {
     white-space: normal;
     overflow-wrap: anywhere;
-
-    .app-round-name {
-      text-align: left;
-    }
   }
 }
 
@@ -717,31 +714,6 @@
     color: var(--text);
     text-decoration: line-through;
   }
-}
-
-/* A round's name reads as plain text; a dotted underline on hover hints it can be
-   clicked to rename the round, which swaps it for an input of the same size. */
-.app-detail button.app-round-name {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px dashed transparent;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: text;
-
-  &:hover:not(:disabled),
-  &:focus-visible {
-    border-bottom-color: var(--text);
-  }
-}
-.app-detail input.app-round-name-input {
-  width: 18ch;
-  margin: 0;
-  padding: 1px 6px;
-  font: inherit;
 }
 
 /* The step's first column: its dot and, on the current round, the round panel under it. Above
@@ -922,30 +894,61 @@
   margin-top: -2px;
 }
 
-/* Without a note, the pencil that adds one: right beside the name and date, centred on both (on
-   phones too). As tall as the round count (`.app-stepper`), and in its colours. */
-.app-card-head.no-note {
-  flex-wrap: nowrap;
-  align-items: center;
+/* The pencil that renames a round, or adds a note where there is none: right beside the name and
+   date, centred on both. As tall as the round count (`.app-stepper`), and in its colours. */
+.app-card-head:is(.of-round, .no-note) {
   gap: 12px;
 
   > :first-child {
-    display: block;
     flex: 0 1 auto;
   }
   /* The room for the name's save status reaches into the gap, so the pencil stays by the date. */
   .app-step-head {
     margin-right: -12px;
   }
+  > .picker,
   > button.app-icon-btn {
     position: relative;
     top: 1px;
     flex: none;
   }
+  .iv-prepare {
+    margin-left: auto;
+  }
+}
+/* On phones too. */
+.app-card-head.no-note {
+  flex-wrap: nowrap;
+  align-items: center;
+
+  > :first-child {
+    display: block;
+  }
+}
+/* There a round's is at the end of the line with the date, under its Prepare button: the name needs
+   the room. */
+@media (max-width: 600px) {
+  .app-card-head.of-round {
+    gap: 0 8px;
+
+    .app-step-head {
+      flex: 1;
+      margin-right: 0;
+    }
+    .app-round-fields {
+      flex: 1 0 calc(100% - 44px);
+      width: auto;
+      min-width: 0;
+    }
+    > .picker {
+      order: 1;
+      align-self: center;
+    }
+  }
 }
 
-/* The circled icon buttons: the pencil that adds a note, and those that edit the salary. */
-.app-card-head.no-note > button.app-icon-btn,
+/* The circled icon buttons: the pencils of the timeline, and those that edit the salary. */
+.app-detail .app-card-head button.app-icon-btn,
 .app-detail .app-pay-actions > button.app-icon-btn {
   width: 36px;
   height: 36px;

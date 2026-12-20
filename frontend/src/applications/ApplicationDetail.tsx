@@ -50,8 +50,9 @@ import '../shell/decision.css'
 import DurationPicker from '../shell/DurationPicker.tsx'
 import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import { useSaveState } from '../shell/useSaveState.ts'
-import { PREP_NOTES_PLACEHOLDER, ROUND_TYPES } from '../interviews/interviewRounds.ts'
+import { PREP_NOTES_PLACEHOLDER } from '../interviews/interviewRounds.ts'
 import PrepareLink from '../interviews/PrepareLink.tsx'
+import RoundTypePicker from '../interviews/RoundTypePicker.tsx'
 import '../offers/offers.css'
 import CareerGrowth from '../offers/CareerGrowth.tsx'
 
@@ -88,8 +89,6 @@ function useAction() {
   return { busy, error, run }
 }
 
-const ROUND_TYPES_ID = 'interview-round-types'
-
 /** Small icon-only button for the actions of a step. */
 function IconButton({
   label,
@@ -120,64 +119,6 @@ function IconButton({
 
 /** Colour class of a step: each state's dot (and the line below it) takes the state's colour. */
 const stepTone = (key: string) => `tone-${key.toLowerCase()}`
-
-/** A round's name (its custom one, or `defaultName` such as "Round 2"), clicked to rename it in
- * place. Enter or leaving the field saves, Escape cancels; an empty name restores the default. */
-function RoundName({
-  title,
-  defaultName,
-  onSave,
-  disabled,
-}: {
-  title: string
-  defaultName: string
-  onSave: (title: string) => void
-  disabled?: boolean
-}) {
-  const [draft, setDraft] = useState(title)
-  const [renaming, setRenaming] = useState(false)
-
-  const commit = () => {
-    setRenaming(false)
-    if (draft.trim() !== title) onSave(draft.trim())
-  }
-  const cancel = () => {
-    setDraft(title)
-    setRenaming(false)
-  }
-
-  return renaming ? (
-    <input
-      type="text"
-      className="app-round-name-input"
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') commit()
-        else if (e.key === 'Escape') cancel()
-      }}
-      list={ROUND_TYPES_ID}
-      placeholder={defaultName}
-      aria-label={`${defaultName}: name`}
-      maxLength={128}
-      autoFocus
-    />
-  ) : (
-    <button
-      type="button"
-      className="app-round-name"
-      onClick={() => {
-        setDraft(title)
-        setRenaming(true)
-      }}
-      disabled={disabled}
-      title="Click to rename (e.g. Technical); leave empty for the default name"
-    >
-      {title || defaultName}
-    </button>
-  )
-}
 
 /** The current round's controls: a rounded rectangle running down from under its dot, with
  * "mark as held" (check) and "undo the latest held round" (revert). Only the current step has
@@ -227,10 +168,10 @@ function RoundPanel({
 }
 
 /** The card of an interview round, held or planned alike, or of another state (Shortlisted /
- * Applied / Offer / Rejected / Closed): its date and notes, and a round's name and duration, are
- * edited in place. Each field saves when it is left, and the name shows the saves of the notes,
- * date and duration. Without `open` the notes are left out, with a pencil beside the name and date to add them
- * (`EventRow` leaves out the box then). */
+ * Applied / Offer / Rejected / Closed): its date and notes, and a round's duration, are edited in
+ * place, and a round's name with the pencil beside the name and date. Each field saves when it is
+ * left, and the name shows the saves. Without `open` the notes are left out, with a pencil in the
+ * same place to add them (`EventRow` leaves out the box then). */
 function StepCard({
   application,
   event,
@@ -298,18 +239,13 @@ function StepCard({
         if (!note.trim() && !e.currentTarget.contains(e.relatedTarget)) onWriting?.(false)
       }}
     >
-      <div className={`app-card-head${open ? '' : ' no-note'}`}>
+      <div className={`app-card-head${isRound ? ' of-round' : open ? '' : ' no-note'}`}>
         <div>
           <div className="app-step-head">
             <SaveSlide state={cardSave.state}>
               <span className="iv-step-name">
                 {isRound ? (
-                  <RoundName
-                    title={event.title}
-                    defaultName={defaultName}
-                    onSave={(title) => void save({ title })}
-                    disabled={busy}
-                  />
+                  event.title || defaultName
                 ) : (
                   <>
                     <AutoMark event={event} />
@@ -347,12 +283,19 @@ function StepCard({
           </IconButton>
         )}
         {isRound && (
-          <PrepareLink
-            applicationId={application.id}
-            eventId={event.id}
-            sheet={event.prep_sheet}
-            label={`round ${index + 1}`}
-          />
+          <>
+            <RoundTypePicker
+              title={event.title}
+              defaultName={defaultName}
+              onChange={(title) => void save({ title }, cardSave.track)}
+            />
+            <PrepareLink
+              applicationId={application.id}
+              eventId={event.id}
+              sheet={event.prep_sheet}
+              label={`round ${index + 1}`}
+            />
+          </>
         )}
       </div>
       {error && <p className="error">{error}</p>}
@@ -1061,11 +1004,6 @@ export default function ApplicationDetail({
               application={application}
               onChange={onChange}
             />
-            <datalist id={ROUND_TYPES_ID}>
-              {ROUND_TYPES.map((t) => (
-                <option key={t} value={t} />
-              ))}
-            </datalist>
             <ol
               ref={timeline}
               className={`iv-stepper app-timeline${final && status ? ` ${status.key.toLowerCase()}` : ''}`}
@@ -1073,11 +1011,11 @@ export default function ApplicationDetail({
               {history.map((event, i) => (
                 <EventRow
                   // Those edited in place are not remounted for what was saved, as that would cut
-                  // the save animation short; a round only for its name, as the planned ones below.
+                  // the save animation short.
                   key={
                     held.includes(event) ||
                     [INITIAL_ONLY_STATUS, APPLIED_STATUS, ...OUTCOME_STATUSES].includes(event.status.key)
-                      ? `${event.id}:${event.title}`
+                      ? event.id
                       : `${event.id}:${event.occurred_at}:${event.note}:${event.status.key}`
                   }
                   application={application}
@@ -1093,9 +1031,7 @@ export default function ApplicationDetail({
               ))}
               {application.planned_events.map((event, i) => (
                 <PlannedEventRow
-                  // Remounted (a fresh name draft) when the stored name changes; not for its notes,
-                  // date and duration, as that would cut their save animation short.
-                  key={`${event.id}:${event.title}`}
+                  key={event.id}
                   application={application}
                   event={event}
                   index={held.length + i}
