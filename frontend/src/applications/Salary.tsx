@@ -142,7 +142,7 @@ export default function Salary({ application, onChange }: Props) {
               title="Edit the salary"
               aria-label="Edit the salary"
             >
-              <Pencil size={14} aria-hidden="true" />
+              <Pencil size={16} aria-hidden="true" />
             </button>
             {salaryOverride && (
               <button
@@ -153,7 +153,7 @@ export default function Salary({ application, onChange }: Props) {
                 title={`Back to the parsed salary${original ? `: ${original}` : ' (none)'}`}
                 aria-label="Back to the parsed salary"
               >
-                <Undo2 size={14} aria-hidden="true" />
+                <Undo2 size={16} aria-hidden="true" />
               </button>
             )}
           </span>
