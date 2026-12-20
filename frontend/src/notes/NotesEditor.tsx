@@ -38,26 +38,35 @@ export default function NotesEditor({ value, onSave, placeholder, label }: Props
   }
 
   return (
-    <div className="notes-editor">
+    <form
+      className="notes-editor"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void save()
+      }}
+    >
       <textarea
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         placeholder={placeholder}
         aria-label={label}
-        rows={4}
+        rows={3}
       />
       <div className="notes-buttons">
-        <button type="button" className="small" onClick={save} disabled={!dirty || busy}>
-          {busy ? 'Saving…' : 'Save notes'}
-        </button>
+        {error && (
+          <p className="error" role="alert">
+            Not saved: {error}
+          </p>
+        )}
         {dirty && (
-          <button type="button" className="secondary small" onClick={() => setDraft(value)} disabled={busy}>
+          <button type="button" className="secondary" onClick={() => setDraft(value)} disabled={busy}>
             Discard
           </button>
         )}
-        {dirty && <span className="muted notes-unsaved">Unsaved changes</span>}
+        <button type="submit" disabled={!dirty || busy}>
+          {busy ? 'Saving…' : 'Save notes'}
+        </button>
       </div>
-      {error && <p className="error">{error}</p>}
-    </div>
+    </form>
   )
 }

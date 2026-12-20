@@ -390,6 +390,11 @@ For a yes or no inside a form or a settings card, with its label on the right an
 
 In code, this is `shell/Checkbox.tsx`.
 
+### Eye Switch
+For hiding something from a part of the app: "Hide from CV" on a career entry, "Filter out jobs from this company" in the company popup. A 52 by 30px pill track with an eye on its knob and the label on its right, with no hint: the label says what goes away. On, the track fills with feather (`accent-fill`) and the eye closes. It saves by itself.
+
+In code, this is `shell/EyeSwitch.tsx`.
+
 ### Date and Time
 A round's date is text among text, not a field: a 14px calendar icon and the date ("Not scheduled" while there is none) with a `border-strong` underline, both feather on hover. A click opens a floating panel (`surface`, `border-strong` hairline, 24px radius), no larger than its contents, with a calendar and a clock beside it (under it on phones) and a foot that says what is picked. The selected day and time are solid feather (`accent-fill`), as they say "you are here"; nothing is selected until it is picked.
 - **The clock** is set by a click or by dragging its hand, first the hour, then the minutes in steps of five. The hours from 8 to 19 are on the large ring, where a watch has them, the others inside it; where the locale has AM and PM there is one ring and a switch. The digits above it can be typed over, for any minute and by keyboard.
@@ -481,7 +486,7 @@ The facts are `surface-2` tiles. Career growth has no tile: its label and score,
 The decision fills the foot of the card edge to edge: Decline on the left half (`surface-2`), Accept on the right (`data-teal-bg`), 52px tall. The whole card answers the half under the pointer or keyboard focus: toward Accept it rises 4px and its hairline turns teal, and for Decline it shrinks back to 98.8% and its hairline turns coral. Its ground stays `surface`. There is no shadow; the move and the edge carry it. With reduced motion only the hairline changes. The jobs swipe card uses the same bar and edge colours (`shell/decision.css`), labelled Pass and Apply, but keeps still, with the round undo button under the deck. A row in the jobs "To decide" list answers its ✓ / ✕ with a teal or coral hairline around the whole row and keeps still.
 
 ### Dialogs and Panels
-Dialogs: `surface`, 24px radius, `border` hairline, `backdrop` scrim, opening with a 420ms scale-and-rise. Floating panels (worker dropdown): `surface`, 24px radius, `border-strong` hairline, 380px wide, opening from their anchor corner.
+Dialogs: `surface`, 24px radius, `border` hairline, `backdrop` scrim, opening with a 420ms scale-and-rise. The company popup works like a small detail page: its name and facts on `surface`, then notes and jobs as cards on the `--sheet` tint, and its eye switch in a foot that stays in view. Floating panels (worker dropdown): `surface`, 24px radius, `border-strong` hairline, 380px wide, opening from their anchor corner.
 
 ## Do's and Don'ts
 

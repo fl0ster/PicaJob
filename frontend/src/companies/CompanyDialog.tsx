@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ExternalLink } from 'lucide-react'
 import { notifyApplicationsChanged } from '../applications/api.ts'
 import NotesEditor from '../notes/NotesEditor.tsx'
 import { CompanyTagBadge } from './CompanyTag.tsx'
@@ -10,7 +11,8 @@ import { setCompanyFilteredOut, useCompanyFilteredOut } from './tags.ts'
 import { describeError } from '../cv/api.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
-import Checkbox from '../shell/Checkbox.tsx'
+import EyeSwitch from '../shell/EyeSwitch.tsx'
+import LoadingState from '../shell/LoadingState.tsx'
 import { qk, queryClient } from '../shell/queryClient.ts'
 
 const JOBS_LIMIT = 10
@@ -48,18 +50,38 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
     if (event.target === ref.current) onClose()
   }
 
+  const filterOut = async (next: boolean) => {
+    // Not disabled while it saves: that would drop the keyboard focus.
+    if (savingFilter) return
+    setSavingFilter(true)
+    setFilterError(null)
+    try {
+      await setCompanyFilteredOut(companyId, next, filteredOut)
+    } catch (err) {
+      setFilterError(describeError(err))
+    } finally {
+      setSavingFilter(false)
+    }
+  }
+
   return (
-    <dialog ref={ref} className="company-dialog" onClose={onClose} onClick={closeOnBackdrop}>
+    <dialog
+      ref={ref}
+      className="company-dialog company-details"
+      onClose={onClose}
+      onClick={closeOnBackdrop}
+      aria-labelledby="company-dialog-title"
+    >
       <header className="company-dialog-head">
         <div className="company-dialog-title">
-          <h2>{detail?.name ?? 'Company'}</h2>
+          <h2 id="company-dialog-title">{detail?.name ?? 'Company'}</h2>
           {detail && (
             <div className="company-dialog-meta">
               <CompanyTagBadge companyId={detail.id} tag={detail.tag} filteredOut={detail.filtered_out} />
               <span>
-                {detail.job_count} {detail.job_count === 1 ? 'job' : 'jobs'} · first seen{' '}
-                {formatDate(detail.created_at)}
+                {detail.job_count} {detail.job_count === 1 ? 'job' : 'jobs'}
               </span>
+              <span>First seen {formatDate(detail.created_at)}</span>
             </div>
           )}
         </div>
@@ -75,7 +97,7 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
 
       <div className="company-dialog-body">
         <ErrorState variant="inline" errors={error} />
-        {!detail && !error && <span className="spinner" aria-hidden="true" />}
+        {!detail && !error && <LoadingState variant="detail" />}
 
         {detail && (
           <>
@@ -84,7 +106,7 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
               <NotesEditor
                 label="Company notes"
                 value={detail.notes}
-                placeholder="Notes about this company (shared with its applications)"
+                placeholder="Notes about this company"
                 onSave={async (notes) => {
                   const updated = await updateCompanyNotes(detail.id, notes)
                   queryClient.setQueryData<CompanyDetail>(qk.companies.detail(companyId), (prev) =>
@@ -97,30 +119,14 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
             </section>
 
             <section>
-              <h3>To decide</h3>
-              <Checkbox
-                checked={filteredOut}
-                disabled={savingFilter}
-                hint="Keep this company's jobs out of To decide. They stay in the job list, with the company crossed out."
-                onChange={async (next) => {
-                  setSavingFilter(true)
-                  setFilterError(null)
-                  try {
-                    await setCompanyFilteredOut(detail.id, next, filteredOut)
-                  } catch (err) {
-                    setFilterError(describeError(err))
-                  } finally {
-                    setSavingFilter(false)
-                  }
-                }}
-              >
-                Filter out
-              </Checkbox>
-              {filterError && <p className="error">Not saved: {filterError}</p>}
-            </section>
-
-            <section>
-              <h3>Recent jobs</h3>
+              <h3>
+                Recent jobs
+                {detail.job_count > detail.jobs.length && (
+                  <span className="company-jobs-count">
+                    {detail.jobs.length} of {detail.job_count}
+                  </span>
+                )}
+              </h3>
               {detail.jobs.length === 0 ? (
                 <EmptyState variant="inline">No parsed jobs yet.</EmptyState>
               ) : (
@@ -128,24 +134,33 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
                   {detail.jobs.map((job) => (
                     <li key={job.parse_result_id}>
                       <a href={job.link} target="_blank" rel="noreferrer">
-                        {job.title || job.link}
+                        <span className="company-job-title">{job.title || job.link}</span>
+                        <span className="company-job-meta">
+                          {job.source} · {formatDate(job.parsed_at)}
+                        </span>
+                        <ExternalLink size={15} aria-hidden="true" />
                       </a>
-                      <span className="company-job-meta">
-                        {job.source} · {formatDate(job.parsed_at)}
-                      </span>
                     </li>
                   ))}
                 </ul>
-              )}
-              {detail.job_count > detail.jobs.length && (
-                <p className="muted company-jobs-more">
-                  Showing the {detail.jobs.length} most recent of {detail.job_count}.
-                </p>
               )}
             </section>
           </>
         )}
       </div>
+
+      {detail && (
+        <footer className="company-dialog-foot">
+          <EyeSwitch checked={filteredOut} onChange={(next) => void filterOut(next)}>
+            Filter out jobs from this company
+          </EyeSwitch>
+          {filterError && (
+            <p className="error" role="alert">
+              Not saved: {filterError}
+            </p>
+          )}
+        </footer>
+      )}
     </dialog>
   )
 }
