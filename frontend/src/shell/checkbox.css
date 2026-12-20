@@ -1,0 +1,95 @@
+/* The checkbox (Checkbox): the switch's hairline and feather fill, on a small box. */
+.checkbox {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: fit-content;
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 550;
+  /* As tall as the box, so the first line stands level with it */
+  line-height: 20px;
+  cursor: pointer;
+
+  /* Only hidden from view: it keeps the focus, the keyboard and the form. */
+  > input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:has(input:disabled) {
+    cursor: not-allowed;
+  }
+}
+
+.checkbox-box {
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+  transition:
+    background-color var(--t-med),
+    border-color var(--t-med),
+    box-shadow var(--t-fast) ease;
+
+  svg {
+    display: block;
+    /* Over the border too, so the check is centred on the whole box */
+    width: 20px;
+    height: 20px;
+    margin: -1px;
+    fill: none;
+    stroke: var(--on-accent-fill);
+    stroke-width: 2.2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The check is drawn in as the box fills. Transparent until then: a round cap shows even at no length. */
+  path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+    transition:
+      stroke-dashoffset var(--t-med) var(--ease-slide),
+      opacity var(--t-fast);
+  }
+
+  .checkbox:hover > input:enabled + & {
+    border-color: var(--accent);
+  }
+  .checkbox > input:checked + & {
+    border-color: var(--accent-fill);
+    background: var(--accent-fill);
+
+    path {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+  }
+  .checkbox > input:focus-visible + & {
+    box-shadow: var(--focus-ring);
+  }
+  .checkbox > input:disabled + & {
+    opacity: 0.5;
+  }
+}
+
+.checkbox-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}

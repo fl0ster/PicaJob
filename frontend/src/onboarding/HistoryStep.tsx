@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { authApi } from '../auth/api.ts'
+import Checkbox from '../shell/Checkbox.tsx'
 import { type WorkHistoryExport, workHistoryApi } from '../work-history/api.ts'
 import { KINDS } from '../work-history/kinds.ts'
 
@@ -181,10 +182,9 @@ export default function HistoryStep({ entries, onChange, fromCv, onBack, onDone 
                 onChange={(e) => set({ end: e.target.value })}
               />
             </label>
-            <label className="wizard-check wide">
-              <input type="checkbox" checked={draft.current} onChange={(e) => set({ current: e.target.checked })} />
+            <Checkbox className="wide" checked={draft.current} onChange={(current) => set({ current })}>
               I work here now
-            </label>
+            </Checkbox>
           </div>
           <div className="wizard-add-actions">
             {entries.length > 0 && (

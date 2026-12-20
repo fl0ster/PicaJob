@@ -98,21 +98,6 @@
   border-left: 1px solid var(--border);
 }
 
-.cost-allowance-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  font-size: 14px;
-  color: var(--text-h);
-  cursor: pointer;
-
-  input {
-    width: 16px;
-    height: 16px;
-  }
-}
-
 .cost-allowance-row {
   display: flex;
   flex-wrap: wrap;

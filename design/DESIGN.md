@@ -383,6 +383,13 @@ Applications (by the day sent) and Jobs (by the day found) are split into days, 
 - **Focus:** border turns feather and the feather focus ring appears; hover shows `accent-border`.
 - **Error / Disabled:** errors in `danger-fg`; disabled at half opacity.
 
+### Checkbox
+For a yes or no inside a form or a settings card, with its label on the right and, where needed, a 13px hint under the label. Never the browser's own.
+- **Style:** a 20px box with a 6px corner on `surface-2`, behind a `border-strong` hairline. Checked, it's solid feather (`accent-fill`, the check in `on-accent-fill`), as the active tab and the "Hide from CV" switch are; the check is drawn in as the box fills.
+- **Hover / Focus / Disabled:** the hairline turns feather; the feather focus ring; the box at half opacity, with the label still readable.
+
+In code, this is `shell/Checkbox.tsx`.
+
 ### Date and Time
 A round's date is text among text, not a field: a 14px calendar icon and the date ("Not scheduled" while there is none) with a `border-strong` underline, both feather on hover. A click opens a floating panel (`surface`, `border-strong` hairline, 24px radius), no larger than its contents, with a calendar and a clock beside it (under it on phones) and a foot that says what is picked. The selected day and time are solid feather (`accent-fill`), as they say "you are here"; nothing is selected until it is picked.
 - **The clock** is set by a click or by dragging its hand, first the hour, then the minutes in steps of five. The hours from 8 to 19 are on the large ring, where a watch has them, the others inside it; where the locale has AM and PM there is one ring and a switch. The digits above it can be typed over, for any minute and by keyboard.

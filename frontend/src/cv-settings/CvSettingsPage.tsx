@@ -10,6 +10,7 @@ import { savePhoto } from '../candidate-profile/details.ts'
 import PhotoPicker from '../candidate-profile/PhotoPicker.tsx'
 import { useCandidateDetails } from '../candidate-profile/store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
+import Checkbox from '../shell/Checkbox.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
 import { qk, queryClient } from '../shell/queryClient.ts'
 
@@ -329,14 +330,9 @@ export default function CvSettingsPage() {
       </Card>
 
       <Card title="Overlapping roles" save={statusOf('overlaps')}>
-        <label className="cs-toggle">
-          <input
-            type="checkbox"
-            checked={draft.trim_overlaps}
-            onChange={(e) => change('overlaps', { trim_overlaps: e.target.checked })}
-          />
-          <span>Trim overlapping roles</span>
-        </label>
+        <Checkbox checked={draft.trim_overlaps} onChange={(trim_overlaps) => change('overlaps', { trim_overlaps })}>
+          Trim overlapping roles
+        </Checkbox>
         <p className="cs-hint">
           {draft.trim_overlaps
             ? 'When two jobs overlap, one is trimmed or dropped, so the CV never shows parallel employment.'
@@ -376,15 +372,13 @@ export default function CvSettingsPage() {
       <Card title="Profile picture" save={statusOf('photo')}>
         <div className="cs-photo-row">
           {picture !== undefined && <PhotoPicker photo={picture} onChange={savePhoto} size={64} />}
-          <label className="cs-photo">
-            <input type="checkbox" checked={draft.photo} onChange={(e) => change('photo', { photo: e.target.checked })} />
-            <span className="cs-photo-text">
-              <span className="cs-photo-label">Show photo in CV</span>
-              <span className="cs-photo-sub">
-                Not recommended: most companies prefer CVs without a photo.
-              </span>
-            </span>
-          </label>
+          <Checkbox
+            checked={draft.photo}
+            onChange={(photo) => change('photo', { photo })}
+            hint="Not recommended: most companies prefer CVs without a photo."
+          >
+            Show photo in CV
+          </Checkbox>
         </div>
       </Card>
 

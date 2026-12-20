@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { LlmStatus } from '../llm/api.ts'
 import { getExtensions } from '../extensions.ts'
 import { saveAllowance, useLlmStatus } from '../llm/store.ts'
+import Checkbox from '../shell/Checkbox.tsx'
 import { formatUsd } from './format.ts'
 
 type Draft = { enabled: boolean; amount: string }
@@ -98,10 +99,9 @@ function MonthlyAllowanceCard() {
 
         {status.editable ? (
           <form className="cost-allowance-form" onSubmit={(e) => void submit(e)}>
-            <label className="cost-allowance-toggle">
-              <input type="checkbox" checked={form.enabled} onChange={(e) => edit({ enabled: e.target.checked })} />
-              <span>Cap LLM spend each month</span>
-            </label>
+            <Checkbox checked={form.enabled} onChange={(enabled) => edit({ enabled })}>
+              Cap LLM spend each month
+            </Checkbox>
             <div className="cost-allowance-row">
               <label className="cost-allowance-amount">
                 <span className="cost-tile-label">Allowance</span>
