@@ -1,6 +1,7 @@
 import { Check, Pencil } from 'lucide-react'
 import './editToggle.css'
 import { leaveText } from './leaveText.ts'
+import SaveMark from './SaveMark.tsx'
 import type { SaveState } from './useSaveState.ts'
 
 /** Turns the edit mode of a card on (a pencil) and off again (Done). Its icon gives way to a spinner
@@ -36,11 +37,7 @@ export default function EditToggle({
       title={editing ? undefined : 'Edit'}
       aria-label={editing ? undefined : label}
     >
-      <span className="edit-mark" data-save={state ?? undefined} aria-hidden="true">
-        {editing ? <Check className="edit-mark-idle" size={15} /> : <Pencil className="edit-mark-idle" size={16} />}
-        <span className="spinner" />
-        <Check className="edit-mark-saved" size={17} strokeWidth={3} />
-      </span>
+      <SaveMark state={state}>{editing ? <Check size={15} /> : <Pencil size={16} />}</SaveMark>
       {editing && 'Done'}
     </button>
   )
