@@ -1,7 +1,9 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
-import { Check, Copy, ExternalLink, ShieldCheck } from 'lucide-react'
+import { Check, ChevronRight, Copy, ExternalLink, Pencil, ShieldCheck } from 'lucide-react'
 import { type ConnectionTest, gmailMonitorApi, type MonitorSettings, SCRIPT_URL_PATTERN } from './api.ts'
 import { errorMessage } from './format.ts'
+import '../shell/clickable.css'
+import '../shell/editToggle.css'
 
 const COPIED_FOR_MS = 2000
 
@@ -98,6 +100,25 @@ function UrlForm({ settings, onConnect }: { settings: MonitorSettings; onConnect
   )
 }
 
+/** The monitored address. It is edited in the personal details: the chevron by the pencil says it leads there. */
+function Address({ email, onOpenDetails }: { email: string; onOpenDetails: () => void }) {
+  return (
+    <div className="gm-address">
+      <b>{email}</b>
+      <button
+        type="button"
+        className="icon-button edit-pen gm-edit-elsewhere"
+        title="Change it in Personal details"
+        aria-label="Change the address in Personal details"
+        onClick={onOpenDetails}
+      >
+        <Pencil size={16} aria-hidden="true" />
+        <ChevronRight className="open-chevron" size={16} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
 function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: ReactNode }) {
   return (
     <li className={`gm-step${done ? ' done' : ''}`}>
@@ -136,12 +157,7 @@ export function Setup({ settings, onOpenDetails, onConnect }: Props) {
       <ol className="gm-steps">
         <Step n={1} title="Your Gmail address" done={!!settings.email}>
           {settings.email ? (
-            <p>
-              <b>{settings.email}</b>{' '}
-              <button type="button" className="gm-link" onClick={onOpenDetails}>
-                Change
-              </button>
-            </p>
+            <Address email={settings.email} onOpenDetails={onOpenDetails} />
           ) : (
             <div className="gm-actions">
               <button type="button" onClick={onOpenDetails}>
@@ -208,12 +224,7 @@ export function Connected({
         <h3 id="gm-connection-title">Connection</h3>
       </header>
       <div className="gm-account">
-        <p>
-          <b>{settings.email}</b>{' '}
-          <button type="button" className="gm-link" onClick={onOpenDetails}>
-            Change
-          </button>
-        </p>
+        <Address email={settings.email} onOpenDetails={onOpenDetails} />
         <button type="button" className="secondary" disabled={testing} onClick={onTest}>
           {testing ? 'Testing…' : 'Test connection'}
         </button>

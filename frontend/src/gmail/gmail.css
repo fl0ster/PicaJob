@@ -14,19 +14,27 @@
   gap: 6px;
 }
 
-.gm-link {
-  width: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  font-size: 13px;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
+.gm-address {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 
-  &:hover:not(:disabled) {
-    color: var(--accent-hover);
+/* The pencil circle, stretched for a chevron: what it edits is on another page. */
+.icon-button.gm-edit-elsewhere {
+  grid-auto-flow: column;
+  justify-content: center;
+  gap: 2px;
+  width: 54px;
+  border-radius: 999px;
+
+  .open-chevron {
+    color: inherit;
+  }
+  &:is(:hover, :focus-visible) .open-chevron {
+    translate: 2px 0;
   }
 }
 
