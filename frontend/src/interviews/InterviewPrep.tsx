@@ -2,7 +2,6 @@ import { type ComponentProps, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { type Application, applicationsApi, roundLabel } from '../applications/api.ts'
 import { describeError } from '../cv/api.ts'
-import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import BookmarkRibbon from '../shell/BookmarkRibbon.tsx'
 import { pageHref } from '../shell/nav.ts'
 import LoadingState from '../shell/LoadingState.tsx'
@@ -22,7 +21,6 @@ type Props = {
   roundId: number
   /** The application whose round it is (from the URL). */
   applicationId: number
-  onOpenCompany: (companyId: string) => void
   onChange: (updated: Application) => void
 }
 
@@ -78,7 +76,7 @@ function RoundTitle({
 
 /** The Prepare view of an interview round (`#/interviews/<application>/<round>`), opened from
  * a round on its interview card or in its application: the round, then its prep sheet. */
-export default function InterviewPrep({ application, error, roundId, applicationId, onOpenCompany, onChange }: Props) {
+export default function InterviewPrep({ application, error, roundId, applicationId, onChange }: Props) {
   // From the click on Regenerate until the new sheet is queued: nothing can be edited.
   const [regenerating, setRegenerating] = useState(false)
   // Edits being stored.
@@ -140,26 +138,14 @@ export default function InterviewPrep({ application, error, roundId, application
               onChange={onChange}
             />
           </div>
-          <div className="iv-prep-job">
-            <a
-              className="iv-prepare iv-prep-role"
-              href={pageHref('interviews', application.id)}
-              title={job.title ?? job.link}
-            >
-              <span>{job.title ?? job.link}</span>
-              <ChevronRight size={16} aria-hidden="true" />
-            </a>
-            {job.company_id != null && job.company ? (
-              <CompanyTagBadge
-                companyId={job.company_id}
-                tag={job.company_tag}
-                name={job.company}
-                onOpenCompany={onOpenCompany}
-              />
-            ) : (
-              job.company && <span className="muted">{job.company}</span>
-            )}
-          </div>
+          <a
+            className="iv-prepare iv-prep-role"
+            href={pageHref('interviews', application.id)}
+            title={[job.title ?? job.link, job.company].filter(Boolean).join(' at ')}
+          >
+            <span>{job.title ?? job.link}</span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </a>
           <BookmarkRibbon
             key={`bookmark-${event.id}`}
             label="Bookmark this round"

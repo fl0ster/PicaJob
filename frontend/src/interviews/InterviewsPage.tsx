@@ -35,13 +35,12 @@ export default function InterviewsPage({ detailId, roundId = null, onOpen, onBac
       emptyText="No interviews yet. An application shows up here once it moves to the Interview stage: set its status on the Applications tab."
       renderDetail={
         prepRound != null
-          ? (onOpenCompany) => (
+          ? () => (
               <InterviewPrep
                 application={list.selected}
                 error={list.detailError}
                 roundId={prepRound}
                 applicationId={Number(detailId)}
-                onOpenCompany={onOpenCompany}
                 onChange={list.replace}
               />
             )
