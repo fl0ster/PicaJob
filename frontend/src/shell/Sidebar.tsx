@@ -408,17 +408,21 @@ export default function Sidebar({
               </button>
             </li>
           )}
-          <li>
-            <a className="nav-item" href={REPORT_BUG_URL} target="_blank" rel="noreferrer">
-              <Bug className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
-              <span className="nav-label">Report a bug</span>
-            </a>
-          </li>
         </ul>
       </nav>
 
       <div className="sidebar-foot">
         <ThemeSwitch theme={theme} onChange={onThemeChange} />
+        <a
+          className="report-bug"
+          href={REPORT_BUG_URL}
+          target="_blank"
+          rel="noreferrer"
+          title="Report a bug"
+          aria-label="Report a bug"
+        >
+          <Bug size={15} strokeWidth={1.9} aria-hidden="true" />
+        </a>
       </div>
     </aside>
   )

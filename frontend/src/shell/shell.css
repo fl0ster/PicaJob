@@ -609,10 +609,24 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
 .sidebar-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding-top: 12px;
   margin-top: 12px;
+}
+
+/* As tall as the theme switch beside it, on the same ground */
+.report-bug {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 42px;
+  border-radius: 999px;
+  background: var(--hover-tint);
+  color: var(--text);
+
+  &:hover {
+    color: var(--text-h);
+  }
 }
 
 /* ---------------- Top bar ---------------- */
