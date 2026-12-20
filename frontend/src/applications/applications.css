@@ -658,7 +658,7 @@
   }
 }
 
-.app-detail button.app-icon-btn {
+:is(.app-detail, .iv-prep-title) button.app-icon-btn {
   display: inline-grid;
   place-items: center;
   width: 26px;
@@ -947,8 +947,10 @@
   }
 }
 
-/* The circled icon buttons: the pencils of the timeline, and those that edit the salary. */
+/* The circled icon buttons: the pencils of the timeline and of a round's Prepare view, and those
+   that edit the salary. */
 .app-detail .app-card-head button.app-icon-btn,
+.iv-prep .iv-prep-title button.app-icon-btn,
 .app-detail .app-pay-actions > button.app-icon-btn {
   width: 36px;
   height: 36px;

@@ -1,14 +1,18 @@
 import { useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { type Application, applicationsApi, roundLabel } from '../applications/api.ts'
+import { describeError } from '../cv/api.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import BookmarkRibbon from '../shell/BookmarkRibbon.tsx'
 import { pageHref } from '../shell/nav.ts'
 import LoadingState from '../shell/LoadingState.tsx'
+import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
+import { useSaveState } from '../shell/useSaveState.ts'
 import { prepHref, prepReturn } from './prepReturn.ts'
-import { interviewRounds } from './interviewRounds.ts'
+import { type Round, interviewRounds } from './interviewRounds.ts'
 import PrepSheet from './PrepSheet.tsx'
 import RegeneratePrep from './RegeneratePrep.tsx'
+import RoundTypePicker from './RoundTypePicker.tsx'
 
 type Props = {
   /** The application, once loaded. */
@@ -20,6 +24,49 @@ type Props = {
   applicationId: number
   onOpenCompany: (companyId: string) => void
   onChange: (updated: Application) => void
+}
+
+/** The round's name. While a round to come has no type, which its prep sheet depends on, a pencil
+ * beside it sets one, its panel open from the start. */
+function RoundTitle({
+  id,
+  application,
+  round: { event, index, held },
+  onChange,
+}: {
+  id: string
+  application: Application
+  round: Round
+  onChange: (updated: Application) => void
+}) {
+  const { state, track } = useSaveState()
+  const [error, setError] = useState<string | null>(null)
+
+  const save = (title: string) => {
+    setError(null)
+    track(applicationsApi.updateEvent(application.id, event.id, { title })).then(onChange, (e) =>
+      setError(describeError(e)),
+    )
+  }
+
+  return (
+    <>
+      <div className="iv-prep-title">
+        <SaveSlide state={state}>
+          <h2 id={id}>{roundLabel(event, index)}</h2>
+        </SaveSlide>
+        <SaveAnnouncement state={state} />
+        {!held && !event.title.trim() && (
+          <RoundTypePicker title="" defaultName={`Round ${index + 1}`} defaultOpen onChange={save} />
+        )}
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          Not saved: {error}
+        </p>
+      )}
+    </>
+  )
 }
 
 /** The Prepare view of an interview round (`#/interviews/<application>/<round>`), opened from
@@ -75,7 +122,13 @@ export default function InterviewPrep({ application, error, roundId, application
             <span className="iv-current-eyebrow">
               Prepare · round {round.index + 1} of {rounds.length}
             </span>
-            <h2 id={`iv-prep-${event.id}`}>{roundLabel(event, round.index)}</h2>
+            <RoundTitle
+              key={event.id}
+              id={`iv-prep-${event.id}`}
+              application={application}
+              round={round}
+              onChange={onChange}
+            />
             <div className="iv-prep-job">
               {job.company_id != null && job.company ? (
                 <CompanyTagBadge

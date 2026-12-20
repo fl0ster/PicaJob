@@ -10,7 +10,6 @@ import {
 } from '../applications/api.ts'
 import MagpieSays from '../mascot/MagpieSays.tsx'
 import '../shell/skeleton.css'
-import { ROUND_TYPES } from './interviewRounds.ts'
 import PrepBoard from './PrepBoard.tsx'
 import PrepMarkdown from './PrepMarkdown.tsx'
 import { parsePrepSheet } from './prepSheetModel.ts'
@@ -40,7 +39,6 @@ export default function PrepSheet({ application, event, held, locked, trackSave,
   const llm = useLlm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [typeDraft, setTypeDraft] = useState('')
   const model = sheet?.text ? parsePrepSheet(sheet.text) : null
 
   // Opening a round that never had a sheet asks for one, and one whose sheet does not say what to
@@ -78,16 +76,11 @@ export default function PrepSheet({ application, event, held, locked, trackSave,
     // With no sheet on screen there is none to replace: one made meanwhile stays.
     void run(() => applicationsApi.makePrepSheet(application.id, event.id, { ifMissing: !sheet }))
   }
-  const setType = () => {
-    const title = typeDraft.trim()
-    if (title) void run(() => applicationsApi.updateEvent(application.id, event.id, { title }))
-  }
 
   const queued = sheet?.status === 'queued'
   const replacing = locked || sheet?.replacing === true
   const failed = sheet?.status === 'failed'
   const text = sheet?.text ?? null
-  const listId = `prep-round-types-${event.id}`
 
   if (!text) {
     if (held) return <p className="muted">No prep sheet was made for this round.</p>
@@ -118,31 +111,8 @@ export default function PrepSheet({ application, event, held, locked, trackSave,
         <MagpieSays>
           {roundType
             ? `I can prepare your ${roundType} round from your CV for this role, the job posting and your journal: what they’ll ask, what to watch out for and what to ask them.`
-            : 'What kind of round is it? The questions depend on it. Once you set the type, I’ll prepare it from your CV for this role, the job posting and your journal.'}
+            : 'What kind of round is it? The questions depend on it. Once you set the type with the pencil above, I’ll prepare it from your CV for this role, the job posting and your journal.'}
         </MagpieSays>
-        {!roundType && (
-          <div className="prep-type-row">
-            <input
-              type="text"
-              value={typeDraft}
-              onChange={(e) => setTypeDraft(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && setType()}
-              list={listId}
-              placeholder="Round type, e.g. Technical"
-              aria-label="Round type"
-              maxLength={128}
-              disabled={busy}
-            />
-            <datalist id={listId}>
-              {ROUND_TYPES.map((t) => (
-                <option key={t} value={t} />
-              ))}
-            </datalist>
-            <button type="button" className="secondary" onClick={setType} disabled={busy || !typeDraft.trim()}>
-              Set type
-            </button>
-          </div>
-        )}
         {failed && <p className="error">Could not make the prep sheet{sheet?.error ? ` (${sheet.error})` : ''}.</p>}
         {roundType && (
           <div>

@@ -2,6 +2,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -141,6 +142,8 @@ type Props = Pick<
   /** What is set, as the text at rest. */
   text: string
   panelClass: string
+  /** Open from the start. */
+  defaultOpen?: boolean
   /** The panel opens: start from what is set. */
   onOpen: () => void
   /** The panel closed, other than by Cancel, Escape or clearing. */
@@ -156,6 +159,7 @@ export default function Picker({
   iconClass,
   text,
   label,
+  defaultOpen = false,
   onOpen,
   onApply,
   disabled = false,
@@ -165,6 +169,10 @@ export default function Picker({
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const cancelled = useRef(false)
+
+  useEffect(() => {
+    if (defaultOpen && !panel.current?.matches(':popover-open')) panel.current?.showPopover()
+  }, [defaultOpen, panel])
 
   const close = () => panel.current?.hidePopover()
   const cancel = () => {

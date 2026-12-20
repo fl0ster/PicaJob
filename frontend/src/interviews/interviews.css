@@ -250,6 +250,17 @@
   padding-right: 40px;
 }
 
+/* The round's name, and beside it the pencil that sets its type, which leaves the line its height. */
+.iv-prep-title {
+  display: flex;
+  align-items: center;
+
+  .picker {
+    flex: none;
+    margin-block: -5px;
+  }
+}
+
 /* Right of the round: the button to make its sheet again. */
 .iv-prep-refresh {
   display: flex;
@@ -275,7 +286,7 @@
   font-size: 14px;
 }
 
-/* Before the first sheet: the round type if missing, the button, or the board to come. */
+/* Before the first sheet: what it takes, the button, or the board to come. */
 .prep-start {
   display: flex;
   flex-direction: column;
@@ -285,8 +296,7 @@
   .error {
     margin: 0;
   }
-  .magpie-says,
-  .prep-type-row {
+  .magpie-says {
     max-width: 76ch;
   }
 }
@@ -300,18 +310,6 @@
   .skeleton {
     height: 76px;
     border-radius: var(--r-md);
-  }
-}
-
-.prep-type-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-
-  input {
-    flex: 1 1 200px;
-    min-width: 0;
   }
 }
 
