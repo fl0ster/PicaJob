@@ -250,14 +250,16 @@
   padding-right: 40px;
 }
 
-/* The round's name, and beside it the pencil that sets its type, which leaves the line its height. */
+/* The round's name, and beside it the pencil that sets its type. As tall without the pencil, so that
+   nothing moves once the type is set. */
 .iv-prep-title {
   display: flex;
   align-items: center;
+  min-height: 36px;
+  margin-top: 4px;
 
   .picker {
     flex: none;
-    margin-block: -5px;
   }
 }
 
@@ -283,6 +285,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+  margin-bottom: 8px;
   font-size: 14px;
 }
 

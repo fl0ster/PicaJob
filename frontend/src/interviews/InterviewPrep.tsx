@@ -119,16 +119,6 @@ export default function InterviewPrep({ application, error, roundId, application
       <div className="detail-card iv-prep-card">
         <header className="iv-prep-head">
           <div className="iv-prep-round">
-            <span className="iv-current-eyebrow">
-              Prepare · round {round.index + 1} of {rounds.length}
-            </span>
-            <RoundTitle
-              key={event.id}
-              id={`iv-prep-${event.id}`}
-              application={application}
-              round={round}
-              onChange={onChange}
-            />
             <div className="iv-prep-job">
               {job.company_id != null && job.company ? (
                 <CompanyTagBadge
@@ -142,6 +132,16 @@ export default function InterviewPrep({ application, error, roundId, application
               )}
               <a href={pageHref('interviews', application.id)}>{job.title ?? job.link}</a>
             </div>
+            <span className="iv-current-eyebrow">
+              Prepare · round {round.index + 1} of {rounds.length}
+            </span>
+            <RoundTitle
+              key={event.id}
+              id={`iv-prep-${event.id}`}
+              application={application}
+              round={round}
+              onChange={onChange}
+            />
           </div>
           <RegeneratePrep key={`regenerate-${event.id}`} application={application} event={event} saves={saves} busy={regenerating} onBusy={setRegenerating} onChange={onChange} />
           <BookmarkRibbon
