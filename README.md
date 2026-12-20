@@ -7,7 +7,8 @@
 <p align="center"><strong>Your job search organised. Fully Yours.</strong></p>
 
 <p align="center">
-  A career record that keeps everything, and a job search that runs on top of it.<br>
+  A private home for your career. Score every listing against your goals, tailor a CV to each role
+  from your real history, and track every application to an offer.<br>
   Open source, and it runs on your own computer or a Raspberry Pi.
 </p>
 
@@ -15,7 +16,8 @@
 
 Most job trackers only exist while you are applying. Pica keeps your whole career: every
 position, achievement and note, long after the search ends. When you look for work again, it
-finds listings that fit you, writes a CV for each one and tracks every application to an offer.
+finds listings that fit you, writes a CV for each one, gets you ready for the interviews and
+tracks every application to an offer.
 All of it lives in one database file on your own disk.
 
 ## What it does
@@ -31,8 +33,8 @@ Drop in your CV and Pica reads it into a timeline of your positions, education a
 
 ### Find the right jobs for you
 
-Pica scrapes job boards for you. New listings arrive scored against your history and goals,
-and each score comes with its reasons. Swipe to keep or pass.
+Pica scrapes job boards for you. New listings arrive scored against your history and goals, each
+score with its reasons. Swipe to keep or pass.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/jobs-light.webp">
@@ -52,34 +54,47 @@ headline and regenerate. The CV is compiled to PDF with LaTeX.
 
 ### Track every application right to an offer
 
-Add interview rounds, move the application to Offer, then weigh it against your other offers,
+Add interview rounds, move the application to Offer, then weigh it against your other offers
 with an AI recommendation for each.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/tracking-light.webp">
-  <img src="docs/readme/tracking.webp" alt="An interview round is added, the application moves to Offer, and the Offers page compares it with another offer." width="800">
+  <img src="docs/readme/tracking.webp" alt="An interview round is added and marked as held, the application moves to Offer, and the Offers page weighs it against another offer, with a career-growth recommendation for each." width="800">
 </picture>
 
-### Keep growing your career record
+### Prepare for what they'll ask
+
+Open an interview round to find its likely questions, with answers drawn from your own CV and
+journal. Press the interviewer to quiz yourself, one answer at a time.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/prepare-light.webp">
+  <img src="docs/readme/prepare.webp" alt="An interview round's Prepare view opens on its likely questions with answers, then those about the CV. Pressing the interviewer hides the answers, and two questions are opened one at a time." width="800">
+</picture>
+
+### Grow your career records
 
 Once you land the job, log what you did in a line, right from the dashboard. Pica files it on
 the position and works it into that month's summary, ready for the next search.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/journal-light.webp">
-  <img src="docs/readme/journal.webp" alt="A journal note is logged from the dashboard, then shown on the position and in that month's summary." width="800">
+  <img src="docs/readme/journal.webp" alt="Two suggested prompts and a typed line are logged as a journal note from the dashboard, then shown in that month's summary and among the position's notes." width="800">
 </picture>
 
-### And also
+### Everything you need to manage your career
 
-- **Gmail, if you want it.** Rejection emails mark the application for you, through a script in your own Google account.
-- **AI costs in plain sight.** Every AI call is logged with what it cost, under a monthly limit you set.
-- **Companies you remember.** Tag companies and keep notes on them, so you never apply blind twice.
-- **Offers side by side.** Pay on one monthly scale, the skills each asks for, and a 1 to 10 score for each as a career move.
-- **Any job by link.** Paste a listing's link from any site and Pica reads it in.
-- **Only the roles you want.** Pick role categories, each rated by how well it fits your history.
+- **See where every application stands.** What is waiting on a reply, who is interviewing you and how far each one got, in one picture on your dashboard.
+- **Rehearse before the real thing.** Edit an interview round's likely questions, add your own, then hide the answers and quiz yourself.
+- **One career, six CV looks.** Every CV is written for its listing, then printed to PDF in the theme you pick.
+- **A second opinion on every offer.** Pica weighs it against your career so far: a score out of 10, a recommendation and the reasons behind it. Pay is compared on one monthly scale.
+- **Only the roles you want.** Pick job categories, each rated by how well it fits your history. Nothing else is pulled in.
+- **Rejections file themselves.** Connect Gmail if you like, through a script in your own Google account, and a rejection email marks its application for you.
+- **Companies you remember.** Tag them, keep notes, and filter out the ones you are done with.
+- **Any job, by its link.** Paste a listing's link from any site and Pica reads it in.
+- **AI costs in plain sight.** Every AI call is logged with the model it used and what it cost, under a monthly limit you set.
 - **Your own AI models.** Pick the model for each AI task, or use any OpenAI-compatible server, including one on your own machine.
-- **Take it with you.** Export all your data to plain JSON files whenever you like.
+- **Take it with you.** Export everything to plain JSON files whenever you like.
 
 ## Install
 
@@ -171,7 +186,8 @@ Everything about you is in one SQLite file on the `careervaulthq-data` Docker vo
 up, move it, or keep it off the internet. **Settings → Import & Export** saves all of it as JSON.
 
 Only public job postings come in from outside. Nothing about you leaves your machine except the
-AI calls to the model provider you chose.
+AI calls to the model provider you chose. By default, calls through OpenRouter only go to providers
+that store nothing you send and never train on it. Pica never applies or writes to anyone for you.
 
 ## How it works
 
