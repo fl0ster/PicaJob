@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, Coffee } from 'lucide-react'
+import { Bug, ChevronRight, Coffee } from 'lucide-react'
 import { PathLink } from '../auth/PathLink.tsx'
 import { useAuth } from '../auth/session.ts'
 import { getExtensions } from '../extensions.ts'
@@ -22,6 +22,9 @@ import {
 } from './nav.ts'
 import { useStoredState } from './useStoredState.ts'
 import type { Theme } from './useTheme.ts'
+
+/** A new issue on the project's tracker, on the form in .github/ISSUE_TEMPLATE. */
+const REPORT_BUG_URL = 'https://github.com/fl0ster/PicaJob/issues/new?template=bug_report.yml'
 
 type Badges = Partial<
   Record<
@@ -405,6 +408,12 @@ export default function Sidebar({
               </button>
             </li>
           )}
+          <li>
+            <a className="nav-item" href={REPORT_BUG_URL} target="_blank" rel="noreferrer">
+              <Bug className="nav-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
+              <span className="nav-label">Report a bug</span>
+            </a>
+          </li>
         </ul>
       </nav>
 
