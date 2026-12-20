@@ -779,15 +779,6 @@
   }
 }
 
-.icon-button.edit-pen.prep-delete {
-  color: var(--text);
-
-  &:is(:hover, :focus-visible):not(:disabled) {
-    background: var(--danger-bg);
-    color: var(--danger-fg);
-  }
-}
-
 /* At the end of a list of questions: no box of its own. */
 .prep-board .prep-add {
   display: flex;

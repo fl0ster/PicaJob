@@ -315,17 +315,9 @@
   > button {
     flex: none;
   }
-  > button:not(.edit-pen) {
+  > .edit-done {
     width: auto;
-    height: 36px;
-    padding-block: 0;
   }
-}
-
-.wh-delete {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .wh-fact-text {

@@ -11,6 +11,16 @@
   }
 }
 
+/* The bin beside Done: the same circle, red on hover. */
+.icon-button.edit-pen.edit-delete {
+  color: var(--text);
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
+  }
+}
+
 /* As tall as the circle it stands in for. */
 .edit-done {
   display: inline-flex;

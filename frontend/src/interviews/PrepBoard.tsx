@@ -406,7 +406,7 @@ function QuestionCard({
           {editing && (
             <button
               type="button"
-              className="icon-button edit-pen prep-delete"
+              className="icon-button edit-pen edit-delete"
               // As for Done: the focus stays until the click.
               onMouseDown={(e) => e.preventDefault()}
               onClick={del}

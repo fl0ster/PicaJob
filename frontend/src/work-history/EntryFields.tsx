@@ -456,8 +456,14 @@ export function ContextSheet({ entry, locked, onSave, onDelete }: FieldProps & {
         <OffCvField entry={entry} locked={locked} onSave={onSave} />
         <div className="wh-sheet-actions">
           {editing && (
-            <button type="button" className="secondary danger wh-delete" onClick={onDelete}>
-              <Trash2 size={16} aria-hidden="true" /> Delete {noun}
+            <button
+              type="button"
+              className="icon-button edit-pen edit-delete"
+              onClick={onDelete}
+              title={`Delete ${noun}`}
+              aria-label={`Delete ${noun}`}
+            >
+              <Trash2 size={16} aria-hidden="true" />
             </button>
           )}
           {/* Also while the entry is being filled in, as it can be deleted then. */}
