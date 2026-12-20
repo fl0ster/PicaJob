@@ -1,16 +1,36 @@
+/* One card: the text on top, its buttons at the foot. The card takes the focus ring. */
 .notes-editor {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  transition:
+    border-color var(--t-fast) ease,
+    box-shadow var(--t-fast) ease;
+
+  &:has(textarea:focus) {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+
   textarea {
+    display: block;
     width: 100%;
     box-sizing: border-box;
-    margin: 6px 0;
-    padding: 6px 10px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    min-height: 84px;
+    max-height: 40vh;
+    padding: 12px 14px;
+    border: 0;
+    border-radius: 0;
     background: transparent;
-    color: var(--text-h);
-    font: inherit;
-    font-size: 14px;
+    line-height: 1.55;
     resize: vertical;
+    /* Grows with the text, where the browser can. */
+    field-sizing: content;
+
+    &:focus {
+      box-shadow: none;
+    }
   }
 }
 
@@ -18,11 +38,48 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 10px 10px 14px;
+
+  .error {
+    margin-right: auto;
+    font-size: 13px;
+  }
 }
 
-.notes-unsaved {
-  font-size: 12px;
+/* The button says how the save goes. Its labels share one cell, so it never changes its size. */
+.notes-save {
+  display: inline-grid;
+  place-items: center;
+
+  > span {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    visibility: hidden;
+  }
+  &[data-save='idle'] > .notes-save-idle,
+  &[data-save='saving'] > .notes-save-saving,
+  &[data-save='saved'] > .notes-save-saved {
+    visibility: visible;
+  }
+
+  .spinner {
+    border-color: color-mix(in srgb, currentColor 25%, transparent);
+    border-top-color: currentColor;
+  }
+
+  /* Still the button that was pressed, not one that isn't ready. */
+  &[data-save='saving']:disabled {
+    color: var(--on-sun);
+    background: var(--sun);
+  }
+  &[data-save='saved']:disabled {
+    color: var(--success-fg);
+    background: var(--success-bg);
+  }
 }
 
 /* Application / Company switch above the notes */

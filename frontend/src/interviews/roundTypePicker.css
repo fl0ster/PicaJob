@@ -1,0 +1,16 @@
+/* A round's name over the types to pick from, in the panel of picker.css. */
+.round-type-panel {
+  width: 320px;
+
+  /* Every type in view. */
+  .picker-options {
+    height: 342px;
+  }
+}
+
+/* The name that is none of the types. */
+.round-type-own {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+}

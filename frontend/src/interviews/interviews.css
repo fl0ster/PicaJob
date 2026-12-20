@@ -221,15 +221,18 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  container: iv-prep-card / inline-size;
 }
 
+/* The round, and on the right the position it is for, clear of the bookmark in the corner. */
 .iv-prep-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px 24px;
-  padding-bottom: 14px;
+  padding-right: 44px;
+  /* As much room above it, into the card's, as below. */
+  margin-top: -8px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
 
   h2 {
@@ -245,37 +248,67 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 0;
-  /* Clear of the bookmark in the corner */
-  padding-right: 40px;
+  flex: 1;
+  /* The name keeps some room: the position is cut off first. */
+  min-width: 264px;
 }
 
-/* Right of the round: the button to make its sheet again. */
-.iv-prep-refresh {
+/* The round's name, and beside it the circled buttons: the pencil that changes it, and the one that
+   makes its sheet again. */
+.iv-prep-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  font-size: 13px;
+  margin-top: 4px;
 
+  h2 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .picker,
   button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    /* As big as the Back button above the card. */
-    padding: 9px 18px 9px 14px;
+    flex: none;
+  }
+  /* The save status already keeps the pencil off the name. */
+  .picker + button {
+    margin-left: 8px;
   }
 }
 
-.iv-prep-job {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  font-size: 14px;
+/* Opens the interview; a long position is cut off. */
+.iv-prep-role {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 240px;
+
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Room for the descenders, which the cut would take as well. */
+    line-height: 1.4;
+  }
+  > svg {
+    flex: none;
+  }
 }
 
-/* Before the first sheet: the round type if missing, the button, or the board to come. */
+/* Too narrow for both side by side: the position goes under the round. */
+@container iv-prep-card (max-width: 480px) {
+  .iv-prep-head {
+    flex-wrap: wrap;
+    margin-top: 0;
+    padding-right: 0;
+  }
+  .iv-prep-round {
+    flex-basis: 100%;
+    box-sizing: border-box;
+    padding-right: 44px;
+  }
+}
+
+/* Before the first sheet: what it takes, the button, or the board to come. */
 .prep-start {
   display: flex;
   flex-direction: column;
@@ -285,8 +318,7 @@
   .error {
     margin: 0;
   }
-  .magpie-says,
-  .prep-type-row {
+  .magpie-says {
     max-width: 76ch;
   }
 }
@@ -300,18 +332,6 @@
   .skeleton {
     height: 76px;
     border-radius: var(--r-md);
-  }
-}
-
-.prep-type-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-
-  input {
-    flex: 1 1 200px;
-    min-width: 0;
   }
 }
 

@@ -615,6 +615,21 @@ li:has(+ li > .bookmark) > .nav-item:hover::after {
   margin-top: 12px;
 }
 
+/* At the right edge, as tall as the theme switch and on the same ground */
+.report-bug {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 42px;
+  border-radius: 999px;
+  background: var(--hover-tint);
+  color: var(--text);
+
+  &:hover {
+    color: var(--text-h);
+  }
+}
+
 /* ---------------- Top bar ---------------- */
 
 .main {

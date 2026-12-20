@@ -136,6 +136,8 @@ type Props = Pick<
   'panel' | 'label' | 'status' | 'ready' | 'pickCloses' | 'clearLabel' | 'onClear' | 'children'
 > & {
   icon: ReactNode
+  /** Opens from a button of this class with the icon alone: the text is shown elsewhere. */
+  iconClass?: string
   /** What is set, as the text at rest. */
   text: string
   panelClass: string
@@ -151,6 +153,7 @@ type Props = Pick<
 export default function Picker({
   panel,
   icon,
+  iconClass,
   text,
   label,
   onOpen,
@@ -187,14 +190,15 @@ export default function Picker({
       <button
         ref={trigger}
         type="button"
-        className="picker-trigger"
+        className={iconClass ?? 'picker-trigger'}
         popoverTarget={id}
         disabled={disabled}
         aria-haspopup="dialog"
         aria-label={`${label}: ${text}`}
+        title={iconClass && label}
       >
         {icon}
-        <span>{text}</span>
+        {!iconClass && <span>{text}</span>}
       </button>
       <PickerPanel
         {...rest}

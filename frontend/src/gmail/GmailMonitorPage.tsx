@@ -20,6 +20,7 @@ import './gmail.css'
 import EmptyState from '../mascot/EmptyState.tsx'
 import { useLlm } from '../llm/store.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
+import Checkbox from '../shell/Checkbox.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
 
 function when(iso: string | null): string {
@@ -479,23 +480,17 @@ export default function GmailMonitorPage({ onOpenDetails }: { onOpenDetails: () 
 
       <section className="gmail-section">
         <h2>Automation</h2>
-        <label className="gmail-toggle">
-          <input
-            type="checkbox"
-            checked={settings.enabled}
-            disabled={!settings.configured && !settings.enabled}
-            onChange={(e) => void save({ enabled: e.target.checked })}
-          />
-          <span>
-            Check automatically every {Math.round(settings.interval_seconds / 60)} min
-            {!settings.configured && (
-              <span className="muted">
-                {' '}
-                ({settings.email ? 'set the web app URL first' : 'add your e-mail in the personal details first'})
-              </span>
-            )}
-          </span>
-        </label>
+        <Checkbox
+          checked={settings.enabled}
+          disabled={!settings.configured && !settings.enabled}
+          onChange={(enabled) => void save({ enabled })}
+          hint={
+            !settings.configured &&
+            (settings.email ? 'Set the web app URL first.' : 'Add your e-mail in the personal details first.')
+          }
+        >
+          Check automatically every {Math.round(settings.interval_seconds / 60)} min
+        </Checkbox>
         <div className="gmail-grid">
           <Field
             label="Gmail label for registered rejections"

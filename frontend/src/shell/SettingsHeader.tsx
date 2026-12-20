@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { authApi } from '../auth/api.ts'
 import { ROOT } from '../auth/path.ts'
-import { type NavGroup, type PageId, pageHref } from './nav.ts'
+import { groupItems, type NavGroup, type PageId, pageHref } from './nav.ts'
 
 type Props = {
   /** My Profile or Settings: its label is the heading, its pages the tabs. */
@@ -86,7 +86,7 @@ export default function SettingsHeader({ group, active, onNavigate }: Props) {
         className={fade ? `settings-tabs ${fade}` : 'settings-tabs'}
         aria-label={`${group.label} sections`}
       >
-        {group.items.map((item) => {
+        {groupItems(group).map((item) => {
           const Icon = item.icon
           const current = item.id === active
           return (

@@ -202,11 +202,19 @@ def test_feed_job_enrichment_failure_leaves_values_unset(task_engine, llm):
     from tests.fake_scraper import FakeScraper
 
     parsed_id = _seed(task_engine, feed_posting_id=7)
-    enrich_task.enrich_job(parsed_id, FakeScraper())  # 503: not configured on the scraper
-    assert _load(task_engine, parsed_id)[:2] == (None, None)
     enrich_task.enrich_job(parsed_id, FakeScraper(down=True))
     assert _load(task_engine, parsed_id)[:2] == (None, None)
     assert llm["calls"] == []
+
+
+def test_feed_job_is_enriched_here_when_the_scraper_has_no_key(task_engine, llm):
+    from tests.fake_scraper import FakeScraper
+
+    llm["technologies"] = [{"name": "Unity", "key": "unity"}]
+    parsed_id = _seed(task_engine, feed_posting_id=7)
+    enrich_task.enrich_job(parsed_id, FakeScraper())  # 503: not configured on the scraper
+    assert _load(task_engine, parsed_id)[:2] == ([], [{"name": "Unity", "key": "unity"}])
+    assert llm["calls"] == [("steps", DESCRIPTION), ("technologies", DESCRIPTION)]
 
 
 def test_feed_job_with_values_already_set_makes_no_call(task_engine, llm):

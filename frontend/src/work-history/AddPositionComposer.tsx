@@ -5,6 +5,7 @@ import '../applications/applications.css'
 import { formatDay } from '../applications/api.ts'
 import WorkModeSwitch from '../applications/WorkModeSwitch.tsx'
 import PlacePicker from '../places/PlacePicker.tsx'
+import Checkbox from '../shell/Checkbox.tsx'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
 import type { WorkHistoryEntry, WorkHistoryInput } from './api.ts'
 import { type Draft, draftError, draftReady, nextRoleDraft, toDraft, toInput, withKind } from './draft.ts'
@@ -212,14 +213,13 @@ export default function AddPositionComposer({
               />
             </div>
           )}
-          <label className="add-position-current">
-            <input
-              type="checkbox"
-              checked={draft.current}
-              onChange={(e) => setDraft((d) => ({ ...d, current: e.target.checked }))}
-            />
+          <Checkbox
+            className="add-position-current"
+            checked={draft.current}
+            onChange={(current) => setDraft((d) => ({ ...d, current }))}
+          >
             {info.openEndedShort}
-          </label>
+          </Checkbox>
         </div>
         {info.showTech && (
           <input placeholder="Skills, comma separated" value={draft.tech} onChange={set('tech')} />

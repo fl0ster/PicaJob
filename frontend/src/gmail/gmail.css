@@ -87,18 +87,6 @@
   margin: 12px 0;
 }
 
-.gmail-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-
-  input {
-    width: 16px;
-    height: 16px;
-  }
-}
-
 .gmail-ok {
   color: var(--success-fg);
 }

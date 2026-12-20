@@ -111,6 +111,10 @@ def test_a_missing_key_wins_over_the_allowance(db_session):
     assert status.reason == "no_key" and status.message == llm_access.NO_KEY_MESSAGE
 
 
+def test_no_key_is_needed_with_a_provider_of_your_own(db_session):
+    assert llm_access.llm_status(db_session, Settings(cors_origins=[], llm_default_provider="local")).available
+
+
 def test_no_call_is_made_once_the_allowance_is_used_up(db_session):
     _user(db_session, llm_allowance_enabled=True, llm_allowance_usd=1.0)
     _spend(db_session, 1.0)

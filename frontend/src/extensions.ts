@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { AuthState } from './auth/api.ts'
 import type { LlmStatus } from './llm/api.ts'
+import type { PageId } from './shell/nav.ts'
 
 /** An entry at the bottom of the menu, under Settings. */
 export type SidebarLink = {
@@ -29,15 +30,27 @@ export type AuthRoutes = (path: string, context: AuthRouteContext) => ReactNode 
  */
 export type Extensions = {
   sidebarLinks: SidebarLink[]
+  /** Pages left out of the app: no tab or link, and their address opens the dashboard. Meant for tabs
+   * of a group (My Profile, Settings), which must keep at least one. */
+  hiddenPages: PageId[]
   /** Replaces the monthly allowance card on the Cost page. */
   allowanceCard: ComponentType | null
+  /** Shown at the end of Settings → Import & Export, after the account's own export. */
+  accountSection: ComponentType | null
   /** Asked first for every top-level path. */
   authRoutes: AuthRoutes | null
   /** One short line saying why AI features are off, when the default wording does not fit. */
   llmShortReason: ((status: LlmStatus) => string | null) | null
 }
 
-const extensions: Extensions = { sidebarLinks: [], allowanceCard: null, authRoutes: null, llmShortReason: null }
+const extensions: Extensions = {
+  sidebarLinks: [],
+  hiddenPages: [],
+  allowanceCard: null,
+  accountSection: null,
+  authRoutes: null,
+  llmShortReason: null,
+}
 
 export function configureExtensions(more: Partial<Extensions>): void {
   Object.assign(extensions, more)

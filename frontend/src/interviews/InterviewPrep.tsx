@@ -1,14 +1,17 @@
-import { useRef, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { type ComponentProps, useRef, useState } from 'react'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { type Application, applicationsApi, roundLabel } from '../applications/api.ts'
-import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
+import { describeError } from '../cv/api.ts'
 import BookmarkRibbon from '../shell/BookmarkRibbon.tsx'
 import { pageHref } from '../shell/nav.ts'
 import LoadingState from '../shell/LoadingState.tsx'
+import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
+import { useSaveState } from '../shell/useSaveState.ts'
 import { prepHref, prepReturn } from './prepReturn.ts'
-import { interviewRounds } from './interviewRounds.ts'
+import { type Round, interviewRounds } from './interviewRounds.ts'
 import PrepSheet from './PrepSheet.tsx'
 import RegeneratePrep from './RegeneratePrep.tsx'
+import RoundTypePicker from './RoundTypePicker.tsx'
 
 type Props = {
   /** The application, once loaded. */
@@ -18,13 +21,62 @@ type Props = {
   roundId: number
   /** The application whose round it is (from the URL). */
   applicationId: number
-  onOpenCompany: (companyId: string) => void
   onChange: (updated: Application) => void
+}
+
+/** The round's name, and beside it a pencil to change it and the button to make its sheet again. */
+function RoundTitle({
+  id,
+  application,
+  round: { event, index },
+  onChange,
+  ...regenerate
+}: {
+  id: string
+  application: Application
+  round: Round
+  onChange: (updated: Application) => void
+} & Pick<ComponentProps<typeof RegeneratePrep>, 'saves' | 'busy' | 'onBusy'>) {
+  const { state, track } = useSaveState()
+  const [error, setError] = useState<string | null>(null)
+
+  const save = (title: string) => {
+    setError(null)
+    track(applicationsApi.updateEvent(application.id, event.id, { title })).then(onChange, (e) =>
+      setError(`Not saved: ${describeError(e)}`),
+    )
+  }
+
+  return (
+    <>
+      <div className="iv-prep-title">
+        <SaveSlide state={state}>
+          <h2 id={id} title={roundLabel(event, index)}>
+            {roundLabel(event, index)}
+          </h2>
+        </SaveSlide>
+        <SaveAnnouncement state={state} />
+        <RoundTypePicker title={event.title} defaultName={`Round ${index + 1}`} onChange={save} />
+        <RegeneratePrep
+          {...regenerate}
+          application={application}
+          event={event}
+          onError={(message) => setError(message && `Not regenerated: ${message}`)}
+          onChange={onChange}
+        />
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  )
 }
 
 /** The Prepare view of an interview round (`#/interviews/<application>/<round>`), opened from
  * a round on its interview card or in its application: the round, then its prep sheet. */
-export default function InterviewPrep({ application, error, roundId, applicationId, onOpenCompany, onChange }: Props) {
+export default function InterviewPrep({ application, error, roundId, applicationId, onChange }: Props) {
   // From the click on Regenerate until the new sheet is queued: nothing can be edited.
   const [regenerating, setRegenerating] = useState(false)
   // Edits being stored.
@@ -75,22 +127,25 @@ export default function InterviewPrep({ application, error, roundId, application
             <span className="iv-current-eyebrow">
               Prepare · round {round.index + 1} of {rounds.length}
             </span>
-            <h2 id={`iv-prep-${event.id}`}>{roundLabel(event, round.index)}</h2>
-            <div className="iv-prep-job">
-              {job.company_id != null && job.company ? (
-                <CompanyTagBadge
-                  companyId={job.company_id}
-                  tag={job.company_tag}
-                  name={job.company}
-                  onOpenCompany={onOpenCompany}
-                />
-              ) : (
-                job.company && <span className="muted">{job.company}</span>
-              )}
-              <a href={pageHref('interviews', application.id)}>{job.title ?? job.link}</a>
-            </div>
+            <RoundTitle
+              key={event.id}
+              id={`iv-prep-${event.id}`}
+              application={application}
+              round={round}
+              saves={saves}
+              busy={regenerating}
+              onBusy={setRegenerating}
+              onChange={onChange}
+            />
           </div>
-          <RegeneratePrep key={`regenerate-${event.id}`} application={application} event={event} saves={saves} busy={regenerating} onBusy={setRegenerating} onChange={onChange} />
+          <a
+            className="iv-prepare iv-prep-role"
+            href={pageHref('interviews', application.id)}
+            title={[job.title ?? job.link, job.company].filter(Boolean).join(' at ')}
+          >
+            <span>{job.title ?? job.link}</span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </a>
           <BookmarkRibbon
             key={`bookmark-${event.id}`}
             label="Bookmark this round"
