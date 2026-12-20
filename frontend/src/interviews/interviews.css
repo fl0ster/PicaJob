@@ -230,7 +230,8 @@
   align-items: center;
   gap: 12px 24px;
   padding-right: 44px;
-  padding-bottom: 14px;
+  /* As much as the card has above it. */
+  padding-bottom: 24px;
   border-bottom: 1px solid var(--border);
 
   h2 {
@@ -273,18 +274,18 @@
   }
 }
 
+/* The position over the company, level on their left. */
 .iv-prep-job {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   min-width: 0;
   font-size: 14px;
 }
 
 /* Opens the interview; a long position is cut off. */
 .iv-prep-role {
-  flex: 0 1 auto;
-  min-width: 0;
   max-width: 240px;
 
   > span {
@@ -301,18 +302,16 @@
 }
 
 /* Too narrow for both side by side: the job goes under the round. */
-@container iv-prep-card (max-width: 700px) {
+@container iv-prep-card (max-width: 600px) {
   .iv-prep-head {
     flex-wrap: wrap;
     padding-right: 0;
+    padding-bottom: 14px;
   }
   .iv-prep-round {
     flex-basis: 100%;
     box-sizing: border-box;
     padding-right: 44px;
-  }
-  .iv-prep-job {
-    flex-wrap: wrap;
   }
 }
 

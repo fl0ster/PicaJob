@@ -141,6 +141,14 @@ export default function InterviewPrep({ application, error, roundId, application
             />
           </div>
           <div className="iv-prep-job">
+            <a
+              className="iv-prepare iv-prep-role"
+              href={pageHref('interviews', application.id)}
+              title={job.title ?? job.link}
+            >
+              <span>{job.title ?? job.link}</span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </a>
             {job.company_id != null && job.company ? (
               <CompanyTagBadge
                 companyId={job.company_id}
@@ -151,14 +159,6 @@ export default function InterviewPrep({ application, error, roundId, application
             ) : (
               job.company && <span className="muted">{job.company}</span>
             )}
-            <a
-              className="iv-prepare iv-prep-role"
-              href={pageHref('interviews', application.id)}
-              title={job.title ?? job.link}
-            >
-              <span>{job.title ?? job.link}</span>
-              <ChevronRight size={16} aria-hidden="true" />
-            </a>
           </div>
           <BookmarkRibbon
             key={`bookmark-${event.id}`}
