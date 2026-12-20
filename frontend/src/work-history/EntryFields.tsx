@@ -9,6 +9,7 @@ import MagpieSays from '../mascot/MagpieSays.tsx'
 import PlacePicker from '../places/PlacePicker.tsx'
 import DateTimePicker from '../shell/DateTimePicker.tsx'
 import EditableText from '../shell/EditableText.tsx'
+import EyeSwitch from '../shell/EyeSwitch.tsx'
 import { pageHref } from '../shell/nav.ts'
 import SaveSlide, { type Revert, SaveAnnouncement } from '../shell/SaveSlide.tsx'
 import { type SaveState, useSaveState } from '../shell/useSaveState.ts'
@@ -333,17 +334,9 @@ export function OffCvField({ entry, locked, onSave }: FieldProps) {
 
   return (
     <div className="wh-fact">
-      <button type="button" role="switch" aria-checked={hidden} className="wh-hide-cv" disabled={locked} onClick={toggle}>
-        <span className="wh-hide-cv-track" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path className="lid-upper" d="M2 12q10-13 20 0" />
-            <path className="lid-lower" d="M2 12q10 13 20 0" />
-            <circle cx="12" cy="12" r="2.8" />
-            <path className="lashes" d="M12 15.9v3.2M6.5 14.8l-1.7 2.6M17.5 14.8l1.7 2.6" />
-          </svg>
-        </span>
+      <EyeSwitch checked={hidden} disabled={locked} onChange={toggle}>
         Hide from CV
-      </button>
+      </EyeSwitch>
       <SaveAnnouncement state={state} />
       <SaveError error={error} />
     </div>
