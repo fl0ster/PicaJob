@@ -26,8 +26,8 @@ type Props = {
   onChange: (updated: Application) => void
 }
 
-/** The round's name. While a round to come has no type, which its prep sheet depends on, a pencil
- * beside it sets one, its panel open from the start. */
+/** The round's name, with a pencil beside it to change it. On a round to come without a type, which
+ * its prep sheet depends on, the pencil's panel is open from the start. */
 function RoundTitle({
   id,
   application,
@@ -41,6 +41,8 @@ function RoundTitle({
 }) {
   const { state, track } = useSaveState()
   const [error, setError] = useState<string | null>(null)
+  // As the view opened: clearing the name later does not open the panel again.
+  const [untyped] = useState(!held && !event.title.trim())
 
   const save = (title: string) => {
     setError(null)
@@ -56,9 +58,12 @@ function RoundTitle({
           <h2 id={id}>{roundLabel(event, index)}</h2>
         </SaveSlide>
         <SaveAnnouncement state={state} />
-        {!held && !event.title.trim() && (
-          <RoundTypePicker title="" defaultName={`Round ${index + 1}`} defaultOpen onChange={save} />
-        )}
+        <RoundTypePicker
+          title={event.title}
+          defaultName={`Round ${index + 1}`}
+          defaultOpen={untyped}
+          onChange={save}
+        />
       </div>
       {error && (
         <p className="error" role="alert">

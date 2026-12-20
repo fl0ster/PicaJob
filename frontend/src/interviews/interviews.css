@@ -250,12 +250,10 @@
   padding-right: 40px;
 }
 
-/* The round's name, and beside it the pencil that sets its type. As tall without the pencil, so that
-   nothing moves once the type is set. */
+/* The round's name, and beside it the pencil that changes it. */
 .iv-prep-title {
   display: flex;
   align-items: center;
-  min-height: 36px;
   margin-top: 4px;
 
   .picker {
