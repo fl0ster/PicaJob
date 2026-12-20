@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { type Application, applicationsApi, roundLabel } from '../applications/api.ts'
 import { describeError } from '../cv/api.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
@@ -52,7 +52,9 @@ function RoundTitle({
     <>
       <div className="iv-prep-title">
         <SaveSlide state={state}>
-          <h2 id={id}>{roundLabel(event, index)}</h2>
+          <h2 id={id} title={roundLabel(event, index)}>
+            {roundLabel(event, index)}
+          </h2>
         </SaveSlide>
         <SaveAnnouncement state={state} />
         <RoundTypePicker title={event.title} defaultName={`Round ${index + 1}`} onChange={save} />
@@ -116,19 +118,6 @@ export default function InterviewPrep({ application, error, roundId, application
       <div className="detail-card iv-prep-card">
         <header className="iv-prep-head">
           <div className="iv-prep-round">
-            <div className="iv-prep-job">
-              {job.company_id != null && job.company ? (
-                <CompanyTagBadge
-                  companyId={job.company_id}
-                  tag={job.company_tag}
-                  name={job.company}
-                  onOpenCompany={onOpenCompany}
-                />
-              ) : (
-                job.company && <span className="muted">{job.company}</span>
-              )}
-              <a href={pageHref('interviews', application.id)}>{job.title ?? job.link}</a>
-            </div>
             <span className="iv-current-eyebrow">
               Prepare · round {round.index + 1} of {rounds.length}
             </span>
@@ -141,6 +130,26 @@ export default function InterviewPrep({ application, error, roundId, application
             />
           </div>
           <RegeneratePrep key={`regenerate-${event.id}`} application={application} event={event} saves={saves} busy={regenerating} onBusy={setRegenerating} onChange={onChange} />
+          <div className="iv-prep-job">
+            {job.company_id != null && job.company ? (
+              <CompanyTagBadge
+                companyId={job.company_id}
+                tag={job.company_tag}
+                name={job.company}
+                onOpenCompany={onOpenCompany}
+              />
+            ) : (
+              job.company && <span className="muted">{job.company}</span>
+            )}
+            <a
+              className="iv-prepare iv-prep-role"
+              href={pageHref('interviews', application.id)}
+              title={job.title ?? job.link}
+            >
+              <span>{job.title ?? job.link}</span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </a>
+          </div>
           <BookmarkRibbon
             key={`bookmark-${event.id}`}
             label="Bookmark this round"

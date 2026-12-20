@@ -221,14 +221,15 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  container: iv-prep-card / inline-size;
 }
 
+/* The round, and on the right the job it is for, clear of the bookmark in the corner. */
 .iv-prep-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px 24px;
+  padding-right: 44px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
 
@@ -245,9 +246,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 0;
-  /* Clear of the bookmark in the corner */
-  padding-right: 40px;
+  flex: 1;
+  /* The name keeps some room: the position is cut off first. */
+  min-width: 220px;
 }
 
 /* The round's name, and beside it the pencil that changes it. */
@@ -256,6 +257,11 @@
   align-items: center;
   margin-top: 4px;
 
+  h2 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .picker {
     flex: none;
   }
@@ -280,15 +286,44 @@
 
 .iv-prep-job {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  margin-bottom: 8px;
+  gap: 8px;
+  min-width: 0;
   font-size: 14px;
+}
 
-  /* The position: text with an underline, blue only under the pointer, as the dates are. */
-  > a:not(:hover) {
-    color: var(--text-h);
+/* Opens the interview; a long position is cut off. */
+.iv-prep-role {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 240px;
+
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Room for the descenders, which the cut would take as well. */
+    line-height: 1.4;
+  }
+  > svg {
+    flex: none;
+  }
+}
+
+/* Too narrow for both side by side: the job goes under the round. */
+@container iv-prep-card (max-width: 800px) {
+  .iv-prep-head {
+    flex-wrap: wrap;
+    padding-right: 0;
+  }
+  .iv-prep-round {
+    flex-basis: 100%;
+    box-sizing: border-box;
+    padding-right: 44px;
+  }
+  .iv-prep-job {
+    flex-wrap: wrap;
   }
 }
 
