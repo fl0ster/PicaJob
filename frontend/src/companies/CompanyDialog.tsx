@@ -10,6 +10,7 @@ import { setCompanyFilteredOut, useCompanyFilteredOut } from './tags.ts'
 import { describeError } from '../cv/api.ts'
 import EmptyState from '../mascot/EmptyState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
+import Checkbox from '../shell/Checkbox.tsx'
 import { qk, queryClient } from '../shell/queryClient.ts'
 
 const JOBS_LIMIT = 10
@@ -97,31 +98,24 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
 
             <section>
               <h3>To decide</h3>
-              <label className="company-filter-out">
-                <input
-                  type="checkbox"
-                  checked={filteredOut}
-                  disabled={savingFilter}
-                  onChange={async (e) => {
-                    const next = e.target.checked
-                    setSavingFilter(true)
-                    setFilterError(null)
-                    try {
-                      await setCompanyFilteredOut(detail.id, next, filteredOut)
-                    } catch (err) {
-                      setFilterError(describeError(err))
-                    } finally {
-                      setSavingFilter(false)
-                    }
-                  }}
-                />
-                <span>
-                  Filter out
-                  <span className="company-filter-out-hint">
-                    Keep this company's jobs out of To decide. They stay in the job list, with the company crossed out.
-                  </span>
-                </span>
-              </label>
+              <Checkbox
+                checked={filteredOut}
+                disabled={savingFilter}
+                hint="Keep this company's jobs out of To decide. They stay in the job list, with the company crossed out."
+                onChange={async (next) => {
+                  setSavingFilter(true)
+                  setFilterError(null)
+                  try {
+                    await setCompanyFilteredOut(detail.id, next, filteredOut)
+                  } catch (err) {
+                    setFilterError(describeError(err))
+                  } finally {
+                    setSavingFilter(false)
+                  }
+                }}
+              >
+                Filter out
+              </Checkbox>
               {filterError && <p className="error">Not saved: {filterError}</p>}
             </section>
 

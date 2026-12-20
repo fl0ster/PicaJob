@@ -1067,7 +1067,6 @@
   align-items: center;
   border-bottom: 1px solid var(--border);
 
-  label,
   .add-position-date {
     display: flex;
     align-items: center;
@@ -1085,16 +1084,11 @@
   .picker-trigger:disabled {
     opacity: 0.45;
   }
-}
 
-.add-position-current {
-  margin-left: auto;
-  padding-right: 16px;
-  cursor: pointer;
-
-  input {
-    margin: 0;
-    padding: 0;
+  .add-position-current {
+    margin-left: auto;
+    padding: 10px 16px;
+    font-size: 13px;
   }
 }
 
