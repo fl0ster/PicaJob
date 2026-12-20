@@ -3,6 +3,7 @@ import { Archive, Download, RotateCcw, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import './import-export.css'
 import { describeError } from '../cv/api.ts'
+import { getExtensions } from '../extensions.ts'
 import { WORK_HISTORY_CHANGED, type WorkHistoryExport, workHistoryApi } from '../work-history/api.ts'
 import { accountApi, type RestorePreview, type TableCounts } from './api.ts'
 
@@ -48,10 +49,13 @@ const SUMMARY: [table: string, label: string][] = [
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export default function ImportExportPage() {
+  // A wrapping build can add a section of its own (`accountSection`, see extensions.ts).
+  const Extra = getExtensions().accountSection
   return (
     <div className="ie-page">
       <AccountSection />
       <WorkHistorySection />
+      {Extra && <Extra />}
     </div>
   )
 }

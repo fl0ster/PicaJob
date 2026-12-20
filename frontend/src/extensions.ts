@@ -31,13 +31,21 @@ export type Extensions = {
   sidebarLinks: SidebarLink[]
   /** Replaces the monthly allowance card on the Cost page. */
   allowanceCard: ComponentType | null
+  /** Shown at the end of Settings → Import & Export, after the account's own export. */
+  accountSection: ComponentType | null
   /** Asked first for every top-level path. */
   authRoutes: AuthRoutes | null
   /** One short line saying why AI features are off, when the default wording does not fit. */
   llmShortReason: ((status: LlmStatus) => string | null) | null
 }
 
-const extensions: Extensions = { sidebarLinks: [], allowanceCard: null, authRoutes: null, llmShortReason: null }
+const extensions: Extensions = {
+  sidebarLinks: [],
+  allowanceCard: null,
+  accountSection: null,
+  authRoutes: null,
+  llmShortReason: null,
+}
 
 export function configureExtensions(more: Partial<Extensions>): void {
   Object.assign(extensions, more)
