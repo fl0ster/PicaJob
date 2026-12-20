@@ -9,17 +9,20 @@ function read<T extends string>(key: string, allowed: readonly T[], fallback: T)
   }
 }
 
-/** A small string preference remembered in localStorage (silently in-memory when storage is blocked). */
+/**
+ * A small string preference remembered in localStorage (silently in-memory when storage is blocked).
+ * Nothing is stored while it is still the fallback, so a visit alone leaves no trace.
+ */
 export function useStoredState<T extends string>(key: string, allowed: readonly T[], fallback: T) {
   const [value, setValue] = useState<T>(() => read(key, allowed, fallback))
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(key, value)
+      if ((window.localStorage.getItem(key) ?? fallback) !== value) window.localStorage.setItem(key, value)
     } catch {
       // Storage unavailable (private mode, blocked site data): keep the in-memory value.
     }
-  }, [key, value])
+  }, [key, value, fallback])
 
   return [value, setValue] as const
 }
