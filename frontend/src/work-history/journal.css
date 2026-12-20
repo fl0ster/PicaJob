@@ -564,8 +564,8 @@
 .journal-note {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 6px 4px 6px 10px;
+  gap: 14px;
+  padding: 3px 4px 3px 10px;
   border-radius: var(--r-sm);
   scroll-margin: 96px;
 
@@ -589,7 +589,8 @@
   flex: 1;
   min-width: 0;
   max-width: 72ch;
-  padding-top: 3px;
+  /* Its first line is level with the pencil. */
+  padding-block: 6px;
   line-height: 1.55;
   color: var(--text-h);
 
@@ -598,31 +599,14 @@
   }
 }
 
-/* Waits for the pointer or the focus, where there is a pointer to wait for. */
-button.journal-note-delete {
+/* Room for the bin is kept beside the pencil, so that the text does not break anew as it appears. */
+.journal-note-actions {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 78px;
   margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-
-  &:hover:not(:disabled) {
-    background: var(--danger-bg);
-    color: var(--danger-fg);
-  }
-  @media (hover: hover) {
-    opacity: 0;
-
-    .journal-note:hover &,
-    &:focus-visible {
-      opacity: 1;
-    }
-  }
 }
 
 .journal-more {
@@ -704,6 +688,9 @@ button.journal-note-delete {
   }
   .journal-note {
     padding-left: 4px;
+  }
+  .journal-note-actions {
+    min-width: 0;
   }
 }
 
