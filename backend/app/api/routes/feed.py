@@ -31,10 +31,10 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.integrations.scraper import ScraperClient, ScraperError, ScraperFactory, get_scraper, get_scraper_factory
-from app.models import FeedState, JobRepositorySettings
+from app.models import FeedState
 from app.queue import get_queue
 from app.scheduler.feed import enqueue_feed_sync
-from app.services.job_repository import connection, normalize_url, save_connection
+from app.services.job_repository import connection, normalize_url, save_connection, token_for
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -94,7 +94,7 @@ class RepositoryIn(BaseModel):
     url: str = Field(max_length=2048)
     """The repository's address; blank = the server's default (``JOB_REPOSITORY_URL``) again."""
     token: str | None = Field(None, max_length=4096)
-    """Its read token; ``None`` = keep the saved one, ``""`` = none."""
+    """Its read token; ``None`` = keep the saved one (same address only), ``""`` = none."""
 
 
 class RepositoryTest(BaseModel):
@@ -156,14 +156,6 @@ def feed_status(
     return _status(session, settings, scraper)
 
 
-def _token_after_save(session: Session, settings: Settings, token: str | None) -> str:
-    """The token a repository saved with ``token`` is asked with (see ``save_connection``)."""
-    if token is not None:
-        return token.strip()
-    row = session.scalar(select(JobRepositorySettings))
-    return row.token if row is not None and row.token is not None else settings.scraper_token
-
-
 @router.put("/repository", response_model=FeedStatus)
 def save_repository(
     payload: RepositoryIn,
@@ -192,13 +184,15 @@ def check_repository(
     settings: Annotated[Settings, Depends(get_settings)],
     factory: Annotated[ScraperFactory, Depends(get_scraper_factory)],
 ) -> RepositoryTest:
-    """Check that ``url`` answers as a job repository, without saving it. ``token=None`` uses
-    the token saving it would keep."""
+    """Check that ``url`` answers as a job repository, without saving it. ``token=None`` sends
+    only a token that belongs to ``url`` (``token_for``): never the saved or the server's token
+    to another address."""
     try:
         url = normalize_url(payload.url)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    client = factory(url, _token_after_save(session, settings, payload.token))
+    token = payload.token.strip() if payload.token is not None else token_for(session, settings, url)
+    client = factory(url, token)
     out = RepositoryTest(ok=False, url=url)
     try:
         out.version = client.meta().version

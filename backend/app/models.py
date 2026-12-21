@@ -734,7 +734,9 @@ class JobRepositorySettings(TenantMixin, Base):
     url: Mapped[str | None] = mapped_column(Text)
     """Base URL of the repository's API; ``None`` = the server's ``JOB_REPOSITORY_URL``."""
     token: Mapped[str | None] = mapped_column(Text)
-    """Its read token; ``None`` = the server's ``JOB_REPOSITORY_TOKEN``, ``""`` = none."""
+    """Its read token; ``""`` = none; ``None`` = none saved, so the server's
+    ``JOB_REPOSITORY_TOKEN`` applies only if ``url`` is the server's ``JOB_REPOSITORY_URL``
+    (``app.services.job_repository.token_for``)."""
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 

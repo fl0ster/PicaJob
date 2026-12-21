@@ -37,7 +37,8 @@ def upgrade() -> None:
         batch_op.add_column(sa.Column("catalogue", sa.JSON(), nullable=True))
         batch_op.add_column(sa.Column("catalogue_origin", sa.Text(), nullable=True))
 
-    # The token stays NULL: the server's JOB_REPOSITORY_TOKEN keeps applying to it.
+    # The token stays NULL: the server's JOB_REPOSITORY_TOKEN still applies while it names the
+    # same address in JOB_REPOSITORY_URL (it is never sent to another one).
     op.execute(
         "INSERT INTO job_repository_settings (tenant_id, url, updated_at)"
         " SELECT tenant_id, value, CURRENT_TIMESTAMP FROM feed_state"

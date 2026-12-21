@@ -2,9 +2,13 @@
 
 The address entered on the Jobs page wins; without one, the server's ``JOB_REPOSITORY_URL``
 (``Settings.scraper_url``) applies; with neither, nothing is configured and no jobs are
-pulled (a fresh install starts so unless its environment names a repository). A saved
-address takes the token saved with it, or the server's ``JOB_REPOSITORY_TOKEN`` while none
-was saved (``token`` is ``NULL``).
+pulled (a fresh install starts so unless its environment names a repository).
+
+A token only ever goes to the address it belongs to (``token_for``): the token saved with an
+address to that address, the server's ``JOB_REPOSITORY_TOKEN`` to the server's
+``JOB_REPOSITORY_URL``, and nothing to any other address. So typing another address never
+sends a token meant for a different host, and no account can make the server reveal its own
+token by testing an address it controls.
 """
 
 from __future__ import annotations
@@ -40,14 +44,31 @@ def _row(session: Session) -> JobRepositorySettings | None:
     return session.scalar(select(JobRepositorySettings))
 
 
+def _env_url(settings: Settings) -> str | None:
+    """The server's ``JOB_REPOSITORY_URL``, normalized; ``None`` when unset."""
+    return settings.scraper_url.strip().rstrip("/") or None
+
+
+def token_for(session: Session, settings: Settings, url: str) -> str:
+    """The token to send to ``url`` (normalized) when none is given: the one saved with that
+    very address; else the server's ``JOB_REPOSITORY_TOKEN`` if ``url`` is the server's
+    ``JOB_REPOSITORY_URL``; else none."""
+    row = _row(session)
+    if row is not None and row.url == url and row.token is not None:
+        return row.token
+    if url == _env_url(settings):
+        return settings.scraper_token
+    return ""
+
+
 def connection(session: Session, settings: Settings | None = None) -> Connection:
     """The repository the feed is pulled from now."""
     settings = settings or get_settings()
     row = _row(session)
     if row is not None and row.url:
-        return Connection(url=row.url, token=settings.scraper_token if row.token is None else row.token, source="saved")
-    if settings.scraper_url.strip():
-        return Connection(url=settings.scraper_url.strip().rstrip("/"), token=settings.scraper_token, source="env")
+        return Connection(url=row.url, token=token_for(session, settings, row.url), source="saved")
+    if env_url := _env_url(settings):
+        return Connection(url=env_url, token=settings.scraper_token, source="env")
     return Connection(url=None, token="", source=None)
 
 
@@ -75,8 +96,10 @@ def normalize_url(url: str) -> str:
 
 def save_connection(session: Session, url: str | None, token: str | None) -> None:
     """Save the repository chosen on the Jobs page and commit. A blank ``url`` drops the
-    choice (the server's default applies again). ``token=None`` keeps the saved token
-    (or the server's, while none was saved); ``""`` = no token. ``ValueError`` for a bad URL."""
+    choice (the server's default applies again). ``token=None`` keeps the saved token only
+    while the address stays the same; another address starts without one (``token_for``
+    then gives it the server's token only if it is the server's address). ``""`` = no token.
+    ``ValueError`` for a bad URL."""
     row = _row(session)
     if not url or not url.strip():
         if row is not None:
@@ -87,7 +110,9 @@ def save_connection(session: Session, url: str | None, token: str | None) -> Non
     if row is None:
         row = JobRepositorySettings()
         session.add(row)
-    row.url = normalized
     if token is not None:
         row.token = token.strip()
+    elif row.url != normalized:
+        row.token = None  # the old address's token never goes to the new one
+    row.url = normalized
     session.commit()

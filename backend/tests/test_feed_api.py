@@ -139,3 +139,44 @@ def test_checking_without_a_token_uses_the_saved_one(client, scraper):
     client.put(f"{BASE}/repository", json={"url": "http://repo:8100", "token": "kept"})
     client.post(f"{BASE}/repository/test", json={"url": "http://repo:8100"})
     assert scraper.opened[-1] == ("http://repo:8100", "kept")
+
+
+def _with_env_token(url="http://scraper:8100", token="server-secret"):
+    settings = app.dependency_overrides[get_settings]().model_copy(update={"scraper_url": url, "scraper_token": token})
+    app.dependency_overrides[get_settings] = lambda: settings
+
+
+def test_no_token_goes_to_another_address(client, scraper):
+    """Neither the saved token nor the server's is ever sent to an address it is not for."""
+    _with_env_token()
+    client.put(f"{BASE}/repository", json={"url": "http://repo:8100", "token": "saved-secret"})
+
+    client.post(f"{BASE}/repository/test", json={"url": "http://attacker.example"})
+    assert scraper.opened[-1] == ("http://attacker.example", "")
+
+    # Each token goes to its own address only.
+    client.post(f"{BASE}/repository/test", json={"url": "http://repo:8100/"})
+    assert scraper.opened[-1] == ("http://repo:8100", "saved-secret")
+    client.post(f"{BASE}/repository/test", json={"url": "http://scraper:8100"})
+    assert scraper.opened[-1] == ("http://scraper:8100", "server-secret")
+
+
+def test_saving_another_address_drops_the_old_token(client, scraper, db_session):
+    _with_env_token()
+    client.put(f"{BASE}/repository", json={"url": "http://repo:8100", "token": "saved-secret"})
+
+    body = client.put(f"{BASE}/repository", json={"url": "http://other:8100"}).json()
+
+    assert body["has_token"] is False
+    assert scraper.opened[-1] == ("http://other:8100", "")
+    assert db_session.scalar(select(models.JobRepositorySettings.token)) is None
+
+
+def test_the_servers_token_goes_only_to_the_servers_address(client, scraper):
+    _with_env_token()
+    # Saved without a token: the server's address keeps the server's token ...
+    assert client.put(f"{BASE}/repository", json={"url": "http://scraper:8100/"}).json()["has_token"] is True
+    assert scraper.opened[-1] == ("http://scraper:8100", "server-secret")
+    # ... another address gets none.
+    assert client.put(f"{BASE}/repository", json={"url": "http://elsewhere:8100"}).json()["has_token"] is False
+    assert scraper.opened[-1] == ("http://elsewhere:8100", "")

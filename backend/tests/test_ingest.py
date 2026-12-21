@@ -294,3 +294,17 @@ def test_categories_the_repository_does_not_offer_are_not_asked_for(task_engine,
     with _session(task_engine) as s:
         row = s.scalar(select(models.JobCategorySettings))
         assert row.catalogue == [{"key": "other", "label": "Other"}] and row.catalogue_origin == "http://scraper:8100"
+
+
+def test_a_migrated_address_gets_the_servers_token_only_if_it_is_the_servers(task_engine, monkeypatch):
+    from app.services.job_repository import connection
+
+    monkeypatch.setenv("SCRAPER_TOKEN", "server-secret")
+    get_settings.cache_clear()
+    with _session(task_engine) as s:
+        s.add(models.JobRepositorySettings(url="http://scraper:8100"))  # as 0024 seeds it
+        s.commit()
+        assert connection(s).token == "server-secret"
+        s.scalar(select(models.JobRepositorySettings)).url = "https://other.example"
+        s.commit()
+        assert connection(s).token == ""
