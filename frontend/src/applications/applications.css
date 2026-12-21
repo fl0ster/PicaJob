@@ -370,14 +370,6 @@
     color: var(--text);
   }
 }
-.app-edited {
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--accent-bg);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 600;
-}
 .app-pay-actions {
   display: inline-flex;
   gap: 6px;
