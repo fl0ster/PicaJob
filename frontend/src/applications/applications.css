@@ -1449,13 +1449,16 @@
     min-width: 0;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    /* Safe: a label too long for the pill overflows at its end (where it is cut off with an
+       ellipsis), not on both sides. */
+    justify-content: safe center;
     white-space: nowrap;
     overflow: hidden;
   }
 }
 
-/* Named interview round on the status pill: truncated with an ellipsis when long */
+/* The pill's label (a state's name, or the interview round's): truncated with an ellipsis when long */
+.app-status-label,
 .app-status-round {
   display: inline-block;
   min-width: 0;
