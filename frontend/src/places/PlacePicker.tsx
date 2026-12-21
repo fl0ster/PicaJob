@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { Globe, MapPin } from 'lucide-react'
 import Picker from '../shell/Picker.tsx'
 import { findCountries, findCountry, flagOf } from './countries.ts'
@@ -26,19 +26,35 @@ type Props = Place & {
   onChange: (place: Place) => void
   label: string
   disabled?: boolean
+  /** Opens from a button of this class with this icon alone, the place being shown elsewhere. */
+  icon?: ReactNode
+  iconClass?: string
+  /** The place as shown elsewhere, which the panel opens under. */
+  anchor?: RefObject<HTMLElement | null>
 }
 
 /** A city and its country as underlined text, which opens the list of countries with a field to
  * filter it, and one for any city. Done, Enter in the city or a click outside applies it; Cancel and
  * Escape don't. */
-export default function PlacePicker({ city, country, onChange, label, disabled }: Props) {
+export default function PlacePicker({
+  city,
+  country,
+  onChange,
+  label,
+  disabled,
+  icon,
+  iconClass,
+  anchor,
+}: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const current: Choice = { city, country, cityIn: country }
   const [choice, setChoice] = useState(current)
   return (
     <Picker
       panel={panel}
-      icon={flag(country) ?? <MapPin size={14} aria-hidden="true" />}
+      icon={icon ?? flag(country) ?? <MapPin size={14} aria-hidden="true" />}
+      iconClass={iconClass}
+      anchor={anchor}
       text={[city, country].filter(Boolean).join(', ') || 'Add a location'}
       label={label}
       panelClass="place-panel"

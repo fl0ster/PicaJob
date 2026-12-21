@@ -364,14 +364,11 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text-h);
-}
-.app-edited {
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--accent-bg);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 600;
+
+  &.muted {
+    font-weight: 400;
+    color: var(--text);
+  }
 }
 .app-pay-actions {
   display: inline-flex;
@@ -950,10 +947,11 @@
 }
 
 /* The circled icon buttons: the pencils of the timeline and of a round's Prepare view, and those
-   that edit the salary. */
+   that edit the salary and the location. */
 .app-detail .app-card-head button.app-icon-btn,
 .iv-prep .iv-prep-title button.app-icon-btn,
-.app-detail .app-pay-actions > button.app-icon-btn {
+.app-detail .app-pay-actions > button.app-icon-btn,
+.app-detail .app-pay-actions > .picker > button.app-icon-btn {
   width: 36px;
   height: 36px;
   border: 1px solid var(--border);
