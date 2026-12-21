@@ -21,13 +21,16 @@ has its own tests: `cd packages/jobparse && pytest`.
 
 Jobs come from a separate service, the job repository (`job-repository/`, see its README),
 which the scraper (`scraper/`) fills. The app never scrapes; it pulls parsed postings from
-the repository's feed (`JOB_REPOSITORY_URL`, default the bundled `http://job-repository:8100`)
-every `FEED_SYNC_INTERVAL_SECONDS`, one cursor per source and role category. Only the
-categories the user opted in to on the Jobs page are pulled (`/api/job-categories`); until
-they choose, or if they skip, nothing is ingested. To use a remote repository, set
-`JOB_REPOSITORY_URL` and `JOB_REPOSITORY_TOKEN` (step by step: "Switching to a remote job
-repository" in the root README; the old `SCRAPER_URL` / `SCRAPER_TOKEN` names still work).
-On the next sync the app notices the new origin and resets its cursors. Company ids need
+the repository's feed every `FEED_SYNC_INTERVAL_SECONDS`, one cursor per source and role
+category. Which repository is chosen on the Jobs page (address, optional token and a
+connection check: `/api/feed/repository`, stored per account in `job_repository_settings`);
+without a choice the server's `JOB_REPOSITORY_URL` / `JOB_REPOSITORY_TOKEN` apply (the old
+`SCRAPER_URL` / `SCRAPER_TOKEN` names still work), and with neither, as on a fresh install,
+nothing is pulled. The categories to pick from are the repository's own
+(`GET /v1/categories`), each scored against the work history and the job-matching
+preferences; only those the user opted in to are pulled (`/api/job-categories`). Until they
+choose, or if they skip, nothing is ingested. On the next sync after the repository changes,
+the app notices the new origin and resets its cursors. Company ids need
 nothing: they derive from the name with the same `company_key` everywhere. For local
 development, run the repository next to the API: `cd job-repository && python -m
 pica_job_repository`.

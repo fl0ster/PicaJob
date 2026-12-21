@@ -95,7 +95,7 @@ def test_job_page_fetches_a_cleared_description_back(client, db_session, scraper
 
 
 def test_rescoring_fetches_a_cleared_description_back(task_engine, requests_seen, scraper, monkeypatch):  # noqa: F811
-    monkeypatch.setattr("app.services.job_descriptions.ScraperClient", lambda: scraper)
+    monkeypatch.setattr("app.services.job_descriptions.scraper_for", lambda session: scraper)
     posting = scraper.add_posting(description="Needs Unity, fetched back.")
     with session_factory(task_engine)() as session:
         session.add(models.CandidateProfile(content="Senior Unity developer"))

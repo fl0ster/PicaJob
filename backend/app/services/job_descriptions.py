@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.integrations.scraper import ScraperClient, ScraperError
 from app.models import JobParseResult
+from app.services.job_repository import scraper_for
 
 log = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ def restore_description(session: Session, parsed: JobParseResult, client: Scrape
     if parsed.feed_posting_id is None:
         return False
     try:
-        posting = (client or ScraperClient()).posting(parsed.feed_posting_id)
+        posting = (client or scraper_for(session)).posting(parsed.feed_posting_id)
     except ScraperError as exc:
         log.info("Could not fetch back the description of job %d: %s", parsed.job_id, exc)
         return False

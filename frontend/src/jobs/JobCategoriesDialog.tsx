@@ -97,7 +97,21 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
       <div className="company-dialog-body match-body">
         {data ? (
           <>
-            {!data.has_work_history && <p className="cat-note">Add your work history to see match %.</p>}
+            {!data.repository_configured ? (
+              <p className="cat-note">
+                No job repository is set up. Choose one with the repository button next to the job search; its
+                categories show here.
+              </p>
+            ) : data.repository_error ? (
+              <p className="cat-warning cat-note">
+                {data.categories.length > 0
+                  ? "The job repository can't be reached: these are its categories from the last visit."
+                  : "The job repository can't be reached, so its categories are unknown."}
+              </p>
+            ) : null}
+            {data.repository_configured && !data.has_work_history && (
+              <p className="cat-note">Add your work history to see match %.</p>
+            )}
             <CategoryPicker
               // Sorted once scores exist; random until then (re-mounted when they arrive).
               key={scored(data) ? 'scored' : 'unscored'}
@@ -107,7 +121,7 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
               grouped
             />
             {saveError && <p className="error">{saveError}</p>}
-            {selected.size === 0 && <p className="cat-warning">No new jobs will be pulled</p>}
+            {selected.size === 0 && data.repository_configured && <p className="cat-warning">No new jobs will be pulled</p>}
           </>
         ) : error ? (
           <ErrorState variant="inline" errors={error} onRetry={retry} />
