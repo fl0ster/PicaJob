@@ -1,17 +1,16 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { Database } from 'lucide-react'
+import { useId, useState } from 'react'
 import { describeError } from '../cv/api.ts'
 import { useStore } from '../shell/store.ts'
 import { reloadJobCategories, saveJobCategories } from './categories.ts'
-import { BUNDLED_REPOSITORY, type FeedStatus, type RepositoryCheck, feedApi, feedStore } from './feed.ts'
-
-type Health = 'ok' | 'down' | 'none' | 'unknown'
-
-function health(feed: FeedStatus | null): Health {
-  if (feed === null) return 'unknown'
-  if (!feed.configured) return 'none'
-  return feed.reachable ? 'ok' : 'down'
-}
+import {
+  BUNDLED_REPOSITORY,
+  type FeedStatus,
+  type RepositoryCheck,
+  feedApi,
+  feedStore,
+  repositoryDown,
+  repositoryHealth as health,
+} from './feed.ts'
 
 /** One line on the repository in use: connected, unreachable or none. */
 function CurrentStatus({ feed }: { feed: FeedStatus | null }) {
@@ -52,7 +51,19 @@ function CheckResult({ check }: { check: RepositoryCheck }) {
 
 /** The address (and token) of the job repository: test it, then save it. Saving reloads the
  * feed status and the job categories, which come from the repository. */
-export function RepositoryForm({ feed, autoFocus = false }: { feed: FeedStatus | null; autoFocus?: boolean }) {
+export function RepositoryForm({
+  feed,
+  autoFocus = false,
+  showStatus = true,
+  onSaved,
+}: {
+  feed: FeedStatus | null
+  autoFocus?: boolean
+  /** Show the line on the repository in use (off where a summary already shows it). */
+  showStatus?: boolean
+  /** Called once a new repository is saved (its categories are being reloaded). */
+  onSaved?: () => void
+}) {
   const current = feed?.scraper_url ?? ''
   // The address typed so far; null = the one in use (which may load after the form opens).
   const [draft, setDraft] = useState<string | null>(null)
@@ -104,6 +115,7 @@ export function RepositoryForm({ feed, autoFocus = false }: { feed: FeedStatus |
       setToken('')
       setClearToken(false)
       setSaved(true)
+      onSaved?.()
       // The categories to pick from are the repository's own.
       reloadJobCategories().catch(() => {
         /* the Jobs page shows its own error when it loads them */
@@ -123,7 +135,7 @@ export function RepositoryForm({ feed, autoFocus = false }: { feed: FeedStatus |
         if (canSave) void save()
       }}
     >
-      <CurrentStatus feed={feed} />
+      {showStatus && <CurrentStatus feed={feed} />}
 
       <div className="repo-field">
         <label htmlFor={urlId} className="match-head">
@@ -204,61 +216,23 @@ export function RepositoryForm({ feed, autoFocus = false }: { feed: FeedStatus |
   )
 }
 
-const SUMMARY: Record<Health, string> = {
-  ok: 'Job repository: connected',
-  down: 'Job repository: cannot be reached',
-  none: 'Job repository: not set',
-  unknown: 'Job repository',
-}
-
-/** The job repository as a chip next to the job-matching settings; clicking opens a popup to
- * change its address and check the connection. It stays open until closed. */
-export default function RepositorySettings({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
+/** The job repository inside the job-categories popup: a summary line that opens the form.
+ * Open from the start while the repository is missing or unreachable. */
+export function RepositorySection({ onSaved }: { onSaved?: () => void }) {
   const feed = useStore(feedStore)
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const state = health(feed)
-  const summary = feed?.scraper_url ? `${SUMMARY[state]} (${feed.scraper_url})` : SUMMARY[state]
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (open && dialog && !dialog.open) dialog.showModal()
-  }, [open])
-
-  const close = () => {
-    dialogRef.current?.close()
-    onClose()
-  }
-
   return (
-    <>
-      <button type="button" className={`match-chip repo-chip ${state}`} onClick={onOpen} title={summary} aria-label={summary}>
-        <Database size={16} aria-hidden="true" />
+    <details className="repo-section" open={repositoryDown(feed)}>
+      <summary className={`repo-summary ${state}`}>
         <span className="repo-dot" aria-hidden="true" />
-      </button>
-
-      {open && (
-        <dialog
-          ref={dialogRef}
-          className="company-dialog match-dialog repo-dialog"
-          onClose={onClose}
-          onClick={(e) => e.target === dialogRef.current && close()}
-          aria-labelledby="repo-dialog-title"
-        >
-          <header className="company-dialog-head">
-            <div>
-              <h2 id="repo-dialog-title">Job repository</h2>
-              <p className="cat-subtitle">Jobs, and the categories you can pick, come from here.</p>
-            </div>
-            <button type="button" className="secondary small company-dialog-close" onClick={close} aria-label="Close">
-              ✕
-            </button>
-          </header>
-          <div className="company-dialog-body match-body">
-            <RepositoryForm feed={feed} autoFocus={!feed?.configured} />
-          </div>
-        </dialog>
-      )}
-    </>
+        <span className="repo-summary-text">
+          Job repository
+          {feed?.scraper_url ? <code>{feed.scraper_url}</code> : <span> not set</span>}
+        </span>
+      </summary>
+      {/* The summary shows the address; the status line adds why it cannot be reached. */}
+      <RepositoryForm feed={feed} showStatus={state === 'down'} onSaved={onSaved} />
+    </details>
   )
 }
 

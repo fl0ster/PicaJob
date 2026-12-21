@@ -90,6 +90,19 @@ export function loadFeed(signal?: AbortSignal): Promise<FeedStatus> {
 /** How often the feed status is re-checked while the Jobs page is open. */
 const STATUS_INTERVAL = 5 * 60_000
 
+/** The job repository's state: connected, unreachable, none set, or not loaded yet. */
+export function repositoryHealth(feed: FeedStatus | null): 'ok' | 'down' | 'none' | 'unknown' {
+  if (feed === null) return 'unknown'
+  if (!feed.configured) return 'none'
+  return feed.reachable ? 'ok' : 'down'
+}
+
+/** Whether the job repository is missing or cannot be reached (no new jobs arrive). */
+export function repositoryDown(feed: FeedStatus | null): boolean {
+  const state = repositoryHealth(feed)
+  return state === 'none' || state === 'down'
+}
+
 /** The feed problems worth telling the user about (empty when all is well). No repository at
  * all is not one: the repository chip and the empty job list say so. */
 export function feedIssues(feed: FeedStatus): string[] {

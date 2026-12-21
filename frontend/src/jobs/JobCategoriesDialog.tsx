@@ -9,8 +9,11 @@ import {
   scored,
 } from './categories.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
+import { loadFeed } from './feed.ts'
+import { RepositorySection } from './Repository.tsx'
 
-/** Popup to opt in to or out of job categories later (from the add-job pill or the empty feed). */
+/** Popup to opt in to or out of job categories later (from the add-job pill or the empty feed).
+ * The job repository they come from is set up here too, folded away while it works. */
 export default function JobCategoriesDialog({ onClose }: { onClose: () => void }) {
   const data = useStore(jobCategoriesStore)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -23,6 +26,9 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
   useEffect(() => {
     dialogRef.current?.showModal()
     if (jobCategoriesStore.get() === undefined) load()
+    loadFeed().catch(() => {
+      /* the section shows the last status */
+    })
   }, [load])
 
   const retry = () => {
@@ -95,15 +101,19 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
         </button>
       </header>
       <div className="company-dialog-body match-body">
+        <RepositorySection
+          // Another repository has other categories: toggles made for the old one are dropped.
+          onSaved={() => {
+            setPicked(null)
+            setSaveError(null)
+          }}
+        />
         {data ? (
           <>
             {!data.repository_configured ? (
-              <p className="cat-note">
-                No job repository is set up. Choose one with the repository button next to the job search; its
-                categories show here.
-              </p>
+              <p className="cat-note">Set up a job repository above; its categories show here.</p>
             ) : data.repository_error ? (
-              <p className="cat-warning cat-note">
+              <p className="cat-note warn">
                 {data.categories.length > 0
                   ? "The job repository can't be reached: these are its categories from the last visit."
                   : "The job repository can't be reached, so its categories are unknown."}
