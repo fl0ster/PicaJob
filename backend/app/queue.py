@@ -9,7 +9,8 @@ from typing import Any
 from redis import Redis
 from rq import Queue
 from rq.exceptions import NoSuchJobError
-from rq.job import Job
+from rq.job import Job, JobStatus
+from rq.results import Result
 
 from app.config import get_settings
 from app.tenancy import DEFAULT_TENANT, current_tenant, tenant_context
@@ -82,3 +83,24 @@ def own_job_ids(queue: Queue, job_ids: list[str], tenant: str) -> list[str]:
             if meta.get("tenant", DEFAULT_TENANT) == tenant:
                 own.append(job_id)
     return own
+
+
+CANCELLED = "Cancelled"
+"""The error a job cancelled while waiting is recorded as failed with (``cancel_pending``)."""
+
+
+def cancel_pending(queue: Queue, job: Job) -> bool:
+    """Take the waiting ``job`` off ``queue`` and record it as failed with ``CANCELLED``.
+
+    Recorded as *failed* rather than RQ's ``canceled`` on purpose: what a task left ``queued``
+    in the database (a CV, a prep sheet, a career-growth assessment) is reconciled from a
+    failed RQ job, so the cancellation shows there as a failure the user can retry. Returns
+    ``False`` when the job was no longer waiting (the worker took it meanwhile, or it is gone)."""
+    if not queue.remove(job.id):  # by id: a fetched job need not be the queue's job class
+        return False
+    with queue.connection.pipeline() as pipe:
+        job.set_status(JobStatus.FAILED, pipeline=pipe)
+        job.failed_job_registry.add(job, ttl=job.failure_ttl, exc_string=CANCELLED, pipeline=pipe)
+        Result.create_failure(job, job.failure_ttl, CANCELLED, pipeline=pipe)
+        pipe.execute()
+    return True

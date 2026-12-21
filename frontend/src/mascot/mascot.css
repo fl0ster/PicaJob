@@ -409,6 +409,59 @@
   grid-column: 3 / -1;
 }
 
+/* A waiting job's cancel cross, at the end of its first line; it shows on hover or focus (always on touch). */
+.queue-job.cancellable {
+  grid-template-columns: auto 1fr auto;
+
+  .queue-time {
+    grid-column: 2 / 3;
+  }
+}
+
+.queue-cancel {
+  grid-row: 1;
+  grid-column: 3;
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  color: var(--text);
+  background: transparent;
+  opacity: 0;
+
+  &:hover:not(:disabled) {
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+    border-color: transparent;
+  }
+  &:disabled {
+    opacity: 0;
+  }
+}
+
+.queue-job:is(:hover, :focus-within) .queue-cancel {
+  opacity: 1;
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+@media (hover: none) {
+  .queue-job .queue-cancel {
+    opacity: 1;
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+}
+
+.worker-panel-body h3 .queue-cancel-all {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 2px 10px;
+}
+
 .queue-empty {
   margin: 0;
   color: var(--text);
