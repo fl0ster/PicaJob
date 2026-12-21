@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { authApi } from '../auth/api.ts'
+import { APP } from '../auth/path.ts'
 import { WORK_MODES } from '../applications/api.ts'
 import { type CandidateDetailsInput, DEFAULT_GROWTH_REACH } from '../candidate-profile/api.ts'
 import { loadCandidateDetails } from '../candidate-profile/store.ts'
@@ -37,8 +39,17 @@ type Step = 'cv' | 'details' | 'career'
  * CV, check the personal details, check the work history. Each step saves as it goes, so a
  * reload starts again at the CV step with what was saved. Finishing marks the account as set
  * up (`POST /api/auth/onboarded`); a finish screen celebrates, and `onDone` opens the app.
+ * The mark top left leaves setup at any step (once finished, it opens the app): it signs out and loads `exitPath` afresh, dropping
+ * what the open step holds (what earlier steps saved stays, and signing in again resumes setup).
  */
-export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
+export default function OnboardingWizard({
+  onDone,
+  exitPath,
+}: {
+  onDone: () => void
+  /** Where leaving setup by the mark leads, signed out (a top-level path). */
+  exitPath: string
+}) {
   const [step, setStep] = useState<Step>('cv')
   const [cv, setCv] = useState<CvImportResult | null>(null)
   /** The details draft: the saved row, with a CV's values in its blank fields. */
@@ -62,6 +73,10 @@ export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
     )
   }, [attempt])
 
+  const exit = () => {
+    void authApi.logout().finally(() => window.location.replace(exitPath))
+  }
+
   const afterCv = (result: CvImportResult | null) => {
     if (result && result !== cv) {
       const base = details ?? EMPTY_DETAILS
@@ -77,7 +92,7 @@ export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
   // The same frame as the steps, so the bar fills on from the last step to 100%.
   if (finished) {
     return (
-      <WizardFrame step="career" complete>
+      <WizardFrame step="career" complete brandHref={APP} onBrand={onDone}>
         <DoneStep onOpen={onDone} />
       </WizardFrame>
     )
@@ -85,14 +100,14 @@ export default function OnboardingWizard({ onDone }: { onDone: () => void }) {
 
   if (loadError) {
     return (
-      <WizardFrame step={step}>
+      <WizardFrame step={step} brandHref={exitPath} onBrand={exit}>
         <ErrorState errors={`Could not load your profile: ${loadError}`} onRetry={() => setAttempt((a) => a + 1)} />
       </WizardFrame>
     )
   }
 
   return (
-    <WizardFrame step={step}>
+    <WizardFrame step={step} brandHref={exitPath} onBrand={exit}>
       {step === 'cv' && <CvStep result={cv} onNext={afterCv} />}
       {step === 'details' &&
         (details ? (
