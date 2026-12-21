@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { Pencil, Search } from 'lucide-react'
 import Picker from '../shell/Picker.tsx'
 import { findRoundTypes, roundTypeOf } from './interviewRounds.ts'
@@ -19,17 +19,20 @@ type Props = {
   defaultName: string
   /** Called once, when the panel closes on a changed name; with a blank one for the default. */
   onChange: (title: string) => void
+  /** The round's name as shown, which the panel opens under: it is what is being edited. */
+  anchor: RefObject<HTMLElement | null>
 }
 
 /** A circled pencil which opens a field to name an interview round, over the usual types of rounds.
  * Done, Enter or a click outside applies it; Cancel and Escape don't. */
-export default function RoundTypePicker({ title, defaultName, onChange }: Props) {
+export default function RoundTypePicker({ title, defaultName, onChange, anchor }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const current: Choice = { typed: '', picked: title }
   const [choice, setChoice] = useState(current)
   return (
     <Picker
       panel={panel}
+      anchor={anchor}
       icon={<Pencil size={16} aria-hidden="true" />}
       iconClass="app-icon-btn"
       text={title || defaultName}
