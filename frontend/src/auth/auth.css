@@ -179,3 +179,29 @@
   text-align: center;
   font-size: 13px;
 }
+
+/* ---------------- Curtain (curtain.ts) ---------------- */
+
+/* A still copy of the sign-in screen over the portal: only its two panels show, and they part. */
+.auth-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  background: none;
+  pointer-events: none;
+
+  .auth-brand {
+    position: relative;
+    height: 100%;
+  }
+
+  .auth-panel {
+    background: var(--canvas);
+  }
+
+  /* The card's entrance would replay on the copy */
+  * {
+    animation: none !important;
+  }
+}
