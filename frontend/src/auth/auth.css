@@ -182,6 +182,16 @@
 
 /* ---------------- Curtain (curtain.ts) ---------------- */
 
+/* Signing out: a still copy of the portal, scrolled as it was left, under the closing curtain */
+.auth-curtain-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  background: var(--canvas);
+  pointer-events: none;
+}
+
 /* A still copy of the sign-in screen over the portal: only its two panels show, and they part. */
 .auth-curtain {
   position: fixed;

@@ -7,7 +7,8 @@ import { getExtensions } from '../extensions.ts'
 import { type AuthState, authApi } from './api.ts'
 import { APP, LOGIN, ROOT, go, usePath } from './path.ts'
 import { Redirect } from './PathLink.tsx'
-import { AuthContext } from './session.ts'
+import { AuthContext, onSignedOut } from './session.ts'
+import { queryClient } from '../shell/queryClient.ts'
 import { canPart, partCurtain } from './curtain.ts'
 import '../updates/updates.css'
 import './auth.css'
@@ -37,6 +38,18 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       () => setFailed(true),
     )
   }, [attempt])
+
+  // Signed out in the app: on to the sign-in screen, nothing of the session kept.
+  useEffect(
+    () =>
+      onSignedOut(() => {
+        setState({ username: null, setup: false, onboarded: false })
+        go(LOGIN, { replace: true })
+        // Once the app is gone, so its queries are not refetched (and refused).
+        window.setTimeout(() => queryClient.clear())
+      }),
+    [],
+  )
 
   if (failed) {
     return (
