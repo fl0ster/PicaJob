@@ -1,12 +1,19 @@
+from pathlib import Path
+
 from pica_jobsources.parse import parse_page
-from pica_jobsources.sources import discover_sources, get_available_sources, load_source
+from pica_jobsources.sources import discover_sources, get_available_sources, load_source, validate_source
 from tests.conftest import page, write_source
 
 
-def test_builtin_sources_are_valid():
+def test_no_board_ships_built_in(sources_dir):
+    """Pica ships the scraper, not scrapers: every board is a drop-in the operator brings."""
+    assert get_available_sources() == []
+
+
+def test_builtin_sources_are_valid(builtin_dir, sources_dir):
+    write_source(builtin_dir, "builtin")
     infos = {info.key: info for info in discover_sources()}
-    assert "skillshot" in infos
-    assert {key: info.error for key, info in infos.items() if info.error} == {}
+    assert infos["builtin"].error is None
     for key in infos:
         domains = getattr(load_source(key), "DOMAINS", ())
         assert isinstance(domains, tuple) and all(isinstance(d, str) and d == d.lower() for d in domains), key
@@ -18,11 +25,15 @@ def test_drop_in_source_is_discovered(sources_dir):
     assert load_source("example").NAME == "Fake board"
 
 
-def test_drop_in_replaces_builtin_and_reloads_on_change(sources_dir):
-    path = write_source(sources_dir, "skillshot")
-    assert load_source("skillshot").NAME == "Fake board"
+def test_drop_in_replaces_builtin_and_reloads_on_change(builtin_dir, sources_dir):
+    write_source(builtin_dir, "board").write_text(
+        (builtin_dir / "board.py").read_text().replace("Fake board", "Built-in board")
+    )
+    assert load_source("board").NAME == "Built-in board"
+    path = write_source(sources_dir, "board")
+    assert load_source("board").NAME == "Fake board"
     path.write_text(path.read_text().replace("Fake board", "Patched board"))
-    assert load_source("skillshot").NAME == "Patched board"
+    assert load_source("board").NAME == "Patched board"
 
 
 def test_broken_drop_in_is_reported_not_raised(sources_dir):
@@ -63,3 +74,17 @@ def test_a_broken_board_category_hook_does_not_fail_the_page(sources_dir):
     path.write_text(path.read_text() + "\ndef parse_board_category(html):\n    raise ValueError('boom')\n")
     parsed = parse_page(load_source("fake"), page("QA Engineer", "ACME"))
     assert (parsed.error, parsed.role_category, parsed.role_category_raw) == (None, "qa", "")
+
+
+def test_the_example_source_is_a_valid_template(sources_dir):
+    """``sources/_example.py`` is skipped as it is; copied to ``<key>.py`` it is a working source."""
+    template = Path(__file__).resolve().parents[3] / "sources" / "_example.py"
+    (sources_dir / template.name).write_text(template.read_text())
+    assert get_available_sources() == []
+    (sources_dir / "example.py").write_text(template.read_text())
+    module = load_source("example")
+    assert validate_source(module) == []
+    ld = '{"@type": "JobPosting", "title": "Dev", "hiringOrganization": {"name": "ACME"}, "description": "<p>Build it</p>"}'
+    html = f'<html><head><script type="application/ld+json">{ld}</script></head></html>'
+    fields = (module.parse_title(html), module.parse_company(html), module.parse_description(html))
+    assert fields == ("Dev", "ACME", "Build it")
