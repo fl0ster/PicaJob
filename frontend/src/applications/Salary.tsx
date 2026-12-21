@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Pencil, Undo2 } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { describeError } from '../cv/api.ts'
+import SaveSlide, { SaveAnnouncement } from '../shell/SaveSlide.tsx'
+import { useSaveState } from '../shell/useSaveState.ts'
 import {
   type Application,
   type Salary as SalaryValue,
@@ -33,8 +35,8 @@ const fromDraft = (d: Draft): SalaryValue => ({
   gross: d.gross ? d.gross === 'gross' : null,
 })
 
-/** The job's salary as parsed from its page, which can be overridden for this application
- * (and reset back to the parsed value). */
+/** The job's salary as parsed from its page, which the circled pencil overrides for this
+ * application; the dot by the title then reverts it to the parsed value, as for the location. */
 export default function Salary({ application, onChange }: Props) {
   const { parsed_salary: parsedSalary, salary_override: salaryOverride } = application
   const salary = salaryOverride ?? parsedSalary
@@ -42,12 +44,13 @@ export default function Salary({ application, onChange }: Props) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(salary))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { state, track } = useSaveState()
 
   const save = async (salary_override: SalaryValue | null) => {
     setBusy(true)
     setError(null)
     try {
-      onChange(await applicationsApi.setOverrides(application.id, { salary_override }))
+      onChange(await track(applicationsApi.setOverrides(application.id, { salary_override })))
       return true
     } catch (e) {
       setError(describeError(e))
@@ -82,7 +85,20 @@ export default function Salary({ application, onChange }: Props) {
 
   return (
     <section className="app-section app-pay" aria-labelledby={`app-salary-${application.id}`}>
-      <h3 id={`app-salary-${application.id}`}>Salary</h3>
+      <h3>
+        <SaveSlide
+          state={state}
+          revert={{
+            edited: salaryOverride !== null,
+            onRevert: () => void save(null),
+            label: `Edited by you. Revert to the parsed salary: ${original || 'none'}`,
+            disabled: busy,
+          }}
+        >
+          <span id={`app-salary-${application.id}`}>Salary</span>
+        </SaveSlide>
+      </h3>
+      <SaveAnnouncement state={state} />
 
       {editing ? (
         <div className="app-salary-form">
@@ -132,7 +148,6 @@ export default function Salary({ application, onChange }: Props) {
           >
             {formatSalary(salary) || 'Unknown'}
           </span>
-          {salaryOverride && <span className="app-edited">edited</span>}
           <span className="app-pay-actions">
             <button
               type="button"
@@ -144,18 +159,6 @@ export default function Salary({ application, onChange }: Props) {
             >
               <Pencil size={16} aria-hidden="true" />
             </button>
-            {salaryOverride && (
-              <button
-                type="button"
-                className="app-icon-btn"
-                onClick={() => void save(null)}
-                disabled={busy}
-                title={`Back to the parsed salary${original ? `: ${original}` : ' (none)'}`}
-                aria-label="Back to the parsed salary"
-              >
-                <Undo2 size={16} aria-hidden="true" />
-              </button>
-            )}
           </span>
         </div>
       )}

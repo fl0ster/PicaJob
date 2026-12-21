@@ -111,11 +111,13 @@ EXCLUDED: frozenset[str] = frozenset(
         "job_evaluations",
         "job_decisions",
         "job_evaluation_failures",
+        "job_repository_settings",
     }
 )
 """Tenant tables left out: the job feed, its scores and the sync state (all rebuilt by the
-feed). The jobs the user acted on travel as ``data/jobs.json`` instead. A new tenant table
-must be added to ``EXPORTED`` or here (a test checks)."""
+feed), and the job repository it comes from (its token is a secret: it is chosen again on the
+Jobs page after an import). The jobs the user acted on travel as ``data/jobs.json`` instead.
+A new tenant table must be added to ``EXPORTED`` or here (a test checks)."""
 
 EXPORT_ONLY: frozenset[str] = frozenset({OpenRouterUsage.__tablename__})
 """Exported but never restored: the LLM usage is what the token allowance counts."""

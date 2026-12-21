@@ -202,6 +202,9 @@ that store nothing you send and never train on it. Pica never applies or writes 
 - **worker** and **scheduler**: run the background work, such as scoring jobs, writing CVs and checking Gmail.
 - **scraper**: visits the job boards on a schedule. Its settings page is at `http://<pi-address>:8100`.
 - **job repository**: reads the pages the scraper fetched and hands the listings to the app.
+  Pica only pulls from it once you choose it: on the Jobs page, enter
+  `http://job-repository:8100`, check the connection and save (or set `JOB_REPOSITORY_URL` in
+  `.env` to make it the default).
 - **redis**: the queue between them.
 
 ## Optional extras
@@ -260,7 +263,8 @@ If you installed Pica before these settings existed, download `docker-compose.ym
 ### Run the job repository somewhere else
 
 The scraper and the job repository can also run on another server, for example so that one
-feed serves several machines. See [`job-repository/README.md`](job-repository/README.md) and
+feed serves several machines. Enter its address (and read token, if it has one) on the Jobs
+page; the job categories you can pick then come from that repository. See [`job-repository/README.md`](job-repository/README.md) and
 [`scraper/README.md`](scraper/README.md).
 
 ## Contributing

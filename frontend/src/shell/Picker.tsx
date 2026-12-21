@@ -140,6 +140,8 @@ type Props = Pick<
   iconClass?: string
   /** What is set, as the text at rest. */
   text: string
+  /** Where the panel is placed, when not under the button: the text it changes, shown elsewhere. */
+  anchor?: RefObject<HTMLElement | null>
   panelClass: string
   /** The panel opens: start from what is set. */
   onOpen: () => void
@@ -160,6 +162,7 @@ export default function Picker({
   onApply,
   disabled = false,
   onClear,
+  anchor,
   ...rest
 }: Props) {
   const id = useId()
@@ -203,7 +206,7 @@ export default function Picker({
       <PickerPanel
         {...rest}
         panel={panel}
-        anchor={trigger}
+        anchor={anchor ?? trigger}
         id={id}
         label={label}
         onToggle={onToggle}

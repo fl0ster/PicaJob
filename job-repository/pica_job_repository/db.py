@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import shutil
 from functools import lru_cache
+from pathlib import Path
 
 from pica_jobparse.text.role_category import OTHER
 from sqlalchemy import Engine, create_engine, event, inspect, text
@@ -25,6 +27,12 @@ ADDED_INDEXES = {
 MOVE_HTML_BATCH = 100
 """Postings whose page moves to ``posting_html`` per transaction: the freed space is reused
 by the next batch, so the database file grows by about one batch, not by every page."""
+WAL_SIZE_LIMIT = 64 * 1024 * 1024
+"""Bytes the ``-wal`` file is cut back to after a checkpoint (it otherwise keeps its peak size)."""
+VACUUM_MIN_FREE_PAGES = 1024
+"""Free pages (about 4 MB) below which ``reclaim_space`` leaves the file as it is."""
+VACUUM_STEP_PAGES = 2000
+"""Pages ``reclaim_space`` gives back per transaction, so ingest waits only briefly."""
 
 
 def make_engine(url: str) -> Engine:
@@ -37,6 +45,7 @@ def make_engine(url: str) -> Engine:
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA busy_timeout=10000")
             cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.execute(f"PRAGMA journal_size_limit={WAL_SIZE_LIMIT}")
             cursor.close()
 
     return engine
@@ -111,7 +120,8 @@ def init_db(engine: Engine | None = None) -> None:
     ``postings.run_id`` column are simply ignored. Stored pages move out of ``postings``
     (``_move_html_out``). Parsed postings stored before role
     categories existed get ``"other"`` in one UPDATE: re-parsing every stored page on start
-    takes too long and too much memory on a Raspberry Pi."""
+    takes too long and too much memory on a Raspberry Pi. Last, the file switches to
+    incremental vacuum (``enable_incremental_vacuum``)."""
     engine = engine or get_engine()
     Base.metadata.create_all(engine)
     _add_missing_columns(engine)
@@ -123,3 +133,60 @@ def init_db(engine: Engine | None = None) -> None:
         ).rowcount
     if done:
         log.info("Gave %d stored postings the role category %r", done, OTHER)
+    enable_incremental_vacuum(engine)
+
+
+def _sqlite_file(engine: Engine) -> Path | None:
+    database = engine.url.database if engine.dialect.name == "sqlite" else None
+    return Path(database) if database and database != ":memory:" else None
+
+
+def enable_incremental_vacuum(engine: Engine) -> None:
+    """Switch the SQLite file to ``auto_vacuum=INCREMENTAL``, so ``reclaim_space`` can give
+    the pages of pruned postings back to the disk. A database created without it needs one
+    full ``VACUUM`` (a rewrite of the file, about twice its size on disk while it runs).
+    Never fails startup: a skipped or failed conversion is tried again at the next start."""
+    path = _sqlite_file(engine)
+    if path is None:
+        return
+    try:
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            if conn.exec_driver_sql("PRAGMA auto_vacuum").scalar() == 2:
+                return
+            size = sum(p.stat().st_size for p in (path, Path(f"{path}-wal")) if p.exists())
+            if shutil.disk_usage(path.parent).free < size:
+                log.warning("Not enabling incremental vacuum: VACUUM needs %d MB free next to %s", size >> 20, path)
+                return
+            log.info("Enabling incremental vacuum (once; may take minutes on a Raspberry Pi)")
+            conn.exec_driver_sql("PRAGMA auto_vacuum=INCREMENTAL")
+            conn.exec_driver_sql("VACUUM")
+            log.info("Incremental vacuum enabled")
+    except Exception:
+        log.warning("Enabling incremental vacuum failed; retrying at the next start", exc_info=True)
+
+
+def reclaim_space(engine: Engine, min_free_pages: int = VACUUM_MIN_FREE_PAGES) -> int:
+    """Give free pages back to the disk (``incremental_vacuum``, ``VACUUM_STEP_PAGES`` per
+    transaction) and truncate the WAL, once at least ``min_free_pages`` are free. Returns
+    the number of pages given back (0 off SQLite or without incremental vacuum)."""
+    if _sqlite_file(engine) is None:
+        return 0
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        if conn.exec_driver_sql("PRAGMA auto_vacuum").scalar() != 2:
+            return 0
+        free = conn.exec_driver_sql("PRAGMA freelist_count").scalar() or 0
+        if free < min_free_pages:
+            return 0
+        cursor = conn.connection.cursor()
+        try:
+            for _ in range(free // VACUUM_STEP_PAGES + 1):
+                # Each step of the statement frees one page (an empty row) and SQLAlchemy
+                # would stop at the first: fetch them all on the DB-API cursor.
+                cursor.execute(f"PRAGMA incremental_vacuum({VACUUM_STEP_PAGES})")
+                cursor.fetchall()
+        finally:
+            cursor.close()
+        freed = free - (conn.exec_driver_sql("PRAGMA freelist_count").scalar() or 0)
+        conn.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+    log.info("Gave %d free pages back to the disk", freed)
+    return freed

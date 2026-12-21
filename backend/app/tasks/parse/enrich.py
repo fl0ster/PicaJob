@@ -31,9 +31,11 @@ from sqlalchemy import select
 
 from app.config import Settings, get_settings
 from app.db import session_factory
-from app.integrations.scraper import ScraperClient, ScraperError, ScraperUnavailable
+from app.integrations.scraper import ScraperClient, ScraperError, ScraperNotConfigured, ScraperUnavailable
 from app.models import Application, JobParseResult
+from app.queue import offer_meta
 from app.services.applications import FINAL_STATUSES, plan_parsed_rounds
+from app.services.job_repository import scraper_for
 from app.tasks.interview_prep import enqueue_upcoming_prep
 from app.tasks.parse.parse import store_interview_steps, store_technologies
 
@@ -50,7 +52,7 @@ def _enrich_from_feed(parsed: JobParseResult, client: ScraperClient) -> bool:
     on the scraper, so the app has to run it."""
     try:
         enrichment = client.enrich(parsed.feed_posting_id)
-    except ScraperUnavailable:
+    except (ScraperUnavailable, ScraperNotConfigured):
         log.info("The scraper does not enrich postings; enriching job %d here", parsed.job_id)
         return False
     except ScraperError as exc:
@@ -83,7 +85,7 @@ def enrich_job(job_parse_result_id: int, client: ScraperClient | None = None) ->
 
         missing = parsed.interview_steps is None or parsed.technologies is None
         from_feed = parsed.feed_posting_id is not None and missing
-        if not from_feed or not _enrich_from_feed(parsed, client or ScraperClient()):
+        if not from_feed or not _enrich_from_feed(parsed, client or scraper_for(session)):
             if parsed.interview_steps is None:
                 store_interview_steps(session, parsed)
             if parsed.technologies is None:
@@ -133,7 +135,7 @@ def enqueue_enrichment(queue: Queue, settings: Settings | None, parsed: JobParse
             job_timeout=ENRICH_TIMEOUT,
             result_ttl=settings.job_result_ttl,
             failure_ttl=settings.job_result_ttl,
-            meta={"job_parse_result_id": parsed.id, "job_id": parsed.job_id},
+            meta={"job_parse_result_id": parsed.id, "job_id": parsed.job_id, **offer_meta(parsed)},
             description=f"enrich job {parsed.job_id}",
         )
     except Exception:

@@ -370,6 +370,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             truncated=page.truncated,
         )
 
+    @app.get("/v1/postings/{posting_id}", response_model=PostingOut, dependencies=[v1])
+    def posting(posting_id: int, session: SessionDep) -> PostingOut:
+        """One posting by its feed id, e.g. for a client that dropped its copy of the
+        description. 404 once it is pruned (or when it could not be parsed)."""
+        row = session.get(Posting, posting_id)
+        if row is None or row.parse_error is not None:
+            raise HTTPException(404, "posting not found")
+        return _posting_out(row, include_html=False)
+
     @app.get("/v1/categories", response_model=list[CategoryOut], dependencies=[v1])
     def categories(session: SessionDep) -> list[CategoryOut]:
         """Every role category (a fixed, coarse set shared by all boards), with how many

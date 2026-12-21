@@ -59,7 +59,7 @@ from app import llm_calls
 from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import Application, ApplicationEvent, GeneratedCV, WorkHistoryEntry, WorkJournalEntry
-from app.queue import get_queue
+from app.queue import get_queue, offer_meta
 from app.services.applications import FINAL_STATUSES, INTERVIEW_STATUS
 from app.services.candidate_profile import _work_history_payload, started_positions, work_history_id
 from app.services.llm_access import llm_available
@@ -818,8 +818,7 @@ def enqueue_prep_sheet(
             meta={
                 "application_id": application.id,
                 "event_id": event.id,
-                "title": parsed.title or "",
-                "company": parsed.company.name if parsed.company is not None else "",
+                **offer_meta(parsed),
             },
             description=f"prepare interview round {event.id} of application {application.id}",
         )

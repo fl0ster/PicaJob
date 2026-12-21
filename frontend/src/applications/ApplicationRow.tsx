@@ -12,7 +12,7 @@ type Props = {
   onOpen: (id: number) => void
   onOpenCompany: (id: string) => void
   onRescored: (fresh: EvaluatedJobDetail) => void
-  /** The controls on the right of the row (status badge, offer answers…). */
+  /** The controls on the right of the row (status badge, offer answers…), after the offer's link. */
   actions: ReactNode
 }
 
@@ -35,10 +35,7 @@ export default function ApplicationRow({ application: a, onOpen, onOpenCompany, 
               onRescored={onRescored}
             />
           )}
-          <span className="job-title item-title">
-            {a.job.title ?? a.job.link}
-            <JobLink href={a.job.link} title={a.job.title} nested />
-          </span>
+          <span className="job-title item-title">{a.job.title ?? a.job.link}</span>
           <div className="job-meta">
             {a.job.company && (
               <span className="job-company">
@@ -61,6 +58,7 @@ export default function ApplicationRow({ application: a, onOpen, onOpenCompany, 
             e.preventDefault()
           }}
         >
+          <JobLink href={a.job.link} title={a.job.title} nested />
           {actions}
         </div>
       </button>

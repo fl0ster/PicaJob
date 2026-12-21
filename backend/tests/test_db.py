@@ -182,3 +182,39 @@ def test_another_version_location_is_migrated_too(tmp_path, monkeypatch):
     assert "extra_things" in inspect(engine).get_table_names()
     with session_factory(engine)() as session:
         assert alembic_revision(session) == ScriptDirectory.from_config(alembic_config(extra=False)).get_current_head()
+
+
+def test_0024_keeps_the_repository_an_install_already_synced_from(tmp_path):
+    from alembic import command
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    config = alembic_config()
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0023")
+    with engine.begin() as conn:
+        conn.exec_driver_sql("INSERT INTO tenants (id, created_at) VALUES ('default', '2026-01-01')")
+        conn.exec_driver_sql("INSERT INTO tenants (id, created_at) VALUES ('fresh', '2026-01-01')")
+        conn.exec_driver_sql(
+            "INSERT INTO feed_state (tenant_id, stream, cursor, value) VALUES"
+            " ('default', 'origin', 0, ' https://repo.example.com/ '), ('default', 'postings:a|data', 4, NULL),"
+            " ('fresh', 'origin', 0, '/')"
+        )
+
+    init_db(engine)
+    with engine.connect() as conn:
+        # Normalized as the app compares addresses, so the server's token still matches it.
+        assert conn.exec_driver_sql("SELECT tenant_id, url, token FROM job_repository_settings").all() == [
+            ("default", "https://repo.example.com", None)
+        ]
+        # The origin too, or the first sync would take the same address for a feed move.
+        assert conn.exec_driver_sql("SELECT tenant_id, value FROM feed_state WHERE stream = 'origin'").all() == [
+            ("default", "https://repo.example.com"),
+            ("fresh", ""),
+        ]
+
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.downgrade(config, "0023")
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT count(*) FROM feed_state").scalar() == 3

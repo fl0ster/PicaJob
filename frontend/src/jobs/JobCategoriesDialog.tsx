@@ -9,8 +9,11 @@ import {
   scored,
 } from './categories.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
+import { loadFeed } from './feed.ts'
+import { RepositorySection } from './Repository.tsx'
 
-/** Popup to opt in to or out of job categories later (from the add-job pill or the empty feed). */
+/** Popup to opt in to or out of job categories later (from the add-job pill or the empty feed).
+ * The job repository they come from is set up here too, folded away while it works. */
 export default function JobCategoriesDialog({ onClose }: { onClose: () => void }) {
   const data = useStore(jobCategoriesStore)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -23,6 +26,9 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
   useEffect(() => {
     dialogRef.current?.showModal()
     if (jobCategoriesStore.get() === undefined) load()
+    loadFeed().catch(() => {
+      /* the section shows the last status */
+    })
   }, [load])
 
   const retry = () => {
@@ -95,9 +101,27 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
         </button>
       </header>
       <div className="company-dialog-body match-body">
+        <RepositorySection
+          // Another repository has other categories: toggles made for the old one are dropped.
+          onSaved={() => {
+            setPicked(null)
+            setSaveError(null)
+          }}
+        />
         {data ? (
           <>
-            {!data.has_work_history && <p className="cat-note">Add your work history to see match %.</p>}
+            {!data.repository_configured ? (
+              <p className="cat-note">Set up a job repository above; its categories show here.</p>
+            ) : data.repository_error ? (
+              <p className="cat-note warn">
+                {data.categories.length > 0
+                  ? "The job repository can't be reached: these are its categories from the last visit."
+                  : "The job repository can't be reached, so its categories are unknown."}
+              </p>
+            ) : null}
+            {data.repository_configured && !data.has_work_history && (
+              <p className="cat-note">Add your work history to see match %.</p>
+            )}
             <CategoryPicker
               // Sorted once scores exist; random until then (re-mounted when they arrive).
               key={scored(data) ? 'scored' : 'unscored'}
@@ -107,7 +131,7 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
               grouped
             />
             {saveError && <p className="error">{saveError}</p>}
-            {selected.size === 0 && <p className="cat-warning">No new jobs will be pulled</p>}
+            {selected.size === 0 && data.repository_configured && <p className="cat-warning">No new jobs will be pulled</p>}
           </>
         ) : error ? (
           <ErrorState variant="inline" errors={error} onRetry={retry} />

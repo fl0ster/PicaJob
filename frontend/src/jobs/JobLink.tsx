@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react'
 import type { KeyboardEvent, MouseEvent } from 'react'
+import './jobLink.css'
 
 type Props = {
   href: string
@@ -8,10 +9,10 @@ type Props = {
   nested?: boolean
 }
 
-/** Icon button after a job's title that opens the offer itself in a new tab. */
+/** Circle button (the look of the edit pencil) that opens the offer itself in a new tab. */
 export default function JobLink({ href, title, nested = false }: Props) {
   const label = `Open the offer${title ? ` for ${title}` : ''} in a new tab`
-  const icon = <ExternalLink size={14} aria-hidden="true" />
+  const icon = <ExternalLink size={16} aria-hidden="true" />
   if (!nested) {
     return (
       <a className="job-link" href={href} target="_blank" rel="noreferrer" title={label} aria-label={label} data-no-drag>

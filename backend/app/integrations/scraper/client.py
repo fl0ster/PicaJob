@@ -1,15 +1,21 @@
-"""HTTP client of the scraper's ``/v1`` API (``Settings.scraper_url``, bearer
-``Settings.scraper_token``). The app only ever talks to the scraper through this client,
-whether the scraper is bundled in docker-compose or a remote service."""
+"""HTTP client of the job repository's ``/v1`` API (named after the scraper that served it
+before the split). The app only ever talks to the repository through this client, whether it
+is bundled in docker-compose or a remote service. Which repository, and its token, is
+``app.services.job_repository.connection``: chosen on the Jobs page, else the server's
+``Settings.scraper_url`` / ``scraper_token``."""
 
 from __future__ import annotations
 
-from typing import Any, TypeVar
+from collections.abc import Callable
+from typing import Annotated, Any, TypeVar
 
 import httpx
+from fastapi import Depends
 from pydantic import BaseModel, ValidationError
+from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
+from app.db import get_session
 from app.integrations.scraper.models import (
     Category,
     Embeddable,
@@ -17,6 +23,7 @@ from app.integrations.scraper.models import (
     Extracted,
     FeedSource,
     Meta,
+    Posting,
     PostingPage,
 )
 
@@ -36,19 +43,36 @@ class ScraperUnavailable(ScraperError):
     """The scraper answered 503: the feature (e.g. enrichment) is not configured there."""
 
 
+class ScraperNotConfigured(ScraperError):
+    """No job repository is configured: nothing to ask."""
+
+
 class ScraperClient:
-    def __init__(self, settings: Settings | None = None, *, transport: httpx.BaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        *,
+        url: str | None = None,
+        token: str | None = None,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        """``url`` and ``token`` default to the server's ``scraper_url`` / ``scraper_token``;
+        an empty ``url`` means no repository (every call raises ``ScraperNotConfigured``)."""
         self.settings = settings or get_settings()
+        self.url = (self.settings.scraper_url if url is None else url).strip().rstrip("/")
+        self.token = self.settings.scraper_token if token is None else token
         self._transport = transport
 
     def _request(self, method: str, path: str, *, timeout: float | None = None, **kwargs: Any) -> Any:
-        headers = {"Authorization": f"Bearer {self.settings.scraper_token}"} if self.settings.scraper_token else {}
-        url = f"{self.settings.scraper_url.rstrip('/')}{path}"
+        if not self.url:
+            raise ScraperNotConfigured("no job repository is configured")
+        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        url = f"{self.url}{path}"
         try:
             with httpx.Client(timeout=timeout or self.settings.scraper_timeout, transport=self._transport) as client:
                 response = client.request(method, url, headers=headers, **kwargs)
         except httpx.HTTPError as exc:
-            raise ScraperError(f"scraper unreachable at {self.settings.scraper_url}: {exc}") from exc
+            raise ScraperError(f"job repository unreachable at {self.url}: {exc}") from exc
         if response.status_code >= 400:
             try:
                 detail = response.json().get("detail")
@@ -83,6 +107,10 @@ class ScraperClient:
         if sources:
             params["source"] = sources
         return self._parse(PostingPage, self._request("GET", "/v1/postings", params=params))
+
+    def posting(self, posting_id: int) -> Posting:
+        """One posting by its feed id; ``ScraperError`` with ``status_code`` 404 once pruned."""
+        return self._parse(Posting, self._request("GET", f"/v1/postings/{posting_id}"))
 
     def categories(self) -> list[Category]:
         """Every role category with its posting count (empty ones included)."""
@@ -119,6 +147,20 @@ class ScraperClient:
         return self._parse(Enrichment, data)
 
 
-def get_scraper() -> ScraperClient:
-    """FastAPI dependency (overridden in tests)."""
-    return ScraperClient()
+def get_scraper(
+    session: Annotated[Session, Depends(get_session)], settings: Annotated[Settings, Depends(get_settings)]
+) -> ScraperClient:
+    """FastAPI dependency: a client of the current tenant's repository (overridden in tests)."""
+    from app.services.job_repository import scraper_for  # imports this module
+
+    return scraper_for(session, settings)
+
+
+ScraperFactory = Callable[[str, str], ScraperClient]
+"""Builds a client of the repository at ``(url, token)``."""
+
+
+def get_scraper_factory(settings: Annotated[Settings, Depends(get_settings)]) -> ScraperFactory:
+    """FastAPI dependency: clients of a repository other than the current one, e.g. to test an
+    address before it is saved (overridden in tests)."""
+    return lambda url, token: ScraperClient(settings, url=url, token=token)

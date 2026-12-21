@@ -79,7 +79,7 @@ export type JobFeedPage = {
 }
 
 export type FeedParams = {
-  /** Job id: return older rows. */
+  /** Evaluation id (paging, newest score first): return the rows scored before it. */
   before?: number
   /** Evaluation id (polling): jobs whose newest score is newer than it, oldest score first —
    * newly scored and re-scored jobs alike, whatever their job id. */
@@ -198,7 +198,9 @@ export const jobsApi = {
    * A 409 (already scored against the latest profile) resolves too: there is nothing to wait for. */
   rescore: (id: number) =>
     fetch(`${API}/${id}/rescore`, { method: 'POST' }).then((r) => (r.status === 409 ? undefined : parse<void>(r))),
-  /** Re-score the newest 50 jobs with the current matching settings; scores made earlier
+  /** How many of the newest jobs `rescoreRecent` re-scores (the server's `RESCORE_RECENT_LIMIT`). */
+  rescoreRecentLimit: () => fetch(`${API}/rescore-recent`).then((r) => parse<{ limit: number }>(r)).then((b) => b.limit),
+  /** Re-score the newest `rescoreRecentLimit()` jobs with the current matching settings; scores made earlier
    * with the same settings are reused. Resolves with the queued worker job id and the ids of
    * the jobs it re-scores. */
   rescoreRecent: () =>

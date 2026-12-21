@@ -2,18 +2,23 @@
 
 ``ingest_postings`` is one feed sync:
 
-1. If ``Settings.scraper_url`` changed since the last sync (e.g. bundled -> managed), every
-   cursor and posting id belongs to the old scraper: they are reset, so the new feed is read
+0. Without a job repository (none chosen on the Jobs page nor set by the server,
+   ``app.services.job_repository``) the sync stops: there is nothing to pull.
+1. If the repository's address changed since the last sync (e.g. bundled -> managed), every
+   cursor and posting id belongs to the old one: they are reset, so the new feed is read
    from its start (known links are skipped). Company ids need nothing: they are derived from
-   the name, identically by every scraper (``app.services.companies``).
+   the name, identically by every repository (``app.services.companies``).
 2. The source list is mirrored (``sync_sources``).
 3. Only the role categories the candidate opted in to are read
    (``app.services.job_categories``): with none chosen yet, or skipped, the sync stops here
-   and no posting is ingested. For every subscribed source (enabled, offered by the feed)
+   and no posting is ingested. Categories the repository does not offer (it changed) are
+   left out. For every subscribed source (enabled, offered by the feed)
    and selected category, postings are paged from that pair's cursor, oldest first, so a
    newly selected category or source backfills on its own. Each posting whose link is new
    becomes a ``Job`` and a ``JobParseResult`` (already parsed, company resolved, enrichment
    included when the scraper has it); the page and the advanced cursor are committed together.
+   Links are stored and compared normalized (``app.services.links.normalize_link``), so
+   tracking parameters, a fragment and the like do not make a known job new.
 4. The new jobs are queued for evaluation **newest first** on the low-priority feed queue
    (``app.queue.feed_queue_for``): after a long absence the freshest postings get scored
    before the backlog, and none of it holds up other tasks.
@@ -40,7 +45,9 @@ from app.integrations.scraper import ScraperClient, ScraperError
 from app.integrations.scraper.models import Posting
 from app.models import FeedState, Job, JobParseResult, ScrapeRun, ScrapeSource
 from app.services.companies import upsert_feed_company
-from app.services.job_categories import selected_categories
+from app.services.job_categories import CatalogueEntry, remember_catalogue, selected_categories
+from app.services.job_repository import client_for, connection
+from app.services.links import normalize_link
 from app.services.sources import subscribed_sources, sync_sources
 
 log = logging.getLogger(__name__)
@@ -59,7 +66,9 @@ def check_origin(session: Session, scraper_url: str) -> bool:
     reset every cursor and posting id (they belong to the previous scraper). Returns whether
     a reset happened. Not committed."""
     origin = _state(session, FeedState.ORIGIN)
-    reset = origin.value is not None and origin.value != scraper_url
+    # Compared normalized: an origin stored as written (trailing slash, blanks) is the same feed.
+    known = (origin.value or "").strip().rstrip("/") or None
+    reset = known is not None and known != scraper_url.strip().rstrip("/")
     if reset:
         log.warning("Job feed moved from %s to %s: resetting cursors and posting ids", origin.value, scraper_url)
         session.execute(update(FeedState).where(FeedState.stream != FeedState.ORIGIN).values(cursor=0, truncated_at=None))
@@ -71,7 +80,7 @@ def check_origin(session: Session, scraper_url: str) -> bool:
 def _store(session: Session, posting: Posting, source: ScrapeSource, run: ScrapeRun) -> JobParseResult:
     # Company first: its lookup autoflushes, which must not meet a half-built job.
     company = upsert_feed_company(session, posting.company) if posting.company else None
-    job = Job(link=posting.link, source=source, html=posting.html, scrape_run=run)
+    job = Job(link=normalize_link(posting.link), source=source, html=posting.html, scrape_run=run)
     enrichment = posting.enrichment
     result = JobParseResult(
         job=job,
@@ -109,14 +118,17 @@ def ingest_source(
             sources=[source.key],
             include_html=settings.feed_include_html,
         )
-        links = [p.link for p in page.items]
-        known = set(session.scalars(select(Job.link).where(Job.link.in_(links)))) if links else set()
+        links = {p.link: normalize_link(p.link) for p in page.items}
+        # The raw links too: jobs stored before links were normalized keep theirs as they were.
+        candidates = {*links, *links.values()}
+        known = set(session.scalars(select(Job.link).where(Job.link.in_(candidates)))) if candidates else set()
         for posting in page.items:
             read += 1
-            if posting.link in known:
+            link = links[posting.link]
+            if link in known or posting.link in known:
                 duplicates += 1
                 continue
-            known.add(posting.link)
+            known.add(link)
             new.append((posting.first_seen_at, _store(session, posting, source, run)))
         now = datetime.now(UTC)
         if page.truncated:
@@ -162,6 +174,7 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
             "count": <postings read>, "new": <jobs created>, "duplicates": <links already known>,
             "reset": <the feed origin changed>,
             "categories": [<role categories read>],
+            "unknown_categories": [<selected ones the repository does not offer>],
             "skipped": <why nothing was read, e.g. no categories selected; else absent>,
             "evaluate_jobs": [<RQ job ids>],
         }
@@ -170,9 +183,13 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
     re-raised, so the RQ job fails too.
     """
     settings = get_settings()
-    client = client or ScraperClient(settings)
     with session_factory()() as session:
-        reset = check_origin(session, settings.scraper_url)
+        conn = connection(session, settings)
+        if conn.url is None:
+            log.info("Feed sync skipped: no job repository is configured")
+            return {"skipped": "no job repository configured", "count": 0, "new": 0, "duplicates": 0}
+        client = client or client_for(conn, settings)
+        reset = check_origin(session, conn.url)
         origin = _state(session, FeedState.ORIGIN)
         run = ScrapeRun(rq_job_id=_current_rq_job_id())
         session.add(run)
@@ -184,9 +201,19 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
             _check_company_keys(client)
             sync_sources(session, client.sources())
             categories = selected_categories(session)
+            if categories:
+                offered = client.categories()
+                remember_catalogue(session, conn.url, [CatalogueEntry(key=c.key, label=c.label) for c in offered])
+                wanted = set(categories)
+                summary["unknown_categories"] = sorted(wanted - {c.key for c in offered})
+                categories = [c.key for c in offered if c.key in wanted]
             summary["categories"] = categories
             if not categories:
-                summary["skipped"] = "no job categories selected"
+                summary["skipped"] = (
+                    "the job repository offers none of the selected job categories"
+                    if summary.get("unknown_categories")
+                    else "no job categories selected"
+                )
             for source in subscribed_sources(session) if categories else []:
                 counts = summary["sources"].setdefault(source.key, {"read": 0, "new": 0, "duplicates": 0})
                 for category in categories:

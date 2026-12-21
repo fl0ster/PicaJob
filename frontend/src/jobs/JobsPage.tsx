@@ -6,6 +6,7 @@ import {
   type EvaluatedJob,
   type EvaluatedJobDetail,
   type JobDecision,
+  type JobEvaluation,
   isRelevant,
   jobsApi,
   notifyJobsChanged,
@@ -19,12 +20,14 @@ import SwipeDeck from './SwipeDeck.tsx'
 import MatchingSettings from './MatchingSettings.tsx'
 import CategorySetup from './CategorySetup.tsx'
 import JobCategoriesDialog from './JobCategoriesDialog.tsx'
+import { RepositorySetup } from './Repository.tsx'
 import { jobCategoriesStore, loadJobCategories } from './categories.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import '../companies/tags.css'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
 import { APPLICATIONS_CHANGED, applicationsApi, notifyApplicationsChanged, serverDate } from '../applications/api.ts'
 import { describeError } from '../cv/api.ts'
+import { QUEUE_JOB_FINISHED } from '../queue/api.ts'
 import DayGroup from '../shell/DayGroup.tsx'
 import { groupByDay } from '../shell/days.ts'
 import type { Crumb } from '../shell/nav.ts'
@@ -37,23 +40,35 @@ import EmptyState from '../mascot/EmptyState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
 import { FeedNotice } from './FeedBar.tsx'
-import { useFeed } from './feed.ts'
+import { repositoryDown, useFeed } from './feed.ts'
 import { useStoredState } from '../shell/useStoredState.ts'
 import { qk, queryClient } from '../shell/queryClient.ts'
 
 const PAGE_SIZE = 50
 /** Rows per request while polling for newly scored jobs (the API maximum). */
 const POLL_PAGE_SIZE = 200
-/** How often the tab checks for newly evaluated jobs, in ms. Only a fallback: a change in the
- * menu's inbox count, focus and visibility changes check right away. */
+/** How often the tab checks for newly evaluated jobs, in ms. Only a fallback: the worker
+ * finishing a job (the moment the top bar's magpie shows it done), a change in the menu's inbox
+ * count, focus and visibility changes check right away. */
 const POLL_INTERVAL = 120_000
 const SEARCH_MIN_CHARS = 3
 const SEARCH_DEBOUNCE_MS = 300
 /** How often a manually added job's parse / evaluation is checked, in ms. */
 const PROCESSING_POLL_MS = 2_500
 
-/** Feed order: newest job first (stable across re-scores). */
-const byIdDesc = (a: EvaluatedJob, b: EvaluatedJob) => b.id - a.id
+/** The score each row is ordered and grouped by: the one it had when it first showed (kept in
+ * `placed` once a re-score replaces it, so the row stays where it is), else its current one. */
+type Placed = Map<number, JobEvaluation>
+const placement = (placed: Placed, job: EvaluatedJob) => placed.get(job.id) ?? job.evaluation
+
+/** List order: newest score first, so a job scored just now is on top whenever it was found. */
+const byScoredDesc = (placed: Placed) => (a: EvaluatedJob, b: EvaluatedJob) =>
+  placement(placed, b).id - placement(placed, a).id
+
+/** `next` replaces `shown` on screen: keep the row placed by the score it showed with. */
+function keepPlace(placed: Placed, shown: EvaluatedJob, next: EvaluatedJob) {
+  if (shown.evaluation.id !== next.evaluation.id && !placed.has(shown.id)) placed.set(shown.id, shown.evaluation)
+}
 
 /** How the inbox is shown: a list with buttons, or one card at a time to swipe. */
 const INBOX_MODES = ['list', 'swipe'] as const
@@ -76,6 +91,7 @@ export type JobsSession = {
   oldest: number | null
   scored: number
   pinned: Map<number, Section>
+  placed: Placed
 }
 
 /** `jobs` with each score's `outdated` flag recomputed against the profiles built from the
@@ -89,17 +105,16 @@ function withOutdated(jobs: EvaluatedJob[], current: Set<number>): EvaluatedJob[
   })
 }
 
-/** The inbox to show after a poll, newest job first, without moving what is on screen: the
+/** The inbox to show after a poll, newest score first, without moving what is on screen: the
  * jobs already shown keep their order (with fresh data from the server), whatever the server
- * now says. Newly arrived jobs go in newest first: at the top of the list, or, while swiping
- * (`keepTop`), right under the card being decided so the top card never changes. Jobs pinned
- * to the inbox stay even when the server no longer lists them; jobs pinned to the feed are
- * left out. */
+ * now says. Newly scored jobs go on top, newest first (the swipe deck shows the inbox reversed,
+ * so there they join the back and the cards being swiped never change). Jobs pinned to the
+ * inbox stay even when the server no longer lists them; jobs pinned to the feed are left out. */
 function placeInbox(
   server: EvaluatedJob[],
   previous: EvaluatedJob[],
   pinned: Map<number, Section>,
-  keepTop: boolean,
+  placed: Placed,
 ): EvaluatedJob[] {
   const byId = new Map(server.map((j) => [j.id, j]))
   const known = new Set(previous.map((j) => j.id))
@@ -107,39 +122,52 @@ function placeInbox(
     const pin = pinned.get(job.id)
     if (pin === 'feed') return []
     const fresh = byId.get(job.id)
+    if (fresh) keepPlace(placed, job, fresh)
     return fresh ? [fresh] : pin === 'inbox' ? [job] : []
   })
-  const arrived = server.filter((j) => !known.has(j.id) && !pinned.has(j.id)).sort(byIdDesc)
-  const at = keepTop && kept.length > 0 ? 1 : 0
-  return [...kept.slice(0, at), ...arrived, ...kept.slice(at)]
+  const arrived = server.filter((j) => !known.has(j.id) && !pinned.has(j.id)).sort(byScoredDesc(placed))
+  return [...arrived, ...kept]
 }
 
 function JobRow({
   job,
   inbox,
+  arrived,
   busy,
   error,
   onSelect,
   onDecide,
   onRescored,
   onOpenCompany,
+  onArrived,
 }: {
   job: EvaluatedJob
   /** Undecided relevant job: shows the accept / reject buttons. */
   inbox: boolean
+  /** Newly scored while the page is open: slides in once. */
+  arrived: boolean
   busy: boolean
   error: string | null
   onSelect: (job: EvaluatedJob) => void
   onDecide: (job: EvaluatedJob, decision: JobDecision) => void
   onRescored: (job: EvaluatedJobDetail) => void
   onOpenCompany: (companyId: string) => void
+  /** The slide-in has played. */
+  onArrived: (id: number) => void
 }) {
   const classes = ['job-item', 'clickable-row']
+  if (arrived) classes.push('arrived')
   if (!inbox && !isRelevant(job.evaluation)) classes.push('dimmed')
   if (!inbox && job.decision === 'rejected') classes.push('rejected')
 
   return (
-    <li className={classes.join(' ')} onClick={openOnClick(() => onSelect(job))}>
+    <li
+      className={classes.join(' ')}
+      onClick={openOnClick(() => onSelect(job))}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget && e.animationName === 'job-arrive') onArrived(job.id)
+      }}
+    >
       <div className="job-row-wrap">
         <button type="button" className="job-row" onClick={() => onSelect(job)}>
           <div className="job-main">
@@ -156,10 +184,7 @@ function JobRow({
               filteredOut={job.company_filtered_out}
               onRescored={onRescored}
             />
-            <span className="job-title item-title">
-              {job.title ?? job.link}
-              <JobLink href={job.link} title={job.title} nested />
-            </span>
+            <span className="job-title item-title">{job.title ?? job.link}</span>
             <div className="job-meta">
               {job.company && (
                 <span className="job-company">
@@ -190,6 +215,7 @@ function JobRow({
             <Send size={12} aria-hidden="true" />
           </span>
         )}
+        <JobLink href={job.link} title={job.title} />
         {inbox && (
           <div className="job-side" data-no-open>
             <div className="job-decide">
@@ -279,8 +305,25 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   /** Bumped on every local decision; a poll that started before one is discarded. */
   const mutationRef = useRef(0)
   const pollingRef = useRef(false)
+  /** A poll was asked for while one ran: run another once it is done, so nothing scored
+   * meanwhile waits for the next trigger. */
+  const pollAgainRef = useRef(false)
+  /** Jobs newly scored while the page is open: they slide in once, then leave this set. */
+  const [arrived, setArrived] = useState<ReadonlySet<number>>(new Set())
+  const arrivedDone = useCallback(
+    (id: number) =>
+      setArrived((prev) => {
+        if (!prev.has(id)) return prev
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      }),
+    [],
+  )
   /** Jobs re-scored here, pinned to the section they were in so they do not move. */
   const pinnedRef = useRef(new Map<number, Section>(session?.pinned))
+  /** Rows whose score changed while shown, with the score they are still placed by. */
+  const placedRef = useRef<Placed>(new Map(session?.placed))
   /** Jobs being re-scored with new matching settings: hidden from the inbox until the reload
    * that follows brings their new scores. */
   const [rescoring, setRescoring] = useState<ReadonlySet<number> | null>(null)
@@ -307,14 +350,11 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         oldest: oldestRef.current,
         scored,
         pinned: new Map(pinnedRef.current),
+        placed: new Map(placedRef.current),
       })
     },
     [],
   )
-  const inboxModeRef = useRef(inboxMode)
-  useEffect(() => {
-    inboxModeRef.current = inboxMode
-  }, [inboxMode])
 
   const detailOpen = detailId != null
   const openId = detailId != null && /^\d+$/.test(detailId) ? Number(detailId) : null
@@ -336,27 +376,36 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
    * than the loaded pages is left out: it arrives with the page it belongs to. */
   const putInFeed = useCallback((job: EvaluatedJob) => {
     setFeed((prev) => {
+      const placed = placedRef.current
+      const shown = prev.find((j) => j.id === job.id)
+      if (shown) keepPlace(placed, shown, job)
       const rest = prev.filter((j) => j.id !== job.id)
       const oldest = oldestRef.current
-      if (hasMoreRef.current && oldest !== null && job.id < oldest) return rest
-      return [...rest, job].sort(byIdDesc)
+      if (hasMoreRef.current && oldest !== null && placement(placed, job).id < oldest) return rest
+      return [...rest, job].sort(byScoredDesc(placed))
     })
   }, [])
 
-  /** Merge rows into the feed, replacing existing copies in place (the order is by job id).
-   * Rows older than the loaded pages are left out: they arrive with the page they belong
-   * to, already up to date. */
+  /** Merge rows into the feed, replacing existing copies in place (the order is by score, see
+   * `placement`). Rows scored before the loaded pages are left out: they arrive with the page
+   * they belong to, already up to date. */
   const mergeFeed = useCallback((items: EvaluatedJob[]) => {
     const oldest = oldestRef.current
+    const placed = placedRef.current
     const fresh = items.filter(
       (j) =>
         // A job pinned to the inbox stays there even when the server now lists it in the feed.
-        pinnedRef.current.get(j.id) !== 'inbox' && !(hasMoreRef.current && oldest !== null && j.id < oldest),
+        pinnedRef.current.get(j.id) !== 'inbox' &&
+        !(hasMoreRef.current && oldest !== null && placement(placed, j).id < oldest),
     )
     if (fresh.length === 0) return
     setFeed((prev) => {
       const incoming = new Map(fresh.map((j) => [j.id, j]))
-      return [...prev.filter((j) => !incoming.has(j.id)), ...fresh].sort(byIdDesc)
+      for (const shown of prev) {
+        const next = incoming.get(shown.id)
+        if (next) keepPlace(placed, shown, next)
+      }
+      return [...prev.filter((j) => !incoming.has(j.id)), ...fresh].sort(byScoredDesc(placed))
     })
   }, [])
 
@@ -373,7 +422,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       if (scoredRef.current === null) {
         scoredRef.current = page.items.reduce((max, j) => Math.max(max, j.evaluation.id), 0)
       }
-      if (page.items.length > 0) oldestRef.current = page.items[page.items.length - 1].id
+      if (page.items.length > 0) oldestRef.current = page.items[page.items.length - 1].evaluation.id
       hasMoreRef.current = page.has_more
       setHasMore(page.has_more)
       mergeFeed(page.items)
@@ -390,6 +439,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     scoredRef.current = null
     hasMoreRef.current = true
     pinnedRef.current.clear()
+    placedRef.current.clear()
     setHasMore(true)
     setFeed([])
     setInbox([])
@@ -397,9 +447,20 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
   /** Fetch the inbox and any newer feed rows. Also used for the first load. */
   const poll = useCallback(async () => {
-    if (pollingRef.current) return
+    if (pollingRef.current) {
+      pollAgainRef.current = true
+      return
+    }
     pollingRef.current = true
     const version = mutationRef.current
+    // Rows on screen before this poll: anything new it brings was just scored and slides in.
+    // Not on the first load (or after a reset), when everything is new.
+    let known: Set<number> | null =
+      scoredRef.current === null ? null : new Set([...inboxRef.current, ...feedRef.current].map((j) => j.id))
+    const newIds = new Set<number>()
+    const noteArrivals = (jobs: EvaluatedJob[]) => {
+      if (known) for (const j of jobs) if (!known.has(j.id)) newIds.add(j.id)
+    }
     try {
       const box = await jobsApi.inbox()
       if (box.candidate_profile_id !== profileRef.current) {
@@ -408,8 +469,10 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         profileRef.current = box.candidate_profile_id
         setProfileId(box.candidate_profile_id)
         if (!first) reset()
+        known = null
       }
       if (version !== mutationRef.current) return
+      noteArrivals(box.items.filter((j) => !pinnedRef.current.has(j.id)))
 
       // Jobs that left the inbox elsewhere (e.g. an application made on another device)
       // move into the feed with their fresh state; jobs that entered it leave the feed.
@@ -417,7 +480,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       // Rows loaded earlier carry the `outdated` flag of when they were fetched; recompute it
       // so a work history edit shows on every row without reloading them.
       const current = new Set(box.current_profile_ids)
-      const nextInbox = withOutdated(placeInbox(box.items, inboxRef.current, pinnedRef.current, inboxModeRef.current === 'swipe'), current)
+      const nextInbox = withOutdated(placeInbox(box.items, inboxRef.current, pinnedRef.current, placedRef.current), current)
       const stillThere = new Set(nextInbox.map((j) => j.id))
       setFeed((prev) =>
         withOutdated(prev.some((j) => stillThere.has(j.id)) ? prev.filter((j) => !stillThere.has(j.id)) : prev, current),
@@ -443,18 +506,24 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         // Every job scored or re-scored since the last poll, oldest score first, page by
         // page; each lands in its place by job id.
         for (;;) {
-          const fresh = await jobsApi.feed({ scored_after: scoredRef.current, limit: POLL_PAGE_SIZE })
-          if (fresh.items.length === 0) break
-          mergeFeed(fresh.items)
-          scoredRef.current = fresh.items[fresh.items.length - 1].evaluation.id
-          if (!fresh.has_more) break
+          const page = await jobsApi.feed({ scored_after: scoredRef.current, limit: POLL_PAGE_SIZE })
+          if (page.items.length === 0) break
+          noteArrivals(page.items)
+          mergeFeed(page.items)
+          scoredRef.current = page.items[page.items.length - 1].evaluation.id
+          if (!page.has_more) break
         }
       }
       setError(null)
     } catch (e) {
       setError(`Could not load jobs: ${describeError(e)}`)
     } finally {
+      if (newIds.size > 0) setArrived((prev) => new Set([...prev, ...newIds]))
       pollingRef.current = false
+      if (pollAgainRef.current) {
+        pollAgainRef.current = false
+        void poll()
+      }
     }
   }, [loadMore, mergeFeed, putInFeed, reset])
 
@@ -479,9 +548,10 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   }, [inboxCount, poll])
 
   // The page mounts on entry: the first poll loads everything, or, picking up a session, the
-  // inbox and whatever was scored since. Then check for newly
-  // evaluated jobs periodically and whenever the window regains focus or applications
-  // change elsewhere in the app.
+  // inbox and whatever was scored since. Then check for newly evaluated jobs as soon as the
+  // worker finishes a job (scoring one lands it in the list the moment the top bar shows it
+  // done), whenever the window regains focus or applications change elsewhere in the app,
+  // and periodically as a fallback.
   useEffect(() => {
     const first = window.setTimeout(poll, 0)
     const timer = window.setInterval(() => {
@@ -493,12 +563,14 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
     window.addEventListener(APPLICATIONS_CHANGED, onVisible)
+    window.addEventListener(QUEUE_JOB_FINISHED, onVisible)
     return () => {
       window.clearTimeout(first)
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
       window.removeEventListener(APPLICATIONS_CHANGED, onVisible)
+      window.removeEventListener(QUEUE_JOB_FINISHED, onVisible)
     }
   }, [poll])
 
@@ -519,7 +591,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       const controller = new AbortController()
       searchControllerRef.current = controller
       const prev = fresh ? [] : (resultsRef.current ?? [])
-      const before = prev.length > 0 ? prev[prev.length - 1].id : undefined
+      const before = prev.length > 0 ? prev[prev.length - 1].evaluation.id : undefined
       setResultsLoading(true)
       try {
         const page = await jobsApi.feed({ q: search, before, limit: PAGE_SIZE }, controller.signal)
@@ -625,7 +697,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   }
 
   /** Undo the newest decision made here: delete the application it created (if any), forget
-   * the decision and put the job back on top of the inbox. */
+   * the decision and put the job back in its place in the inbox (on top of the swipe deck,
+   * which starts from the oldest score). */
   const undo = async () => {
     const last = history[history.length - 1]
     if (!last || undoing) return
@@ -645,7 +718,9 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       setHistory((prev) => prev.slice(0, -1))
       const restored: EvaluatedJob = { ...last.job, decision: null, application_id: null }
       pinnedRef.current.delete(restored.id)
-      inboxRef.current = [restored, ...inboxRef.current.filter((j) => j.id !== restored.id)]
+      inboxRef.current = [restored, ...inboxRef.current.filter((j) => j.id !== restored.id)].sort(
+        byScoredDesc(placedRef.current),
+      )
       setInbox(inboxRef.current)
       setFeed((prev) => prev.filter((j) => j.id !== restored.id))
       setResults((prev) => prev?.map((j) => (j.id === restored.id ? restored : j)) ?? prev)
@@ -676,7 +751,12 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   const rescored = useCallback((fresh: EvaluatedJobDetail) => {
     if (!fresh.evaluation) return
     const evaluation = fresh.evaluation
-    const update = (j: EvaluatedJob): EvaluatedJob => (j.id === fresh.id ? { ...j, evaluation } : j)
+    const update = (j: EvaluatedJob): EvaluatedJob => {
+      if (j.id !== fresh.id) return j
+      const next = { ...j, evaluation }
+      keepPlace(placedRef.current, j, next)
+      return next
+    }
     mutationRef.current += 1
     const inInbox = inboxRef.current.some((j) => j.id === fresh.id)
     pinnedRef.current.set(fresh.id, inInbox ? 'inbox' : 'feed')
@@ -743,6 +823,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     void loadCategories()
   }, [loadCategories])
   const needsCategories = categories?.selected === null
+  // No job repository: the first run asks for one before the categories (they are its own).
+  const noRepository = categories?.repository_configured === false
   const skippedCategories = categories?.selected?.length === 0
   // From the work history itself: the candidate profile is only built once jobs are scored, so a
   // missing profile does not mean a missing history.
@@ -778,6 +860,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       key={job.id}
       job={job}
       inbox={inInbox}
+      arrived={arrived.has(job.id)}
+      onArrived={arrivedDone}
       busy={busy.has(job.id)}
       error={rowErrors.get(job.id) ?? null}
       onSelect={(j) => onOpen(j.id)}
@@ -786,14 +870,14 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       onOpenCompany={setCompanyId}
     />
   )
-  /** Jobs under the day they were found. With `more` to load, the last day may be incomplete:
+  /** Jobs under the day they were scored. With `more` to load, the last day may be incomplete:
    * it has no count yet. */
   const renderByDay = (jobs: EvaluatedJob[], inInbox: (job: EvaluatedJob) => boolean, more: boolean) =>
-    groupByDay(jobs, (j) => serverDate(j.found_at)).map(({ day, items }, i, days) => (
+    groupByDay(jobs, (j) => serverDate(placement(placedRef.current, j).created_at)).map(({ day, items }, i, days) => (
       <DayGroup
         key={day.getTime()}
         day={day}
-        verb="Found"
+        verb="Scored"
         count={more && i === days.length - 1 ? null : items.length}
       >
         <ul className="job-list">{items.map((job) => renderRow(job, inInbox(job)))}</ul>
@@ -856,13 +940,20 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         />
         {undoError && <p className="error">{undoError}</p>}
 
-        {choosingCategories && <CategorySetup data={categories} />}
+        {choosingCategories && (noRepository ? <RepositorySetup /> : <CategorySetup data={categories} />)}
 
         {choosingCategories || firstLoad ? null : searching && results !== null && results.length === 0 ? (
           <EmptyState variant="inline">No jobs match your search.</EmptyState>
         ) : !searching && empty && (needsCategories || error || categoriesError) ? null : !searching && empty ? (
           <EmptyState>
-            {noWorkHistory ? (
+            {noRepository ? (
+              <>
+                No job repository is set up, so no jobs are pulled.{' '}
+                <button type="button" className="secondary small cat-empty-action" onClick={() => setCategoriesOpen(true)}>
+                  Set up a job repository
+                </button>
+              </>
+            ) : noWorkHistory ? (
               'Add your work history first; a candidate profile is built from it and scraped jobs are scored against it.'
             ) : skippedCategories ? (
               <>
@@ -899,7 +990,9 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
                 </div>
                 {inboxMode === 'swipe' ? (
                   <SwipeDeck
-                    jobs={shownInbox}
+                    // Oldest score on top: newly scored jobs join the back of the deck, so the
+                    // cards being swiped never change under the finger.
+                    jobs={[...shownInbox].reverse()}
                     busy={busy}
                     errors={rowErrors}
                     canUndo={history.length > 0}
@@ -981,6 +1074,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
           }
           onCategories={() => setCategoriesOpen(true)}
           categoryCount={categories?.selected?.length ?? null}
+          repositoryDown={repositoryDown(feedState.feed)}
         />
       )}
 

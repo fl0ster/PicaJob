@@ -1,4 +1,4 @@
-import { ArrowLeft, BriefcaseBusiness } from 'lucide-react'
+import { ArrowLeft, BriefcaseBusiness, ChevronRight } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import '../applications/applications.css'
 import '../jobs/jobs.css'
@@ -146,7 +146,7 @@ export default function JournalView({
             </div>
           </div>
           <a className="button secondary" href={pageHref('work-history', roleId)}>
-            <BriefcaseBusiness size={14} aria-hidden="true" /> Career entry
+            <BriefcaseBusiness size={14} aria-hidden="true" /> Career entry <ChevronRight size={14} aria-hidden="true" />
           </a>
         </header>
 

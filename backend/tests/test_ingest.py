@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 from fakeredis import FakeStrictRedis
 from rq import Queue
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app import models
 from app.config import get_settings
@@ -15,6 +15,7 @@ from app.integrations.scraper import ScraperError
 from app.integrations.scraper.models import Enrichment
 from app.queue import feed_queue_for
 from app.services.job_categories import save_selection
+from app.services.job_repository import save_connection
 from tests.fake_scraper import NOW, FakeScraper
 
 ingest = importlib.import_module("app.tasks.ingest")
@@ -230,3 +231,119 @@ def test_a_newly_selected_category_backfills(task_engine, scraper):
     assert result["duplicates"] == 0
     with _session(task_engine) as s:
         assert s.scalar(select(models.JobParseResult).where(models.JobParseResult.feed_posting_id == design.id))
+
+
+def test_links_are_stored_normalized_and_tracked_variants_are_duplicates(task_engine, scraper):
+    scraper.add_posting(link="https://skillshot.example/jobs/1?utm_source=x&id=7")
+    ingest.ingest_postings(scraper)
+    scraper.add_posting(link="https://Skillshot.example/jobs/1?id=7&fbclid=y#apply")
+    scraper.add_posting(link="https://skillshot.example/jobs/1?id=8")  # another offer
+    result = ingest.ingest_postings(scraper)
+    assert (result["new"], result["duplicates"]) == (1, 1)
+    with _session(task_engine) as s:
+        assert sorted(s.scalars(select(models.Job.link))) == [
+            "https://skillshot.example/jobs/1?id=7",
+            "https://skillshot.example/jobs/1?id=8",
+        ]
+
+
+def test_a_job_stored_before_normalizing_is_matched_by_its_raw_link(task_engine, scraper):
+    raw = "https://skillshot.example/jobs/1?utm_source=x"
+    scraper.add_posting(link=raw)
+    ingest.ingest_postings(scraper)
+    with _session(task_engine) as s:  # as stored before links were normalized
+        s.execute(update(models.Job).values(link=raw))
+        s.commit()
+    scraper.add_posting(link=raw)
+    assert ingest.ingest_postings(scraper)["duplicates"] == 1
+
+
+def test_nothing_is_pulled_without_a_repository(task_engine, scraper, monkeypatch):
+    monkeypatch.setenv("SCRAPER_URL", "")
+    get_settings.cache_clear()
+    scraper.add_posting()
+
+    result = ingest.ingest_postings(scraper)
+
+    assert result["skipped"] == "no job repository configured" and result["new"] == 0
+    assert scraper.calls == []
+    assert _count(task_engine, models.ScrapeRun) == 0
+
+
+def test_the_repository_saved_on_the_jobs_page_wins(task_engine, scraper):
+    with _session(task_engine) as s:
+        save_connection(s, "https://saved.example", None)
+    scraper.add_posting()
+
+    assert ingest.ingest_postings(scraper)["new"] == 1
+    with _session(task_engine) as s:
+        assert s.get(models.FeedState, ("default", models.FeedState.ORIGIN)).value == "https://saved.example"
+
+
+def test_categories_the_repository_does_not_offer_are_not_asked_for(task_engine, scraper):
+    _select(task_engine, ["other", "astronaut"])
+    scraper.catalogue = [("other", "Other")]
+    scraper.add_posting()
+
+    result = ingest.ingest_postings(scraper)
+
+    assert result["categories"] == ["other"] and result["unknown_categories"] == ["astronaut"]
+    assert result["new"] == 1
+    asked = {c[1][0] for c in scraper.calls if c[0] == "postings_by_category"}
+    assert asked == {("other",)}
+    with _session(task_engine) as s:
+        row = s.scalar(select(models.JobCategorySettings))
+        assert row.catalogue == [{"key": "other", "label": "Other"}] and row.catalogue_origin == "http://scraper:8100"
+
+
+def test_a_migrated_address_gets_the_servers_token_only_if_it_is_the_servers(task_engine, monkeypatch):
+    from app.services.job_repository import connection
+
+    monkeypatch.setenv("SCRAPER_TOKEN", "server-secret")
+    get_settings.cache_clear()
+    with _session(task_engine) as s:
+        s.add(models.JobRepositorySettings(url="http://scraper:8100"))  # as 0024 seeds it
+        s.commit()
+        assert connection(s).token == "server-secret"
+        s.scalar(select(models.JobRepositorySettings)).url = "https://other.example"
+        s.commit()
+        assert connection(s).token == ""
+
+
+def test_an_address_stored_with_a_trailing_slash_still_gets_the_servers_token(task_engine, monkeypatch):
+    from app.services.job_repository import connection
+
+    monkeypatch.setenv("SCRAPER_URL", "https://repo.example.com/")
+    monkeypatch.setenv("SCRAPER_TOKEN", "server-secret")
+    get_settings.cache_clear()
+    with _session(task_engine) as s:
+        s.add(models.JobRepositorySettings(url="https://repo.example.com/"))  # seeded before normalizing
+        s.commit()
+        conn = connection(s)
+    assert (conn.url, conn.token) == ("https://repo.example.com", "server-secret")
+
+
+def test_an_origin_stored_as_written_is_not_a_feed_move(task_engine, scraper):
+    """Before addresses were normalized the origin kept JOB_REPOSITORY_URL as written."""
+    scraper.add_posting()
+    ingest.ingest_postings(scraper)
+    with _session(task_engine) as s:
+        s.get(models.FeedState, ("default", models.FeedState.ORIGIN)).value = " http://scraper:8100/ "
+        s.commit()
+
+    result = ingest.ingest_postings(scraper)
+
+    assert result["reset"] is False
+    with _session(task_engine) as s:
+        assert s.scalar(select(models.JobParseResult.feed_posting_id)) is not None
+        assert s.get(models.FeedState, ("default", models.FeedState.ORIGIN)).value == "http://scraper:8100"
+
+
+def test_a_repository_offering_none_of_the_selected_categories_says_so(task_engine, scraper):
+    _select(task_engine, ["astronaut"])
+    scraper.catalogue = [("other", "Other")]
+
+    result = ingest.ingest_postings(scraper)
+
+    assert result["skipped"] == "the job repository offers none of the selected job categories"
+    assert not [c for c in scraper.calls if c[0] == "postings_by_category"]

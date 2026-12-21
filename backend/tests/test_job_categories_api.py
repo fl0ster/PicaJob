@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.main import app
-from app.models import JobCategorySettings, OpenRouterUsage
+from app.models import CandidateDetails, JobCategorySettings, OpenRouterUsage
 from app.services.openrouter import OpenRouterService, get_openrouter
 
 BASE = "/api/job-categories"
@@ -30,7 +30,7 @@ def _mock_jev(seen, *, status=200, scores=None):
             json={"id": "gen-1", "model": "typesafe/jev-1.14", "answers": answers, "usage": {"cost": 0.001}},
         )
 
-    settings = Settings(openrouter_api_key="sk-test", cors_origins=[])
+    settings = Settings(openrouter_api_key="sk-test", cors_origins=[], scraper_url="http://scraper:8100")
     transport = httpx.MockTransport(handle)
     override = app.dependency_overrides[get_session]
 
@@ -74,6 +74,7 @@ def test_scores_come_from_one_jev_call_and_are_cached(client, db_session):
     assert len(seen) == 1
     assert set(seen[0]["questions"]) == set(ROLE_CATEGORIES)
     assert seen[0]["state"]["work_history"][0]["employer"] == "Acme"
+    assert seen[0]["state"]["preferences"]["work_modes"] is None  # nothing saved yet
     assert db_session.scalar(select(OpenRouterUsage.source)) == "services.job_categories"
 
     client.get(BASE)
@@ -95,11 +96,80 @@ def test_a_failed_llm_call_leaves_the_scores_empty(client):
     assert all(c["score"] is None for c in body["categories"])
 
 
-def test_unreachable_repository_still_lists_the_categories(client, scraper):
+def test_unreachable_repository_lists_the_categories_it_offered_last(client, scraper):
+    client.get(BASE)  # reached once: its list is kept
     scraper.down = True
     body = client.get(BASE).json()
     assert len(body["categories"]) == len(ROLE_CATEGORIES)
     assert all(c["count"] is None for c in body["categories"])
+    assert "unreachable" in body["repository_error"]
+
+
+def test_a_repository_never_reached_has_no_categories(client, scraper):
+    scraper.down = True
+    body = client.get(BASE).json()
+    assert body["categories"] == [] and body["repository_configured"] is True and body["repository_error"]
+
+
+def test_the_categories_are_the_repositorys_own(client, scraper):
+    scraper.catalogue = [("backend", "Backend"), ("nursing", "Nursing")]
+    scraper.add_posting(role_category="nursing")
+    seen = []
+    _mock_jev(seen, scores={"backend": 0.8})
+    _add_entry(client)
+
+    body = client.get(BASE).json()
+
+    assert body["categories"] == [
+        {"key": "backend", "label": "Backend", "count": 0, "score": 0.8},
+        {"key": "nursing", "label": "Nursing", "count": 1, "score": 0.05},
+    ]
+    assert set(seen[0]["questions"]) == {"backend", "nursing"}
+    assert "'Nursing'" in seen[0]["questions"]["nursing"]["instructions"]
+
+    scraper.catalogue = [("backend", "Backend"), ("nursing", "Nursing"), ("law", "Law")]
+    client.get(BASE)
+    assert len(seen) == 2  # another category list: scored again
+
+
+def test_matching_preferences_are_scored_with_and_rescore(client, db_session):
+    seen = []
+    _mock_jev(seen)
+    _add_entry(client)
+    client.get(BASE)
+
+    db_session.add(CandidateDetails(growth_reach=4, work_modes=["remote"], country="Poland"))
+    db_session.commit()
+    client.get(BASE)
+
+    assert len(seen) == 2
+    preferences = seen[1]["state"]["preferences"]
+    assert preferences["work_modes"] == ["remote"] and preferences["country"] == "Poland"
+    assert "reskilling" in preferences["career_growth"]
+    client.get(BASE)
+    assert len(seen) == 2  # unchanged: cached
+
+
+def test_switching_to_a_repository_without_the_selected_categories_asks_again(client, scraper):
+    client.put(BASE, json={"selected": ["engineering", "data"]})
+
+    scraper.catalogue = [("engineering", "Engineering"), ("nursing", "Nursing")]
+    assert client.get(BASE).json()["selected"] == ["engineering"]  # what is still offered
+
+    scraper.catalogue = [("nursing", "Nursing")]
+    assert client.get(BASE).json()["selected"] is None  # nothing left: the first-run picker again
+
+
+def test_without_a_repository_there_is_nothing_to_choose(client, fake_queue):
+    settings = app.dependency_overrides[get_settings]().model_copy(update={"scraper_url": ""})
+    app.dependency_overrides[get_settings] = lambda: settings
+
+    body = client.get(BASE).json()
+    assert body["repository_configured"] is False and body["categories"] == [] and body["selected"] is None
+
+    assert client.put(BASE, json={"selected": ["engineering"]}).status_code == 409
+    assert client.put(BASE, json={"selected": []}).json()["selected"] == []  # skipping still works
+    assert fake_queue.jobs == []
 
 
 def test_saving_new_categories_starts_a_sync(client, fake_queue, db_session):
@@ -124,3 +194,15 @@ def test_skipping_saves_an_empty_selection(client, fake_queue):
 
 def test_unknown_categories_are_rejected(client):
     assert client.put(BASE, json={"selected": ["astronaut"]}).status_code == 422
+
+
+def test_keys_that_are_not_plain_words_get_safe_question_names(client, scraper):
+    scraper.catalogue = [("engineering", "Engineering"), ("UX / UI", "Design"), ("", "Blank")]
+    seen = []
+    _mock_jev(seen, scores={"engineering": 0.9, "category_1": 0.7})
+    _add_entry(client)
+
+    body = client.get(BASE).json()
+
+    assert set(seen[0]["questions"]) == {"engineering", "category_1", "category_2"}
+    assert {c["key"]: c["score"] for c in body["categories"]} == {"engineering": 0.9, "UX / UI": 0.7, "": 0.05}

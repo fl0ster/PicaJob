@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import Magpie, { type Mood } from './Magpie.tsx'
 import JobTicker from './JobTicker.tsx'
 import { useQueueStatus } from '../queue/useQueueStatus.ts'
-import type { QueueJob } from '../queue/api.ts'
-import { jobCompany, jobLabel, jobTitle, kindLabel } from '../queue/labels.ts'
+import { NotWaitingError, queueApi, type QueueJob, type QueueStatus } from '../queue/api.ts'
+import { jobCompany, jobLabel, jobTitle, kindAbout, kindLabel } from '../queue/labels.ts'
 import { useLlmStatus } from '../llm/store.ts'
 import { pageHref, pageShown } from '../shell/nav.ts'
 
@@ -21,15 +22,40 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
-function JobRow({ job, running, now }: { job: QueueJob; running?: boolean; now: number }) {
+function JobRow({
+  job,
+  running,
+  now,
+  onCancel,
+  cancelDisabled,
+}: {
+  job: QueueJob
+  running?: boolean
+  now: number
+  /** Waiting jobs only: take this one off the queue. */
+  onCancel?: () => void
+  cancelDisabled?: boolean
+}) {
   const since = elapsed(running ? job.started_at : job.enqueued_at, now)
   return (
-    <li className={running ? 'queue-job running' : 'queue-job'}>
+    <li className={running ? 'queue-job running' : onCancel ? 'queue-job cancellable' : 'queue-job'}>
       {running && <span className="spinner" aria-hidden="true" />}
       <span className="queue-kind">{kindLabel(job)}</span>
       <span className="queue-desc" title={jobLabel(job)}>
         {jobLabel(job)}
       </span>
+      {onCancel && (
+        <button
+          type="button"
+          className="queue-cancel"
+          onClick={onCancel}
+          disabled={cancelDisabled}
+          aria-label={`Cancel ${kindLabel(job)}: ${jobLabel(job)}`}
+          title="Cancel"
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
       {since && <span className="queue-time">{running ? `Running for ${since}` : `Waiting for ${since}`}</span>}
     </li>
   )
@@ -43,15 +69,33 @@ function resetDate(iso: string): string {
  * Background worker status, told by the magpie: it works while a job runs, eyes the
  * sun and moon passing while jobs wait (or the first status loads), hops once all queued jobs are finished and frets when the worker is unreachable.
  * It goes hungry once this month's LLM allowance is used up: AI features are paused until it resets or is raised.
- * Click it for the current and pending jobs, and for why AI features are off. While a job offer
+ * Click it for the current and pending jobs (each waiting one can be cancelled, or all at once), and
+ * for why AI features are off. While a job offer
  * is scored the pill names it, and the jobs still to come ride in from the left (`JobTicker`).
  */
 export default function WorkerMascot() {
-  const { status, error, fetchedAt } = useQueueStatus()
+  const { status, error, fetchedAt, refresh } = useQueueStatus()
   const llm = useLlmStatus()
   const hungry = llm?.reason === 'allowance_exhausted'
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  /** The cancel in flight: a job id, or `all`. One at a time. */
+  const [cancelling, setCancelling] = useState<string | null>(null)
+  const [cancelError, setCancelError] = useState<string | null>(null)
+
+  const cancel = async (what: string, request: () => Promise<QueueStatus>) => {
+    setCancelling(what)
+    setCancelError(null)
+    try {
+      refresh(await request())
+    } catch (e) {
+      // Already taken by the worker (or done): the next status shows where it went.
+      if (e instanceof NotWaitingError) refresh()
+      else setCancelError(`Couldn't cancel: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setCancelling(null)
+    }
+  }
 
   const current = status?.current ?? null
   const pending = status?.pending ?? []
@@ -105,10 +149,8 @@ export default function WorkerMascot() {
   let mood: Mood
   let title: string
   let sub: string
-  /** A small first line above the title in the pill ("Evaluating" a job offer, "Working on" another task). */
+  /** A small first line above a job offer's title in the pill: what is being done with it ("Evaluating", "Writing a CV"). */
   let eyebrow: string | null = null
-  /** The pill's title, when it differs from the panel's (its eyebrow already says part of it). */
-  let bubbleTitle: string | null = null
   if (error) {
     mood = 'error'
     title = "Can't reach the worker"
@@ -129,12 +171,10 @@ export default function WorkerMascot() {
     const company = jobCompany(current)
     sub = company ? `${kindLabel(current)} · ${company}` : kindLabel(current)
   } else if (current) {
+    // Any other task: what it is doing, in plain words ("Syncing the job feed").
     mood = 'working'
-    title = `Working on ${kindLabel(current)}`
-    // Two lines in the pill, so the task's name isn't cut off after "Working on".
-    eyebrow = 'Working on'
-    bubbleTitle = kindLabel(current)
-    sub = pendingCount > 0 ? `${plural(pendingCount, 'job')} waiting after this` : current.description
+    title = kindLabel(current)
+    sub = pendingCount > 0 ? `${plural(pendingCount, 'job')} waiting after this` : kindAbout(current)
   } else if (pendingCount > 0) {
     mood = 'waiting'
     title = `${plural(pendingCount, 'job')} waiting`
@@ -157,10 +197,10 @@ export default function WorkerMascot() {
         aria-label={`Background jobs: ${title}. ${sub}`}
       >
         <span className="worker-bubble" key={title} aria-live="polite">
-          {/* One line (two while working on a job); the rest, and the full title, is in the tooltip and the panel. */}
+          {/* One line (two while working on a job offer); the rest, and the full title, is in the tooltip and the panel. */}
           {eyebrow && <span className="worker-bubble-eyebrow">{eyebrow}</span>}
           <span className={eyebrow ? 'worker-bubble-title job' : 'worker-bubble-title'} title={`${title}: ${sub}`}>
-            {bubbleTitle ?? title}
+            {title}
           </span>
           <span className="sr-only">{sub}</span>
         </span>
@@ -194,6 +234,7 @@ export default function WorkerMascot() {
           </div>
           <div className="worker-panel-body">
             {error && <p className="error">{error}</p>}
+            {cancelError && <p className="error">{cancelError}</p>}
             {llm && !llm.available && (
               <div className="worker-llm">
                 <p>
@@ -224,10 +265,24 @@ export default function WorkerMascot() {
               <>
                 <h3>
                   Waiting <span className="badge">{pendingCount}</span>
+                  <button
+                    type="button"
+                    className="small secondary queue-cancel-all"
+                    onClick={() => cancel('all', queueApi.cancelAll)}
+                    disabled={cancelling !== null}
+                  >
+                    {cancelling === 'all' ? 'Cancelling…' : 'Cancel all'}
+                  </button>
                 </h3>
                 <ul className="queue-list">
                   {pending.map((job) => (
-                    <JobRow key={job.job_id} job={job} now={fetchedAt} />
+                    <JobRow
+                      key={job.job_id}
+                      job={job}
+                      now={fetchedAt}
+                      onCancel={() => cancel(job.job_id, () => queueApi.cancel(job.job_id))}
+                      cancelDisabled={cancelling !== null}
+                    />
                   ))}
                   {pendingCount > pending.length && (
                     <li className="queue-empty">And {pendingCount - pending.length} more</li>

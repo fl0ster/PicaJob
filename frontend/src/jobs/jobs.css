@@ -12,6 +12,26 @@
   background: var(--bg);
 }
 
+/* Newly scored while the page is open (a match into "To decide", a non-match into the feed):
+   slides in from the left, like the jobs riding into the top bar's magpie pill, then its
+   accent wash fades. */
+.job-item.arrived {
+  animation: job-arrive 2.4s var(--ease-out);
+}
+
+@keyframes job-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+    background: var(--accent-bg);
+  }
+  15% {
+    opacity: 1;
+    transform: none;
+    background: var(--accent-bg);
+  }
+}
+
 .job-main {
   min-width: 0;
 
@@ -375,7 +395,7 @@
   }
 }
 
-/* The job has an application: an airplane pill on the right, beside the open chevron, as tall as
+/* The job has an application: an airplane pill on the right, left of the open-link button (which so stays put), as tall as
    the company pill and in the colours of the ✓ button that creates the application. */
 .job-application-pill {
   flex: none;
@@ -628,6 +648,10 @@
   }
   .relevance {
     margin-top: 0;
+  }
+  /* The offer's link, right before the application pill */
+  .job-link {
+    margin-left: auto;
   }
 }
 
@@ -1415,10 +1439,14 @@ button.detail-back {
   }
 }
 
+/* The offer's link, then the open chevron, in the card's top right. */
 .swipe-open {
   position: absolute;
   top: 10px;
   right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* A bigger gauge, centred above the title. */
@@ -1491,32 +1519,6 @@ button.detail-back {
   .swipe-card,
   .swipe-card.leaving {
     transition: none;
-  }
-}
-
-/* Opens the offer itself in a new tab: a small icon right after the job title. */
-.job-link {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin-left: 4px;
-  vertical-align: middle;
-  border-radius: 6px;
-  color: var(--text);
-  cursor: pointer;
-  text-decoration: none;
-  transition:
-    color var(--t-fast) ease,
-    background var(--t-fast) ease;
-
-  &:hover {
-    background: var(--hover-tint);
-    color: var(--accent);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
   }
 }
 
@@ -1727,6 +1729,10 @@ button.detail-back {
   color: var(--text);
 }
 
+.cat-note.warn {
+  color: var(--warn-fg);
+}
+
 .cat-groups {
   display: flex;
   flex-direction: column;
@@ -1753,3 +1759,161 @@ button.detail-back {
 .cat-empty-action {
   margin-top: 4px;
 }
+
+/* The job repository: its section in the job-categories popup and the first-run form. */
+.repo-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+/* Green: connected; red: unreachable; hollow: none set. */
+.ok > .repo-dot {
+  background: var(--success-solid);
+}
+.down > .repo-dot {
+  background: var(--danger-solid);
+}
+.none > .repo-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--warn-solid);
+}
+
+.repo-section {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 16px;
+
+  &[open] > .repo-summary {
+    margin-bottom: 14px;
+  }
+}
+
+.repo-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13.5px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    color: var(--text-h);
+  }
+  code {
+    margin-left: 6px;
+    font-size: 12px;
+  }
+}
+
+.repo-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  input[type='url'],
+  input[type='password'] {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+.repo-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+
+  > .match-head {
+    align-self: stretch;
+    justify-content: flex-start;
+  }
+}
+
+.repo-optional {
+  font-size: 12px;
+  color: var(--text);
+}
+
+.repo-suggest {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+  code {
+    font-size: 12px;
+  }
+}
+
+.repo-clear-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.repo-status {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+
+  .repo-dot {
+    align-self: center;
+  }
+  &.none {
+    background: var(--warn-bg);
+    color: var(--warn-fg);
+  }
+  &.down {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
+  }
+}
+
+.repo-status-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.repo-check {
+  margin: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+
+  &.ok {
+    color: var(--success-fg);
+  }
+  &.fail {
+    color: var(--danger-fg);
+  }
+}
+
+.repo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.repo-setup .repo-form {
+  max-width: 560px;
+}
+

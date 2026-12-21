@@ -1,8 +1,13 @@
-"""The job feed (the scraper service) as the Jobs page sees it.
+"""The job feed (the job repository) as the Jobs page sees it.
 
-``GET /api/feed`` reports the connection: whether the scraper answers, how the last sync went
-and which sources recently missed postings (pruned while this app was not syncing). The Jobs
-page only shows it when something is wrong (``ok`` is false).
+``GET /api/feed`` reports the connection: which repository is used (chosen on the Jobs page,
+else the server's ``JOB_REPOSITORY_URL``, else none: ``configured`` is false), whether it
+answers, how the last sync went and which sources recently missed postings (pruned while
+this app was not syncing). The Jobs page only shows it when something is wrong (``ok`` is false).
+
+``PUT /api/feed/repository`` saves the repository address (and token) entered on the Jobs
+page; another address starts a sync from its feed's start. ``POST /api/feed/repository/test``
+checks an address without saving it.
 
 ``POST /api/feed/sync`` pulls new postings now (``app.tasks.ingest.ingest_postings``), the
 same job the scheduler runs every ``feed_sync_interval_seconds``: when that one is already
@@ -16,8 +21,8 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from rq import Queue
 from rq.job import Job
 from sqlalchemy import select
@@ -25,10 +30,11 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.integrations.scraper import ScraperClient, ScraperError, get_scraper
+from app.integrations.scraper import ScraperClient, ScraperError, ScraperFactory, get_scraper, get_scraper_factory
 from app.models import FeedState
 from app.queue import get_queue
 from app.scheduler.feed import enqueue_feed_sync
+from app.services.job_repository import connection, normalize_url, save_connection, token_for
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -53,7 +59,14 @@ class Truncated(BaseModel):
 class FeedStatus(BaseModel):
     ok: bool
     """Nothing to report: the scraper answers, the last sync succeeded, nothing was missed."""
-    scraper_url: str
+    configured: bool
+    """A job repository is chosen (or set by the server); without one no jobs are pulled."""
+    scraper_url: str | None
+    """The repository's address; ``None`` when none is configured."""
+    url_source: Literal["saved", "env"] | None = None
+    """Where the address comes from: the Jobs page or the server's ``JOB_REPOSITORY_URL``."""
+    has_token: bool = False
+    """A read token is sent to it (the token itself is never returned)."""
     managed: bool
     """A job repository token is configured (a remote repository); else the bundled one."""
     reachable: bool
@@ -77,12 +90,28 @@ class SyncJob(BaseModel):
     error: str | None = None
 
 
-@router.get("", response_model=FeedStatus)
-def feed_status(
-    session: Annotated[Session, Depends(get_session)],
-    settings: Annotated[Settings, Depends(get_settings)],
-    scraper: Annotated[ScraperClient, Depends(get_scraper)],
-) -> FeedStatus:
+class RepositoryIn(BaseModel):
+    url: str = Field(max_length=2048)
+    """The repository's address; blank = the server's default (``JOB_REPOSITORY_URL``) again."""
+    token: str | None = Field(None, max_length=4096)
+    """Its read token; ``None`` = keep the saved one (same address only), ``""`` = none."""
+
+
+class RepositoryTest(BaseModel):
+    ok: bool
+    """The repository answered its meta, category and source lists."""
+    url: str
+    error: str | None = None
+    version: str | None = None
+    categories: int | None = None
+    """Role categories it offers."""
+    sources: int | None = None
+    """Job boards it serves."""
+
+
+def _status(session: Session, settings: Settings, scraper: ScraperClient | None) -> FeedStatus:
+    """The feed status; ``scraper`` is a client of the current repository (``None`` = build one)."""
+    conn = connection(session, settings)
     origin = session.scalar(select(FeedState).where(FeedState.stream == FeedState.ORIGIN))
     since = datetime.now(UTC) - TRUNCATION_NOTICE
     # One cursor per source and category: report each source once, at its latest miss.
@@ -96,19 +125,83 @@ def feed_status(
     truncated = [Truncated(source=source, at=at) for source, at in sorted(missed.items())]
     out = FeedStatus(
         ok=True,
-        scraper_url=settings.scraper_url,
-        managed=bool(settings.scraper_token),
+        configured=conn.configured,
+        scraper_url=conn.url,
+        url_source=conn.source,
+        has_token=bool(conn.token),
+        managed=bool(conn.token),
         reachable=False,
         last_sync_at=_utc(origin.last_sync_at) if origin else None,
         last_sync_error=origin.last_error if origin else None,
         truncated=truncated,
     )
+    if not conn.configured:
+        out.ok = False
+        return out
     try:
-        scraper.meta()
+        (scraper or ScraperClient(settings, url=conn.url, token=conn.token)).meta()
         out.reachable = True
     except ScraperError as exc:
         out.error = str(exc)
     out.ok = out.reachable and out.last_sync_error is None and not truncated
+    return out
+
+
+@router.get("", response_model=FeedStatus)
+def feed_status(
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    scraper: Annotated[ScraperClient, Depends(get_scraper)],
+) -> FeedStatus:
+    return _status(session, settings, scraper)
+
+
+@router.put("/repository", response_model=FeedStatus)
+def save_repository(
+    payload: RepositoryIn,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    queue: Annotated[Queue, Depends(get_queue)],
+    factory: Annotated[ScraperFactory, Depends(get_scraper_factory)],
+) -> FeedStatus:
+    """Save the repository chosen on the Jobs page. Another address than before starts a feed
+    sync now: its feed is read from the start (``app.tasks.ingest.check_origin``)."""
+    before = connection(session, settings)
+    try:
+        save_connection(session, payload.url, payload.token)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    after = connection(session, settings)
+    if after.url is not None and (after.url, after.token) != (before.url, before.token):
+        enqueue_feed_sync(queue, settings, at_front=True)
+    return _status(session, settings, factory(after.url, after.token) if after.url else None)
+
+
+@router.post("/repository/test", response_model=RepositoryTest)
+def check_repository(
+    payload: RepositoryIn,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    factory: Annotated[ScraperFactory, Depends(get_scraper_factory)],
+) -> RepositoryTest:
+    """Check that ``url`` answers as a job repository, without saving it. ``token=None`` sends
+    only a token that belongs to ``url`` (``token_for``): never the saved or the server's token
+    to another address."""
+    try:
+        url = normalize_url(payload.url)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    token = payload.token.strip() if payload.token is not None else token_for(session, settings, url)
+    client = factory(url, token)
+    out = RepositoryTest(ok=False, url=url)
+    try:
+        out.version = client.meta().version
+        out.categories = len(client.categories())
+        out.sources = len(client.sources())
+    except ScraperError as exc:
+        out.error = str(exc)
+        return out
+    out.ok = True
     return out
 
 

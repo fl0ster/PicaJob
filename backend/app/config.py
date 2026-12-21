@@ -131,6 +131,10 @@ class Settings(BaseSettings):
     # A feed sync's evaluations start at most one per this many seconds, so its jobs come in as a
     # steady stream rather than in one burst (0 = no pacing). Other tasks never wait for it.
     feed_evaluation_interval_seconds: float = 6.0
+    # How many of the newest scored jobs "Re-score last N jobs" (the job-matching popup)
+    # re-scores. The daily cleanup also keeps their descriptions, so the button never has to
+    # fetch them back from the job repository.
+    rescore_recent_limit: int = Field(50, ge=1)
     # A job with an evaluation whose ``match_probability`` is at or above this is relevant:
     # the daily cleanup never removes it (nor its parse result).
     relevant_job_threshold: float = 0.6
@@ -145,11 +149,11 @@ class Settings(BaseSettings):
     cleanup_max_age_days: int = 45
 
     # --- Job feed (the job repository, app.integrations.scraper / app.tasks.ingest) ---
-    # Base URL of the job repository's API (JOB_REPOSITORY_URL; SCRAPER_URL from before the
-    # split still works): the bundled container by default, or a remote one.
-    scraper_url: str = Field(
-        "http://job-repository:8100", validation_alias=AliasChoices("JOB_REPOSITORY_URL", "SCRAPER_URL")
-    )
+    # Default base URL of the job repository's API (JOB_REPOSITORY_URL; SCRAPER_URL from before
+    # the split still works), e.g. the bundled http://job-repository:8100. Empty = none: no jobs
+    # are pulled until one is entered on the Jobs page (``app.services.job_repository``), which
+    # also overrides this one.
+    scraper_url: str = Field("", validation_alias=AliasChoices("JOB_REPOSITORY_URL", "SCRAPER_URL"))
     # Its read token (JOB_REPOSITORY_TOKEN or SCRAPER_TOKEN): required by a remote repository,
     # empty for the bundled one.
     scraper_token: str = Field("", validation_alias=AliasChoices("JOB_REPOSITORY_TOKEN", "SCRAPER_TOKEN"))

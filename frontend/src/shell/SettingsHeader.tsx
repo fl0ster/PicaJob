@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { authApi } from '../auth/api.ts'
 import { ROOT } from '../auth/path.ts'
+import { canPart, closeCurtain } from '../auth/curtain.ts'
+import { signedOut } from '../auth/session.ts'
 import { groupItems, type NavGroup, type PageId, pageHref } from './nav.ts'
 
 type Props = {
@@ -13,6 +15,14 @@ type Props = {
 
 /** Which ends of the tab row have tabs scrolled out of view (narrow screens). */
 type Overflow = { start: boolean; end: boolean }
+
+/** Signs out: on a desktop the sign-in screen closes over the app, elsewhere the page reloads on it. */
+function signOut() {
+  void authApi.logout().finally(() => {
+    if (canPart()) void closeCurtain(signedOut)
+    else window.location.assign(ROOT)
+  })
+}
 
 /**
  * Heading and tabs of a group's pages (My Profile, Settings); the side menu has one entry per group.
@@ -109,7 +119,7 @@ export default function SettingsHeader({ group, active, onNavigate }: Props) {
           <button
             type="button"
             className="settings-tab settings-signout"
-            onClick={() => authApi.logout().finally(() => window.location.assign(ROOT))}
+            onClick={signOut}
           >
             <LogOut size={16} strokeWidth={1.9} aria-hidden="true" />
             Sign out

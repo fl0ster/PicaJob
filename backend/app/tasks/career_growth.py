@@ -34,6 +34,7 @@ from app import llm_calls
 from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import Application
+from app.queue import offer_meta
 from app.services.applications import OFFER_STATUS
 from app.services.candidate_profile import _work_history_payload, work_history_id
 from app.services.llm_access import llm_available
@@ -251,7 +252,7 @@ def enqueue_career_growth(
             job_timeout=ASSESS_TIMEOUT,
             result_ttl=settings.job_result_ttl,
             failure_ttl=settings.job_result_ttl,
-            meta={"application_id": application.id},
+            meta={"application_id": application.id, **offer_meta(application.job_parse_result)},
             description=f"assess the career growth of application {application.id}",
         )
     except Exception:

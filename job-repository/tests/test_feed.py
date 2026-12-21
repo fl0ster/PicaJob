@@ -1,9 +1,11 @@
 from datetime import UTC, datetime, timedelta
 from threading import Event
 
+from sqlalchemy import text
+
 from pica_job_repository import db
 from pica_job_repository.feed import category_counts, postings_page, prune, run_pruner
-from pica_job_repository.store import Posting, Source
+from pica_job_repository.store import Posting, PostingHtml, Source
 
 NOW = datetime(2026, 11, 30, tzinfo=UTC)
 
@@ -81,6 +83,19 @@ def test_pruner_prunes_at_start_and_stops(session, sources_dir):
     run_pruner(db.session_factory(), 30, stop)
     session.expire_all()
     assert postings_page(session, after=0, limit=10).items == []
+
+
+def test_pruner_gives_the_space_of_pruned_pages_back(session, sources_dir):
+    _setup(session, sources_dir)
+    for i in range(40):
+        posting = _posting(session, i, days_ago=40)
+        session.add(PostingHtml(posting_id=posting.id, html="x" * 250_000))
+    session.commit()
+    stop = Event()
+    stop.set()
+    run_pruner(db.session_factory(), 30, stop)
+    with db.get_engine().connect() as conn:
+        assert conn.execute(text("PRAGMA freelist_count")).scalar() == 0
 
 
 def test_ids_are_never_reused_after_pruning_the_newest(session, sources_dir):

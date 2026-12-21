@@ -111,8 +111,15 @@
   border-radius: var(--r-md);
 
   li {
-    /* Room for the chevron on the right. */
+    /* Title over source and date, the offer's link right of both; room for the chevron on the right. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
     padding: 11px 44px 11px 16px;
+  }
+  .job-link {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
   }
   li + li {
     border-top: 1px solid var(--border);
@@ -122,10 +129,6 @@
 .company-job-head {
   display: flex;
   align-items: center;
-
-  .job-link {
-    flex: none;
-  }
 }
 
 .company-job-title {

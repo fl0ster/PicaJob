@@ -195,10 +195,8 @@ export default function StatusBadge({ status, statuses = [], onSelect, nextRound
         <span className="app-status-round" title={roundTitle}>
           {roundTitle}
         </span>
-      ) : status ? (
-        status.label
       ) : (
-        'No status'
+        <span className="app-status-label">{status ? status.label : 'No status'}</span>
       )}
     </>
   )

@@ -79,7 +79,6 @@ export default function ApplicationView({
               )}
               <h2 id={`application-${application.id}`}>
                 {job.title ?? 'Untitled job'}
-                <JobLink href={job.link} title={job.title} />
               </h2>
             </div>
             <div className="job-meta">
@@ -95,6 +94,7 @@ export default function ApplicationView({
               )}
             </div>
           </div>
+          <JobLink href={job.link} title={job.title} />
           <BookmarkRibbon
             label="Bookmark this application"
             bookmarked={application.bookmarked}

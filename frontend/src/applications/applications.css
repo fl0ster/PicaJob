@@ -95,9 +95,11 @@
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
 
-  /* Clear of the bookmark in the corner */
-  .job-main {
-    padding-right: 40px;
+  /* The offer's link on the right, centred on the header and clear of the bookmark in the corner
+     (the ribbon ends 60px from the card's edge, 48px on phones; the card's padding is 28px, 16px). */
+  .job-link {
+    align-self: center;
+    margin: 0 40px 0 auto;
   }
 }
 
@@ -362,14 +364,11 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text-h);
-}
-.app-edited {
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--accent-bg);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 600;
+
+  &.muted {
+    font-weight: 400;
+    color: var(--text);
+  }
 }
 .app-pay-actions {
   display: inline-flex;
@@ -948,10 +947,11 @@
 }
 
 /* The circled icon buttons: the pencils of the timeline and of a round's Prepare view, and those
-   that edit the salary. */
+   that edit the salary and the location. */
 .app-detail .app-card-head button.app-icon-btn,
 .iv-prep .iv-prep-title button.app-icon-btn,
-.app-detail .app-pay-actions > button.app-icon-btn {
+.app-detail .app-pay-actions > button.app-icon-btn,
+.app-detail .app-pay-actions > .picker > button.app-icon-btn {
   width: 36px;
   height: 36px;
   border: 1px solid var(--border);
@@ -1363,6 +1363,14 @@
 :is(.app-badges, .app-current-status) .app-status-more {
   padding: 7px 12px 7px 10px;
 }
+/* The offer's link left of the pill, a circle as tall as it: the badge's line (12.5px × 1.5)
+   plus its padding. */
+.app-badges .job-link {
+  --pill-pad: 14px;
+  font-size: 12.5px;
+  width: calc(1.5em + var(--pill-pad));
+  height: calc(1.5em + var(--pill-pad));
+}
 @media (max-width: 600px) {
   /* Search shrinks so the status filter stays on the same line. */
   .app-toolbar .jobs-controls:has(.app-status-filter) {
@@ -1388,6 +1396,16 @@
     }
     .app-status-more {
       padding: 4px 8px 4px 6px;
+    }
+    /* The link and the pill stay on one line: the pill gives way, its label truncated. */
+    flex-wrap: nowrap;
+    gap: 4px;
+
+    .app-status-control {
+      min-width: 0;
+    }
+    .job-link {
+      --pill-pad: 8px;
     }
   }
 }
@@ -1437,10 +1455,32 @@
   }
 }
 
-/* Named interview round on the status pill: truncated with an ellipsis when long */
+/* Every interactive status pill (list rows, application sheet, interview and offer cards) has
+   one fixed width, a little wider than "Shortlisted" needs at the roomiest size, with its label
+   centred; long labels and round names truncate instead of widening it. */
+.app-status.app-status-control {
+  width: 152px;
+  max-width: 100%;
+
+  > .app-status-main {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    /* Safe: a label too long for the pill overflows at its end (where it is cut off with an
+       ellipsis), not on both sides. */
+    justify-content: safe center;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+}
+
+/* The pill's label (a state's name, or the interview round's): truncated with an ellipsis when long */
+.app-status-label,
 .app-status-round {
   display: inline-block;
-  max-width: 12ch;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

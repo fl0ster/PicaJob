@@ -150,7 +150,7 @@ def _save_result(session: Session, job: Job, values: dict[str, str]) -> tuple[Jo
 def evaluation_meta(result: JobParseResult) -> tuple[dict[str, Any], str]:
     """The RQ ``meta`` and description of a job scoring ``result``: its title and company, so
     the worker status names the job instead of its id."""
-    title = result.title or f"job {result.job_id}"
+    title = result.title or "Untitled job offer"
     company = result.company.name if result.company else None
     meta = {"job_parse_result_id": result.id, "job_id": result.job_id, "title": title}
     if company:

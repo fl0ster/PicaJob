@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Download, Plus, Rss, X } from 'lucide-react'
+import { Download, Plus, Rss, TriangleAlert, X } from 'lucide-react'
 import { type ManualJobInput, type ManualJobStatus, jobsApi } from './api.ts'
 import { describeError } from '../cv/api.ts'
 
@@ -18,7 +18,8 @@ const isHttpLink = (value: string) => {
 /**
  * Floating "add job" pill in the bottom-right corner. Its main part morphs into a Gmail-style
  * compose window; clicking outside minimises it back into the pill and the draft is kept. Its
- * second part opens the job categories (`onCategories`), with the number selected.
+ * second part opens the job categories (`onCategories`), with the number selected, or a warning
+ * while the job repository is not connected (it is set up in the same popup).
  *
  * With a link entered, "Import" fetches and parses the page into the draft (nothing is
  * saved until "Add job"). An import is cancelled when the window is minimised, the page is
@@ -29,12 +30,15 @@ export default function AddJobComposer({
   onAdded,
   onCategories,
   categoryCount,
+  repositoryDown = false,
 }: {
   onAdded: (status: ManualJobStatus, input: ManualJobInput) => void
   /** Open the job categories. */
   onCategories: () => void
   /** Categories opted in to; `null` while unknown or never chosen. */
   categoryCount: number | null
+  /** No job repository is set, or it cannot be reached: no new jobs arrive. */
+  repositoryDown?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<ManualJobInput>(EMPTY)
@@ -166,12 +170,26 @@ export default function AddJobComposer({
           className="add-job-cats"
           onClick={onCategories}
           aria-label={
-            categoryCount === null ? 'Job categories' : `Job categories: ${categoryCount} selected`
+            repositoryDown
+              ? 'Job categories: the job repository is not connected'
+              : categoryCount === null
+                ? 'Job categories'
+                : `Job categories: ${categoryCount} selected`
           }
-          title="Choose which job categories are pulled and scored"
+          title={
+            repositoryDown
+              ? 'The job repository is not connected, so no new jobs arrive'
+              : 'Choose which job categories are pulled and scored'
+          }
         >
-          <Rss size={18} aria-hidden="true" />
-          {categoryCount !== null && <span className="add-job-cats-count">{categoryCount}</span>}
+          {repositoryDown ? (
+            <TriangleAlert size={18} aria-hidden="true" />
+          ) : (
+            <>
+              <Rss size={18} aria-hidden="true" />
+              {categoryCount !== null && <span className="add-job-cats-count">{categoryCount}</span>}
+            </>
+          )}
         </button>
       </div>
 

@@ -35,6 +35,7 @@ export const authApi = {
   signIn: async (register: boolean, username: string, password: string): Promise<AuthState> => {
     const res = await post(register ? 'register' : 'login', { username, password })
     if (!res.ok) throw await failure(res)
+    leaving = false
     return (await res.json()) as AuthState
   },
   /** The setup wizard is done: from now on the app opens on the dashboard. */
@@ -44,6 +45,7 @@ export const authApi = {
     return (await res.json()) as AuthState
   },
   logout: async (): Promise<void> => {
+    leaving = true
     await post('logout')
   },
 }
@@ -53,12 +55,15 @@ export const authApi = {
  * API calls start failing with 401: reload, which shows the sign-in screen. Saves every page's
  * API module from handling it.
  */
+/** Signing out: calls still out may come back 401, and the sign-in screen is on its way anyway. */
+let leaving = false
+
 export function reloadWhenSignedOut(): void {
   const original = window.fetch
   window.fetch = async (input, init) => {
     const res = await original(input, init)
     const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
-    if (res.status === 401 && url.includes('/api/') && !url.includes('/api/auth/')) window.location.reload()
+    if (res.status === 401 && !leaving && url.includes('/api/') && !url.includes('/api/auth/')) window.location.reload()
     return res
   }
 }
