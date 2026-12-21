@@ -204,7 +204,6 @@ function JobRow({
             </div>
           </div>
         </button>
-        <JobLink href={job.link} title={job.title} />
         {job.application_id != null && (
           <span
             className="badge job-application-pill"
@@ -215,6 +214,7 @@ function JobRow({
             <Send size={12} aria-hidden="true" />
           </span>
         )}
+        <JobLink href={job.link} title={job.title} />
         {inbox && (
           <div className="job-side" data-no-open>
             <div className="job-decide">

@@ -395,7 +395,7 @@
   }
 }
 
-/* The job has an application: an airplane pill on the right, beside the open chevron, as tall as
+/* The job has an application: an airplane pill on the right, left of the open-link button (which so stays put), as tall as
    the company pill and in the colours of the ✓ button that creates the application. */
 .job-application-pill {
   flex: none;
