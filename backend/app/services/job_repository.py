@@ -44,19 +44,25 @@ def _row(session: Session) -> JobRepositorySettings | None:
     return session.scalar(select(JobRepositorySettings))
 
 
+def _clean(url: str | None) -> str | None:
+    """``url`` without blanks or trailing slashes (how addresses are compared); ``None`` if empty."""
+    return (url or "").strip().rstrip("/") or None
+
+
 def _env_url(settings: Settings) -> str | None:
     """The server's ``JOB_REPOSITORY_URL``, normalized; ``None`` when unset."""
-    return settings.scraper_url.strip().rstrip("/") or None
+    return _clean(settings.scraper_url)
 
 
 def token_for(session: Session, settings: Settings, url: str) -> str:
     """The token to send to ``url`` (normalized) when none is given: the one saved with that
     very address; else the server's ``JOB_REPOSITORY_TOKEN`` if ``url`` is the server's
     ``JOB_REPOSITORY_URL``; else none."""
+    url = _clean(url)
     row = _row(session)
-    if row is not None and row.url == url and row.token is not None:
+    if row is not None and _clean(row.url) == url and row.token is not None:
         return row.token
-    if url == _env_url(settings):
+    if url is not None and url == _env_url(settings):
         return settings.scraper_token
     return ""
 
@@ -65,8 +71,8 @@ def connection(session: Session, settings: Settings | None = None) -> Connection
     """The repository the feed is pulled from now."""
     settings = settings or get_settings()
     row = _row(session)
-    if row is not None and row.url:
-        return Connection(url=row.url, token=token_for(session, settings, row.url), source="saved")
+    if row is not None and (saved := _clean(row.url)):
+        return Connection(url=saved, token=token_for(session, settings, saved), source="saved")
     if env_url := _env_url(settings):
         return Connection(url=env_url, token=settings.scraper_token, source="env")
     return Connection(url=None, token="", source=None)
@@ -112,7 +118,7 @@ def save_connection(session: Session, url: str | None, token: str | None) -> Non
         session.add(row)
     if token is not None:
         row.token = token.strip()
-    elif row.url != normalized:
+    elif _clean(row.url) != normalized:
         row.token = None  # the old address's token never goes to the new one
     row.url = normalized
     session.commit()

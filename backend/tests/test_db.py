@@ -196,18 +196,20 @@ def test_0024_keeps_the_repository_an_install_already_synced_from(tmp_path):
         conn.exec_driver_sql("INSERT INTO tenants (id, created_at) VALUES ('default', '2026-01-01')")
         conn.exec_driver_sql("INSERT INTO tenants (id, created_at) VALUES ('fresh', '2026-01-01')")
         conn.exec_driver_sql(
-            "INSERT INTO feed_state (tenant_id, stream, cursor, value)"
-            " VALUES ('default', 'origin', 0, 'http://job-repository:8100'), ('default', 'postings:a|data', 4, NULL)"
+            "INSERT INTO feed_state (tenant_id, stream, cursor, value) VALUES"
+            " ('default', 'origin', 0, ' https://repo.example.com/ '), ('default', 'postings:a|data', 4, NULL),"
+            " ('fresh', 'origin', 0, '/')"
         )
 
     init_db(engine)
     with engine.connect() as conn:
+        # Normalized as the app compares addresses, so the server's token still matches it.
         assert conn.exec_driver_sql("SELECT tenant_id, url, token FROM job_repository_settings").all() == [
-            ("default", "http://job-repository:8100", None)
+            ("default", "https://repo.example.com", None)
         ]
 
     with engine.begin() as conn:
         config.attributes["connection"] = conn
         command.downgrade(config, "0023")
     with engine.connect() as conn:
-        assert conn.exec_driver_sql("SELECT count(*) FROM feed_state").scalar() == 2
+        assert conn.exec_driver_sql("SELECT count(*) FROM feed_state").scalar() == 3

@@ -308,3 +308,16 @@ def test_a_migrated_address_gets_the_servers_token_only_if_it_is_the_servers(tas
         s.scalar(select(models.JobRepositorySettings)).url = "https://other.example"
         s.commit()
         assert connection(s).token == ""
+
+
+def test_an_address_stored_with_a_trailing_slash_still_gets_the_servers_token(task_engine, monkeypatch):
+    from app.services.job_repository import connection
+
+    monkeypatch.setenv("SCRAPER_URL", "https://repo.example.com/")
+    monkeypatch.setenv("SCRAPER_TOKEN", "server-secret")
+    get_settings.cache_clear()
+    with _session(task_engine) as s:
+        s.add(models.JobRepositorySettings(url="https://repo.example.com/"))  # seeded before normalizing
+        s.commit()
+        conn = connection(s)
+    assert (conn.url, conn.token) == ("https://repo.example.com", "server-secret")
