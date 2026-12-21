@@ -12,6 +12,26 @@
   background: var(--bg);
 }
 
+/* Newly scored while the page is open (a match into "To decide", a non-match into the feed):
+   slides in from the left, like the jobs riding into the top bar's magpie pill, then its
+   accent wash fades. */
+.job-item.arrived {
+  animation: job-arrive 2.4s var(--ease-out);
+}
+
+@keyframes job-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+    background: var(--accent-bg);
+  }
+  15% {
+    opacity: 1;
+    transform: none;
+    background: var(--accent-bg);
+  }
+}
+
 .job-main {
   min-width: 0;
 

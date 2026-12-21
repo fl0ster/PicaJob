@@ -7,7 +7,9 @@ import { getExtensions } from '../extensions.ts'
 import { type AuthState, authApi } from './api.ts'
 import { APP, LOGIN, ROOT, go, usePath } from './path.ts'
 import { Redirect } from './PathLink.tsx'
-import { AuthContext } from './session.ts'
+import { AuthContext, onSignedOut } from './session.ts'
+import { queryClient } from '../shell/queryClient.ts'
+import { canPart, partCurtain } from './curtain.ts'
 import '../updates/updates.css'
 import './auth.css'
 
@@ -36,6 +38,18 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       () => setFailed(true),
     )
   }, [attempt])
+
+  // Signed out in the app: on to the sign-in screen, nothing of the session kept.
+  useEffect(
+    () =>
+      onSignedOut(() => {
+        setState({ username: null, setup: false, onboarded: false })
+        go(LOGIN, { replace: true })
+        // Once the app is gone, so its queries are not refetched (and refused).
+        window.setTimeout(() => queryClient.clear())
+      }),
+    [],
+  )
 
   if (failed) {
     return (
@@ -93,13 +107,18 @@ function SignIn({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [forgot, setForgot] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      onSignedIn(await authApi.signIn(register, username, password))
+      const signedIn = await authApi.signIn(register, username, password)
+      // Straight on to the portal (not the setup wizard): the screen parts to reveal it.
+      const screen = formRef.current?.closest('main')
+      if (signedIn.onboarded && screen && canPart()) partCurtain(screen)
+      onSignedIn(signedIn)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setBusy(false)
@@ -107,7 +126,7 @@ function SignIn({
   }
 
   const form = (
-    <form className="auth-card" onSubmit={submit}>
+    <form ref={formRef} className="auth-card" onSubmit={submit}>
       <header>
         <h1>{register ? 'Create your account' : 'Welcome back'}</h1>
         {register && (
