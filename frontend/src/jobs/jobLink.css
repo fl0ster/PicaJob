@@ -1,0 +1,28 @@
+/* Opens the offer itself in a new tab: the same circle as the edit pencil (shell/editToggle.css),
+   at the right of list rows and detail headers. */
+.job-link {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    color var(--t-fast) ease,
+    background var(--t-fast) ease;
+
+  &:is(:hover, :focus-visible) {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}

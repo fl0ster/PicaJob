@@ -183,10 +183,7 @@ function JobRow({
               filteredOut={job.company_filtered_out}
               onRescored={onRescored}
             />
-            <span className="job-title item-title">
-              {job.title ?? job.link}
-              <JobLink href={job.link} title={job.title} nested />
-            </span>
+            <span className="job-title item-title">{job.title ?? job.link}</span>
             <div className="job-meta">
               {job.company && (
                 <span className="job-company">
@@ -207,6 +204,7 @@ function JobRow({
             </div>
           </div>
         </button>
+        <JobLink href={job.link} title={job.title} />
         {job.application_id != null && (
           <span
             className="badge job-application-pill"
