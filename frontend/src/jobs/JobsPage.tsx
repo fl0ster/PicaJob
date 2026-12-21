@@ -25,6 +25,7 @@ import '../companies/tags.css'
 import CompanyDialog from '../companies/CompanyDialog.tsx'
 import { APPLICATIONS_CHANGED, applicationsApi, notifyApplicationsChanged, serverDate } from '../applications/api.ts'
 import { describeError } from '../cv/api.ts'
+import { QUEUE_JOB_FINISHED } from '../queue/api.ts'
 import DayGroup from '../shell/DayGroup.tsx'
 import { groupByDay } from '../shell/days.ts'
 import type { Crumb } from '../shell/nav.ts'
@@ -44,8 +45,9 @@ import { qk, queryClient } from '../shell/queryClient.ts'
 const PAGE_SIZE = 50
 /** Rows per request while polling for newly scored jobs (the API maximum). */
 const POLL_PAGE_SIZE = 200
-/** How often the tab checks for newly evaluated jobs, in ms. Only a fallback: a change in the
- * menu's inbox count, focus and visibility changes check right away. */
+/** How often the tab checks for newly evaluated jobs, in ms. Only a fallback: the worker
+ * finishing a job (the moment the top bar's magpie shows it done), a change in the menu's inbox
+ * count, focus and visibility changes check right away. */
 const POLL_INTERVAL = 120_000
 const SEARCH_MIN_CHARS = 3
 const SEARCH_DEBOUNCE_MS = 300
@@ -117,29 +119,42 @@ function placeInbox(
 function JobRow({
   job,
   inbox,
+  arrived,
   busy,
   error,
   onSelect,
   onDecide,
   onRescored,
   onOpenCompany,
+  onArrived,
 }: {
   job: EvaluatedJob
   /** Undecided relevant job: shows the accept / reject buttons. */
   inbox: boolean
+  /** Newly scored while the page is open: slides in once. */
+  arrived: boolean
   busy: boolean
   error: string | null
   onSelect: (job: EvaluatedJob) => void
   onDecide: (job: EvaluatedJob, decision: JobDecision) => void
   onRescored: (job: EvaluatedJobDetail) => void
   onOpenCompany: (companyId: string) => void
+  /** The slide-in has played. */
+  onArrived: (id: number) => void
 }) {
   const classes = ['job-item', 'clickable-row']
+  if (arrived) classes.push('arrived')
   if (!inbox && !isRelevant(job.evaluation)) classes.push('dimmed')
   if (!inbox && job.decision === 'rejected') classes.push('rejected')
 
   return (
-    <li className={classes.join(' ')} onClick={openOnClick(() => onSelect(job))}>
+    <li
+      className={classes.join(' ')}
+      onClick={openOnClick(() => onSelect(job))}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget && e.animationName === 'job-arrive') onArrived(job.id)
+      }}
+    >
       <div className="job-row-wrap">
         <button type="button" className="job-row" onClick={() => onSelect(job)}>
           <div className="job-main">
@@ -279,6 +294,21 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   /** Bumped on every local decision; a poll that started before one is discarded. */
   const mutationRef = useRef(0)
   const pollingRef = useRef(false)
+  /** A poll was asked for while one ran: run another once it is done, so nothing scored
+   * meanwhile waits for the next trigger. */
+  const pollAgainRef = useRef(false)
+  /** Jobs newly scored while the page is open: they slide in once, then leave this set. */
+  const [arrived, setArrived] = useState<ReadonlySet<number>>(new Set())
+  const arrivedDone = useCallback(
+    (id: number) =>
+      setArrived((prev) => {
+        if (!prev.has(id)) return prev
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      }),
+    [],
+  )
   /** Jobs re-scored here, pinned to the section they were in so they do not move. */
   const pinnedRef = useRef(new Map<number, Section>(session?.pinned))
   /** Jobs being re-scored with new matching settings: hidden from the inbox until the reload
@@ -397,9 +427,20 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
 
   /** Fetch the inbox and any newer feed rows. Also used for the first load. */
   const poll = useCallback(async () => {
-    if (pollingRef.current) return
+    if (pollingRef.current) {
+      pollAgainRef.current = true
+      return
+    }
     pollingRef.current = true
     const version = mutationRef.current
+    // Rows on screen before this poll: anything new it brings was just scored and slides in.
+    // Not on the first load (or after a reset), when everything is new.
+    let known: Set<number> | null =
+      scoredRef.current === null ? null : new Set([...inboxRef.current, ...feedRef.current].map((j) => j.id))
+    const newIds = new Set<number>()
+    const noteArrivals = (jobs: EvaluatedJob[]) => {
+      if (known) for (const j of jobs) if (!known.has(j.id)) newIds.add(j.id)
+    }
     try {
       const box = await jobsApi.inbox()
       if (box.candidate_profile_id !== profileRef.current) {
@@ -408,8 +449,10 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         profileRef.current = box.candidate_profile_id
         setProfileId(box.candidate_profile_id)
         if (!first) reset()
+        known = null
       }
       if (version !== mutationRef.current) return
+      noteArrivals(box.items.filter((j) => !pinnedRef.current.has(j.id)))
 
       // Jobs that left the inbox elsewhere (e.g. an application made on another device)
       // move into the feed with their fresh state; jobs that entered it leave the feed.
@@ -443,18 +486,24 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         // Every job scored or re-scored since the last poll, oldest score first, page by
         // page; each lands in its place by job id.
         for (;;) {
-          const fresh = await jobsApi.feed({ scored_after: scoredRef.current, limit: POLL_PAGE_SIZE })
-          if (fresh.items.length === 0) break
-          mergeFeed(fresh.items)
-          scoredRef.current = fresh.items[fresh.items.length - 1].evaluation.id
-          if (!fresh.has_more) break
+          const page = await jobsApi.feed({ scored_after: scoredRef.current, limit: POLL_PAGE_SIZE })
+          if (page.items.length === 0) break
+          noteArrivals(page.items)
+          mergeFeed(page.items)
+          scoredRef.current = page.items[page.items.length - 1].evaluation.id
+          if (!page.has_more) break
         }
       }
       setError(null)
     } catch (e) {
       setError(`Could not load jobs: ${describeError(e)}`)
     } finally {
+      if (newIds.size > 0) setArrived((prev) => new Set([...prev, ...newIds]))
       pollingRef.current = false
+      if (pollAgainRef.current) {
+        pollAgainRef.current = false
+        void poll()
+      }
     }
   }, [loadMore, mergeFeed, putInFeed, reset])
 
@@ -479,9 +528,10 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
   }, [inboxCount, poll])
 
   // The page mounts on entry: the first poll loads everything, or, picking up a session, the
-  // inbox and whatever was scored since. Then check for newly
-  // evaluated jobs periodically and whenever the window regains focus or applications
-  // change elsewhere in the app.
+  // inbox and whatever was scored since. Then check for newly evaluated jobs as soon as the
+  // worker finishes a job (scoring one lands it in the list the moment the top bar shows it
+  // done), whenever the window regains focus or applications change elsewhere in the app,
+  // and periodically as a fallback.
   useEffect(() => {
     const first = window.setTimeout(poll, 0)
     const timer = window.setInterval(() => {
@@ -493,12 +543,14 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
     window.addEventListener(APPLICATIONS_CHANGED, onVisible)
+    window.addEventListener(QUEUE_JOB_FINISHED, onVisible)
     return () => {
       window.clearTimeout(first)
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
       window.removeEventListener(APPLICATIONS_CHANGED, onVisible)
+      window.removeEventListener(QUEUE_JOB_FINISHED, onVisible)
     }
   }, [poll])
 
@@ -778,6 +830,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
       key={job.id}
       job={job}
       inbox={inInbox}
+      arrived={arrived.has(job.id)}
+      onArrived={arrivedDone}
       busy={busy.has(job.id)}
       error={rowErrors.get(job.id) ?? null}
       onSelect={(j) => onOpen(j.id)}
