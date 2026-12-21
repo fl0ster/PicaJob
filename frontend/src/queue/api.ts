@@ -23,10 +23,20 @@ export type QueueStatus = {
   pending_count: number
 }
 
+/** The job was no longer waiting when it was cancelled: the worker took it, or it is done. */
+export class NotWaitingError extends Error {}
+
+async function readStatus(res: Response): Promise<QueueStatus> {
+  if (res.status === 409) throw new NotWaitingError('The job is no longer waiting')
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return (await res.json()) as QueueStatus
+}
+
 export const queueApi = {
-  status: async (): Promise<QueueStatus> => {
-    const res = await fetch(QUEUE_API)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    return (await res.json()) as QueueStatus
-  },
+  status: async (): Promise<QueueStatus> => readStatus(await fetch(QUEUE_API)),
+  /** Cancel one waiting job; resolves to the queue as it is afterwards. */
+  cancel: async (jobId: string): Promise<QueueStatus> =>
+    readStatus(await fetch(`${QUEUE_API}/pending/${encodeURIComponent(jobId)}`, { method: 'DELETE' })),
+  /** Cancel every waiting job (the running one carries on). */
+  cancelAll: async (): Promise<QueueStatus> => readStatus(await fetch(`${QUEUE_API}/pending`, { method: 'DELETE' })),
 }
