@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 from fakeredis import FakeStrictRedis
 from rq import Queue
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app import models
 from app.config import get_settings
@@ -240,3 +240,14 @@ def test_a_known_link_under_tracking_parameters_is_a_duplicate(task_engine, scra
     result = ingest.ingest_postings(scraper)
     assert (result["new"], result["duplicates"]) == (1, 1)
     assert _count(task_engine, models.Job) == 2
+
+
+def test_a_job_stored_before_link_key_is_matched_by_its_exact_link(task_engine, scraper):
+    scraper.add_posting(link="https://skillshot.example/jobs/1")
+    ingest.ingest_postings(scraper)
+    with _session(task_engine) as s:  # as migration 0024 leaves the jobs it found
+        s.execute(update(models.Job).values(link_key=None))
+        s.commit()
+    scraper.add_posting(link="https://skillshot.example/jobs/1")
+    result = ingest.ingest_postings(scraper)
+    assert (result["new"], result["duplicates"]) == (0, 1)

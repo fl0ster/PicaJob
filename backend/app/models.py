@@ -198,9 +198,10 @@ class Job(TenantMixin, Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     link: Mapped[str] = mapped_column(String(2048))
-    link_key: Mapped[str] = mapped_column(String(2048))
+    link_key: Mapped[str | None] = mapped_column(String(2048))
     """``app.services.links.link_key(link)``, kept in step by :meth:`_set_link_key`: links that
-    differ only in tracking parameters, scheme, ``www.``, trailing slash and the like are one job."""
+    differ only in tracking parameters, scheme, ``www.``, trailing slash and the like are one job.
+    ``NULL`` for jobs stored before the column existed (migration 0024 did not backfill)."""
     source_id: Mapped[int] = mapped_column(ForeignKey("scrape_sources.id", ondelete="RESTRICT"), index=True, nullable=False)
     """The ``ScrapeSource`` (feed source, or ``manual``) the job came from."""
     html: Mapped[str | None] = mapped_column(Text, deferred=True)

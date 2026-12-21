@@ -113,12 +113,17 @@ def ingest_source(
             include_html=settings.feed_include_html,
         )
         keys = {p.link: link_key(p.link) for p in page.items}
-        values = set(keys.values())
-        known = set(session.scalars(select(Job.link_key).where(Job.link_key.in_(values)))) if values else set()
+        known: set[str] = set()
+        if keys:  # by key, or by exact link for jobs stored before link_key (it is NULL there)
+            rows = session.execute(
+                select(Job.link, Job.link_key).where(Job.link_key.in_(set(keys.values())) | Job.link.in_(keys))
+            )
+            for link, key in rows:
+                known.update(k for k in (link, key) if k is not None)
         for posting in page.items:
             read += 1
             key = keys[posting.link]
-            if key in known:
+            if posting.link in known or key in known:
                 duplicates += 1
                 continue
             known.add(key)
