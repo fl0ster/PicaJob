@@ -161,14 +161,14 @@ def test_get_job_unparsed_is_404(client, db_session):
 # --- inbox / feed / decisions --------------------------------------------------------
 
 
-def test_inbox_lists_undecided_relevant_jobs_newest_first(client, db_session):
+def test_inbox_lists_undecided_relevant_jobs_newest_score_first(client, db_session):
     seed_evaluated(db_session, 10)  # new-profile scores 0.0 .. 0.8; threshold 0.6
 
     body = client.get("/api/jobs/inbox").json()
     assert body["count"] == 3
-    # Newest job first, whatever the score; the client keeps shown rows in place.
+    # Newest score first, whatever the score; the client keeps shown rows in place.
     assert [i["evaluation"]["match_probability"] for i in body["items"]] == [0.8, 0.7, 0.6]
-    ids = [i["id"] for i in body["items"]]
+    ids = [i["evaluation"]["id"] for i in body["items"]]
     assert ids == sorted(ids, reverse=True)
     assert all(i["decision"] is None for i in body["items"])
 
@@ -303,10 +303,10 @@ def test_feed_keyset_pagination_and_polling(client, db_session):
 
     first = client.get("/api/jobs/feed", params={"limit": 4}).json()
     assert len(first["items"]) == 4 and first["has_more"] is True
-    oldest = first["items"][-1]["id"]
+    oldest = first["items"][-1]["evaluation"]["id"]
     second = client.get("/api/jobs/feed", params={"limit": 4, "before": oldest}).json()
     assert len(second["items"]) == 2 and second["has_more"] is False
-    assert all(i["id"] < oldest for i in second["items"])
+    assert all(i["evaluation"]["id"] < oldest for i in second["items"])
 
     # Polling by evaluation id: nothing newer than the newest score seen, and paging from
     # the start (oldest score first) visits every feed row exactly once.
@@ -339,7 +339,7 @@ def _score(db_session, job_id: int, profile: CandidateProfile, probability: floa
     return evaluation
 
 
-def test_rescored_job_keeps_its_place_and_is_polled_as_an_update(client, db_session):
+def test_rescored_job_moves_to_the_top_and_is_polled_as_an_update(client, db_session):
     seed_evaluated(db_session, 6)
     latest = CandidateProfile(content="latest")
     db_session.add(latest)
@@ -351,8 +351,8 @@ def test_rescored_job_keeps_its_place_and_is_polled_as_an_update(client, db_sess
     rescored = _score(db_session, oldest_job["id"], latest)
 
     after = client.get("/api/jobs/feed").json()["items"]
-    assert [i["id"] for i in after] == [i["id"] for i in before]
-    assert after[-1]["evaluation"]["id"] == rescored.id
+    assert [i["id"] for i in after] == [oldest_job["id"]] + [i["id"] for i in before[:-1]]
+    assert after[0]["evaluation"]["id"] == rescored.id
     # Polling returns it with the new score, despite its low job id.
     (update,) = client.get("/api/jobs/feed", params={"scored_after": cursor}).json()["items"]
     assert (update["id"], update["evaluation"]["id"]) == (oldest_job["id"], rescored.id)
@@ -376,8 +376,8 @@ def test_polling_returns_a_job_scored_after_newer_jobs(client, db_session):
 
     polled = client.get("/api/jobs/feed", params={"scored_after": _max_evaluation_id(shown)}).json()["items"]
     assert [(i["id"], i["evaluation"]["id"]) for i in polled] == [(jobs[0].id, late.id)]
-    # In the feed it still sits by job id: last.
-    assert client.get("/api/jobs/feed").json()["items"][-1]["id"] == jobs[0].id
+    # In the feed it sits by its score, the newest: first.
+    assert client.get("/api/jobs/feed").json()["items"][0]["id"] == jobs[0].id
 
 
 def test_inbox_and_feed_without_profile(client, db_session):

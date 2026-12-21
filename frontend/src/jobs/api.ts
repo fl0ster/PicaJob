@@ -79,7 +79,7 @@ export type JobFeedPage = {
 }
 
 export type FeedParams = {
-  /** Job id: return older rows. */
+  /** Evaluation id (paging, newest score first): return the rows scored before it. */
   before?: number
   /** Evaluation id (polling): jobs whose newest score is newer than it, oldest score first —
    * newly scored and re-scored jobs alike, whatever their job id. */

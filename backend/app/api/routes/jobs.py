@@ -8,14 +8,13 @@ The Jobs tab uses two views of the same evaluations:
 
 * ``GET /api/jobs/inbox`` - the *undecided relevant* jobs (score at or above
   ``settings.relevant_job_threshold``, a work mode the candidate accepts, no ``job_decisions``
-  row, no application and not of a company marked ``filtered_out``), oldest
-  job first so the list never shifts when new jobs arrive. Its ``count`` drives the badge
-  on the tab.
-* ``GET /api/jobs/feed`` - everything else, newest job first, keyset-paginated by job id
-  (``before``) so pages stay stable while jobs move out of the inbox and a re-scored job
-  keeps its place. Polling uses a separate cursor, the evaluation id (``scored_after``):
-  a job can be scored - or re-scored - long after it was added, so a job-id cursor would
-  miss it.
+  row, no application and not of a company marked ``filtered_out``), newest score
+  first. Its ``count`` drives the badge on the tab.
+* ``GET /api/jobs/feed`` - everything else, newest score first (a job scored just now is on
+  top, whenever it was found), keyset-paginated by evaluation id (``before``) so pages stay
+  stable while jobs move out of the inbox. Polling uses the same id the other way
+  (``scored_after``): every job scored or re-scored since. A re-scored job moves to the top
+  on the next full load; a client keeps the rows it shows in place.
 
 ``PUT /api/jobs/{job_id}/decision`` records ``accepted`` / ``rejected`` (creating an
 application through ``POST /api/applications`` records ``accepted`` by itself);
@@ -341,10 +340,10 @@ class InboxOut(BaseModel):
 
 class FeedPage(BaseModel):
     items: list[EvaluatedJobOut]
-    """Newest job first; with ``scored_after``, oldest evaluation first."""
+    """Newest evaluation first; with ``scored_after``, oldest evaluation first."""
     has_more: bool
-    """More rows exist after the last item: older jobs, or with ``scored_after`` newer
-    evaluations (ask again with the last item's evaluation id)."""
+    """More rows exist after the last item: older evaluations, or with ``scored_after`` newer
+    ones (ask again with the last item's evaluation id)."""
     candidate_profile_id: int | None
 
 
@@ -368,14 +367,14 @@ def jobs_inbox(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> InboxOut:
-    """Undecided relevant jobs against the latest profile, newest job first. The client keeps
+    """Undecided relevant jobs against the latest profile, newest score first. The client keeps
     the rows already shown in place and slots new arrivals in without moving them."""
     profile_id = _latest_profile_id(session)
     if profile_id is None:
         return InboxOut(items=[], count=0, candidate_profile_id=None)
     query = _evaluated_query().where(_undecided_relevant(settings.relevant_job_threshold))
     count = _count(session, query)
-    rows = session.execute(query.order_by(Job.id.desc()).limit(INBOX_LIMIT)).all()
+    rows = session.execute(query.order_by(JobEvaluation.id.desc()).limit(INBOX_LIMIT)).all()
     current_ids = current_profile_ids(session)
     return InboxOut(
         items=_items(session, rows, settings.relevant_job_threshold, current_ids),
@@ -394,13 +393,12 @@ def jobs_feed(
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
     q: Annotated[str | None, Query(max_length=200)] = None,
 ) -> FeedPage:
-    """Every evaluated job not in the inbox, newest job first.
+    """Every evaluated job not in the inbox, newest score first.
 
     ``q`` turns the feed into a search: every evaluated job (inbox included) whose title
     or company name contains it (case-insensitive).
 
-    ``before=<job id>`` returns the next older page. Ordering by job rather than evaluation
-    keeps a re-scored job in place.
+    ``before=<evaluation id>`` returns the next older page: pass the last item's evaluation id.
 
     ``scored_after=<evaluation id>`` is for polling: the jobs whose newest evaluation is
     newer than it - newly scored jobs as well as re-scored ones, whatever their job id -
@@ -424,11 +422,11 @@ def jobs_feed(
     else:
         query = query.where(not_(_undecided_relevant(settings.relevant_job_threshold)))
     if before is not None:
-        query = query.where(Job.id < before)
+        query = query.where(JobEvaluation.id < before)
     if scored_after is not None:
         query = query.where(JobEvaluation.id > scored_after).order_by(JobEvaluation.id)
     else:
-        query = query.order_by(Job.id.desc())
+        query = query.order_by(JobEvaluation.id.desc())
     rows = session.execute(query.limit(limit + 1)).all()
     has_more = len(rows) > limit
     rows = rows[:limit]
