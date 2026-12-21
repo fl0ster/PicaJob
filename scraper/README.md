@@ -48,6 +48,7 @@ when the port is reachable beyond your LAN. Every source change is reported to t
 | `JOB_SOURCES_DIR` | `/sources` | Folder for drop-in `<key>.py` sources |
 | `SCRAPER_INTERVAL_SECONDS` | `43200` | Default time between two scrapes of a source (each source can override it on the config page), plus up to `SCRAPER_JITTER_RATIO` (0.1) of it |
 | `SCRAPER_SCHEDULER_ENABLED` | `true` | Run the scrape loop in this process |
+| `SCRAPER_RUNS_RETENTION_DAYS` | `30` | Finished runs older than this are deleted from the run history |
 
 ## Sources
 

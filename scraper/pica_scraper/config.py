@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     """Default time between two scrapes of a source."""
     jitter_ratio: float = 0.1
     """Random extra delay, as a share of the interval, so sources do not fire together."""
+    runs_retention_days: int = 30
+    """Finished runs older than this are deleted (after each run), so the history stays small."""
 
     def effective_ingest_token(self) -> str:
         if self.ingest_token:
