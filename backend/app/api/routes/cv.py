@@ -38,10 +38,12 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.integrations.scraper import ScraperClient, get_scraper
 from app.models import Application, CandidateDetails, Company, GeneratedCV, Job, JobParseResult, WorkHistoryEntry
 from app.queue import get_queue
 from app.services.applications import TAILOR_FAILED, TAILOR_QUEUED, store_tailored
 from app.services.cv_settings import get_cv_settings
+from app.services.job_descriptions import restore_description
 from app.tasks.cv import generate_cv
 from app.tasks.cv.generate import TAILOR_TIMEOUT, CvGenerationError, check_details, tailor_moved_role
 from app.tasks.cv.themes import check_theme, resolve_theme
@@ -465,8 +467,9 @@ def generate(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(get_settings)],
+    scraper: Annotated[ScraperClient, Depends(get_scraper)],
 ) -> GeneratedCvOut:
-    """Queue a CV generation for a parsed job.
+    """Queue a CV generation for a parsed job (its cleared description fetched back first).
 
     ``404`` when the job is unknown or not parsed yet; ``400`` when there is no work
     history or the candidate's name is not set; ``503`` when the queue is unreachable.
@@ -479,6 +482,7 @@ def generate(
     if parsed is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown or unparsed job")
     check_cv_inputs(session)
+    restore_description(session, parsed, scraper)
     cv = enqueue_cv(session, queue, settings, parsed)
     if cv.status == GeneratedCV.STATUS_FAILED:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "job queue unavailable; try again later")

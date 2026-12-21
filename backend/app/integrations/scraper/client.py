@@ -17,6 +17,7 @@ from app.integrations.scraper.models import (
     Extracted,
     FeedSource,
     Meta,
+    Posting,
     PostingPage,
 )
 
@@ -83,6 +84,10 @@ class ScraperClient:
         if sources:
             params["source"] = sources
         return self._parse(PostingPage, self._request("GET", "/v1/postings", params=params))
+
+    def posting(self, posting_id: int) -> Posting:
+        """One posting by its feed id; ``ScraperError`` with ``status_code`` 404 once pruned."""
+        return self._parse(Posting, self._request("GET", f"/v1/postings/{posting_id}"))
 
     def categories(self) -> list[Category]:
         """Every role category with its posting count (empty ones included)."""

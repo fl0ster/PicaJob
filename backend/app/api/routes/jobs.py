@@ -1,6 +1,7 @@
 """Jobs stored in the database.
 
-``GET /api/jobs/{job_id}`` returns one evaluated job with its full parsed description;
+``GET /api/jobs/{job_id}`` returns one evaluated job with its full parsed description (fetched
+back from the job repository first when the daily cleanup cleared it);
 ``GET /api/jobs/raw/{job_id}`` the raw scraped row (including the fetched html).
 
 The Jobs tab uses two views of the same evaluations:
@@ -25,8 +26,9 @@ A job keeps the score of an older candidate profile until it is re-scored; such 
 evaluation is flagged ``outdated`` (the profile was built from an earlier work history) and
 ``POST /api/jobs/{job_id}/rescore`` enqueues scoring it against the latest profile.
 
-``POST /api/jobs/rescore-recent`` enqueues re-scoring the newest jobs with the current
-job-matching settings; scores made earlier with the same settings are reused.
+``POST /api/jobs/rescore-recent`` enqueues re-scoring the ``Settings.rescore_recent_limit``
+newest jobs with the current job-matching settings; scores made earlier with the same settings
+are reused. ``GET /api/jobs/rescore-recent`` tells how many that is, for the button's label.
 
 ``GET /api/jobs/{job_id}/embeddable`` tells whether the original posting can be shown in an
 iframe. Checked live and not stored: sites change their headers.
@@ -67,6 +69,7 @@ from app.queue import get_queue
 from app.services.applications import clear_job_decision, set_job_decision
 from app.services.candidate_profile import current_profile_ids
 from app.services.evaluations import newest_evaluations
+from app.services.job_descriptions import restore_description
 from app.services.openrouter import LlmUnavailable, OpenRouterError, OpenRouterService, get_openrouter
 from app.services.relevance import location_excluded, relevance, relevant_condition
 from app.services.score_explanation import explain_evaluation
@@ -81,7 +84,7 @@ RESCORE_TIMEOUT = 600
 """RQ ``job_timeout`` for a single-job re-score (may regenerate the profile first)."""
 
 RESCORE_RECENT_TIMEOUT = 1800
-"""RQ ``job_timeout`` for re-scoring the newest jobs (up to 50 OpenRouter calls, or two each with a country)."""
+"""RQ ``job_timeout`` for re-scoring the newest jobs (one OpenRouter call per job, two with a country)."""
 
 MAX_PAGE_SIZE = 200
 
@@ -534,6 +537,7 @@ def decide_job(
     payload: DecisionIn,
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    scraper: Annotated[ScraperClient, Depends(get_scraper)],
 ) -> EvaluatedJobDetail:
     """Record the user's decision about a parsed job (moves it out of the inbox)."""
     parsed = session.scalar(select(JobParseResult).where(JobParseResult.job_id == job_id))
@@ -541,7 +545,7 @@ def decide_job(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown or unparsed job")
     set_job_decision(session, parsed.id, payload.decision)
     session.commit()
-    return get_job(job_id, session, settings)
+    return get_job(job_id, session, settings, scraper)
 
 
 @router.delete("/{job_id}/decision", response_model=EvaluatedJobDetail)
@@ -549,6 +553,7 @@ def clear_decision(
     job_id: int,
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    scraper: Annotated[ScraperClient, Depends(get_scraper)],
 ) -> EvaluatedJobDetail:
     """Forget the user's decision about a parsed job (undo). Idempotent; an application made
     from the job is not touched, so delete that first to put the job back in the inbox."""
@@ -557,7 +562,17 @@ def clear_decision(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown or unparsed job")
     clear_job_decision(session, parsed.id)
     session.commit()
-    return get_job(job_id, session, settings)
+    return get_job(job_id, session, settings, scraper)
+
+
+class RescoreRecentLimitOut(BaseModel):
+    limit: int
+    """How many of the newest scored jobs ``POST /api/jobs/rescore-recent`` re-scores."""
+
+
+@router.get("/rescore-recent", response_model=RescoreRecentLimitOut)
+def rescore_recent_limit(settings: Annotated[Settings, Depends(get_settings)]) -> RescoreRecentLimitOut:
+    return RescoreRecentLimitOut(limit=settings.rescore_recent_limit)
 
 
 class RescoreRecentOut(BaseModel):
@@ -573,11 +588,13 @@ def rescore_recent(
     settings: Annotated[Settings, Depends(get_settings)],
     queue: Annotated[Queue, Depends(get_queue)],
 ) -> RescoreRecentOut:
-    """Enqueue ``rescore_recent_jobs``: the newest scored jobs again with the current
-    job-matching settings. 503 when the queue is unreachable."""
+    """Enqueue ``rescore_recent_jobs``: the ``Settings.rescore_recent_limit`` newest scored jobs
+    again with the current job-matching settings. 503 when the queue is unreachable."""
+    limit = settings.rescore_recent_limit
     try:
         rq_job = queue.enqueue(
             rescore_recent_jobs,
+            limit,
             job_id=uuid.uuid4().hex,
             job_timeout=RESCORE_RECENT_TIMEOUT,
             result_ttl=settings.job_result_ttl,
@@ -587,7 +604,7 @@ def rescore_recent(
     except Exception as exc:
         log.exception("Could not enqueue re-scoring of the newest jobs")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "queue unavailable") from exc
-    job_ids = list(session.scalars(recent_scored().with_only_columns(JobParseResult.job_id)))
+    job_ids = list(session.scalars(recent_scored(limit).with_only_columns(JobParseResult.job_id)))
     return RescoreRecentOut(rq_job_id=rq_job.id, job_ids=job_ids)
 
 
@@ -651,6 +668,7 @@ def explain_job(
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
     service: Annotated[OpenRouterService, Depends(get_openrouter)],
+    scraper: Annotated[ScraperClient, Depends(get_scraper)],
 ) -> ExplanationOut:
     """Why the job's score is what it is: matching and missing experience, in a few
     sentences. Generated with the chat model on the first request and stored with the
@@ -668,6 +686,7 @@ def explain_job(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "the job has not been scored yet")
     if evaluation.candidate_profile_id not in current_profile_ids(session):
         raise HTTPException(status.HTTP_409_CONFLICT, "scored against an earlier work history; re-score it first")
+    restore_description(session, parsed, scraper)
     try:
         text = explain_evaluation(session, service, evaluation, settings.relevant_job_threshold)
     except LlmUnavailable as exc:
@@ -707,6 +726,7 @@ def get_job(
     job_id: int,
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    scraper: Annotated[ScraperClient, Depends(get_scraper)],
 ) -> EvaluatedJobDetail:
     """A single parsed job with its full description and its score against the latest
     candidate profile (``evaluation`` is ``null`` when it has not been scored yet).
@@ -722,6 +742,7 @@ def get_job(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown or unparsed job")
     job, parsed = row
+    restore_description(session, parsed, scraper)
 
     # Newest score from any profile (see ``_evaluated_query``).
     evaluation = newest_evaluations(session, [parsed.id]).get(parsed.id)
