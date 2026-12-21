@@ -1437,10 +1437,29 @@
   }
 }
 
+/* Every interactive status pill (list rows, application sheet, interview and offer cards) has
+   one fixed width, a little wider than "Shortlisted" needs at the roomiest size, with its label
+   centred; long labels and round names truncate instead of widening it. */
+.app-status.app-status-control {
+  width: 152px;
+  max-width: 100%;
+
+  > .app-status-main {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+}
+
 /* Named interview round on the status pill: truncated with an ellipsis when long */
 .app-status-round {
   display: inline-block;
-  max-width: 12ch;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
