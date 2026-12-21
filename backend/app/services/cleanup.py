@@ -1,10 +1,13 @@
-"""Delete old ``jobs`` and ``job_parse_results`` rows: the daily ``app.tasks.cleanup`` run.
+"""Delete old ``jobs``, ``job_parse_results`` and ``scrape_runs`` rows: the daily
+``app.tasks.cleanup`` run (which then gives the freed space back, ``app.db.reclaim_space``).
 
 Records created before ``older_than`` are deleted:
 
 * ``job_parse_results`` whose ``parsed_at`` is older than the cut-off.
 * ``jobs`` whose discovering scrape run (``scrape_runs.started_at``) is older than the
   cut-off. Jobs have no own timestamp, so jobs without a scrape run are left alone.
+* ``scrape_runs`` (feed syncs) older than the cut-off that no job references any more
+  (target ``"all"`` only; a run still ``running`` is kept).
 
 Deleting a job cascades (FK ``ON DELETE CASCADE``) to its parse result, pending parse
 runs, evaluations and generated CVs. Protected jobs are never deleted, and neither are
@@ -18,7 +21,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -33,6 +36,7 @@ class CleanupSummary:
     dry_run: bool
     jobs_deleted: int
     job_parse_results_deleted: int
+    scrape_runs_deleted: int = 0
 
 
 def cleanup_old_jobs(
@@ -67,7 +71,17 @@ def cleanup_old_jobs(
         )
     if target in ("all", "jobs"):
         jobs_deleted = _run(Job, Job.id.in_(old_job_ids) & Job.id.not_in(protected_job_ids))
+    runs_deleted = 0
+    if target == "all":
+        # On a dry run the jobs above are still there, so this counts the runs that are
+        # already empty only.
+        runs_deleted = _run(
+            ScrapeRun,
+            (ScrapeRun.started_at < older_than)
+            & (ScrapeRun.status != "running")
+            & ~exists().where(Job.scrape_run_id == ScrapeRun.id),
+        )
 
     if not dry_run:
         session.commit()
-    return CleanupSummary(older_than, dry_run, jobs_deleted, results_deleted)
+    return CleanupSummary(older_than, dry_run, jobs_deleted, results_deleted, runs_deleted)

@@ -60,3 +60,45 @@ def test_a_pruned_posting_takes_its_page_along(session):
     session.commit()
     assert prune(session, retention_days=30) == 1
     assert session.scalar(text("SELECT count(*) FROM posting_html")) == 0
+
+
+def _fill_and_delete(engine, rows: int = 400) -> None:
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE IF NOT EXISTS filler (data BLOB)"))
+        for _ in range(rows):
+            conn.execute(text("INSERT INTO filler VALUES (randomblob(16000))"))
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM filler"))
+
+
+def _pragma(engine, name: str) -> int:
+    with engine.connect() as conn:
+        return conn.execute(text(f"PRAGMA {name}")).scalar()
+
+
+def test_init_db_switches_an_existing_database_to_incremental_vacuum(tmp_path):
+    engine = db.make_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    _fill_and_delete(engine, rows=10)
+    assert _pragma(engine, "auto_vacuum") == 0
+
+    db.init_db(engine)
+    db.init_db(engine)  # nothing to convert the second time
+
+    assert _pragma(engine, "auto_vacuum") == 2
+
+
+def test_reclaim_space_gives_free_pages_back(tmp_path):
+    path = tmp_path / "repository.db"
+    engine = db.make_engine(f"sqlite:///{path}")
+    db.init_db(engine)
+    _fill_and_delete(engine)
+    assert db.reclaim_space(engine, min_free_pages=10**9) == 0  # below the threshold: left alone
+    with engine.connect() as conn:
+        conn.execute(text("PRAGMA wal_checkpoint(TRUNCATE)"))
+    size = path.stat().st_size
+
+    assert db.reclaim_space(engine) > 1000
+
+    assert _pragma(engine, "freelist_count") == 0
+    assert path.stat().st_size < size // 2
+    assert not path.with_name("repository.db-wal").stat().st_size

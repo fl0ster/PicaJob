@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -175,3 +176,20 @@ def test_sync_marks_removed_modules(session, sources_dir):
     row = session.get(Source, "gone")
     assert row.module_error == Source.MODULE_MISSING
     assert row.health == Source.HEALTH_BROKEN
+
+
+def test_runs_past_the_retention_are_deleted(session, sources_dir, repo):
+    write_source(sources_dir, "fake", [A])
+    sync_sources(session)
+    long_ago = datetime.now(UTC) - timedelta(days=31)
+    old = Run(source_key="fake", status="finished", started_at=long_ago)
+    stuck = Run(source_key="fake", status="running", started_at=long_ago)
+    recent = Run(source_key="fake", status="failed", started_at=datetime.now(UTC) - timedelta(days=29))
+    session.add_all([old, stuck, recent])
+    session.commit()
+    kept = {stuck.id, recent.id}
+
+    run_source(session, "fake", fetch_page=lambda link: "a")
+
+    ids = set(session.scalars(select(Run.id)))
+    assert old.id not in ids and kept <= ids and len(ids) == 3

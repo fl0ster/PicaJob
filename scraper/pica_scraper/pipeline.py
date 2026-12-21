@@ -8,16 +8,18 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import ModuleType
 
 import httpx
 from pica_jobsources import fetch
 from pica_jobsources.sources import load_source
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from pica_scraper import repository
 from pica_scraper.catalog import apply_run_result
+from pica_scraper.config import get_settings
 from pica_scraper.store import Run, Source
 
 log = logging.getLogger(__name__)
@@ -106,6 +108,7 @@ def run_source(session: Session, key: str, *, fetch_page: Callable[[str], str] |
     except Exception:  # noqa: BLE001 - never raise; the run row stays "running" until restart
         log.exception("Recording the run of source %r failed", key)
         session.rollback()
+    _prune_runs(session)
     log.info(
         "Source %s: %d listed, %d new, %d duplicates, %d unfetched%s",
         key,
@@ -116,6 +119,18 @@ def run_source(session: Session, key: str, *, fetch_page: Callable[[str], str] |
         " (rate limited)" if result.rate_limited else "",
     )
     return result
+
+
+def _prune_runs(session: Session) -> None:
+    """Delete finished runs older than ``runs_retention_days``, so the run history does not
+    grow forever (the config page shows the newest ones only). Never raises."""
+    cutoff = datetime.now(UTC) - timedelta(days=get_settings().runs_retention_days)
+    try:
+        session.execute(delete(Run).where(Run.started_at < cutoff, Run.status != "running"))
+        session.commit()
+    except Exception:  # noqa: BLE001 - only housekeeping
+        log.exception("Pruning old runs failed")
+        session.rollback()
 
 
 def _count(run: Run, result: RunResult) -> None:

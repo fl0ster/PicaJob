@@ -10,6 +10,7 @@ from threading import Event
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
+from pica_job_repository.db import reclaim_space
 from pica_job_repository.store import Posting, PostingHtml, State
 
 log = logging.getLogger(__name__)
@@ -102,12 +103,13 @@ def prune(session: Session, retention_days: int, now: datetime | None = None, ba
 
 def run_pruner(sessions: sessionmaker[Session], retention_days: int, stop: Event, interval: float = PRUNE_INTERVAL) -> None:
     """Prune now, then every ``interval`` seconds until ``stop`` is set (a background thread
-    of the API, so no request waits on it)."""
+    of the API, so no request waits on it), and give the space of pruned pages back."""
     while True:
         try:
             with sessions() as session:
                 if pruned := prune(session, retention_days):
                     log.info("Pruned %d postings older than %d days", pruned, retention_days)
+                    reclaim_space(session.get_bind())
         except Exception:
             log.exception("Pruning failed")
         if stop.wait(interval):
