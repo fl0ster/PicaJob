@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import Magpie from '../mascot/Magpie.tsx'
 import { canPart, partCurtain } from '../auth/curtain.ts'
 
@@ -9,7 +9,14 @@ const FILL_MS = 640
  * Setup is saved: the bar fills to 100%, then the magpie celebrates (the brand guide's real
  * win, played once). The app opens when the user is ready, not straight after the last step.
  */
-export default function DoneStep({ onOpen }: { onOpen: () => void }) {
+export default function DoneStep({
+  onOpen,
+  note = 'Your vault is ready. Everything you added is saved, and you can change it any time.',
+}: {
+  onOpen: () => void
+  /** The line under the heading. */
+  note?: ReactNode
+}) {
   const [party, setParty] = useState(false)
 
   useEffect(() => {
@@ -24,7 +31,7 @@ export default function DoneStep({ onOpen }: { onOpen: () => void }) {
       </span>
       <header>
         <h1 id="wizard-done-title">You’re all set.</h1>
-        <p className="auth-note">Your vault is ready. Everything you added is saved, and you can change it any time.</p>
+        <p className="auth-note">{note}</p>
       </header>
       <button type="button" className="primary auth-submit" onClick={(e) => {
           // On to the portal: the wizard parts to reveal it, as signing in does.
