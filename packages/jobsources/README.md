@@ -1,6 +1,7 @@
 # pica-jobsources
 
-This package holds the job-board source modules (`pica_jobsources.sources`), the generic
+This package holds the job-board source registry and contract (`pica_jobsources.sources`; no
+board ships with it), the generic
 job-page parser (`generic`), plain page fetching (`fetch`) and `parse.parse_page`. The scraper
 uses each source's fetch hooks and the job repository its parse hooks.
 

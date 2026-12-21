@@ -58,13 +58,14 @@ A source is a `<key>.py` module with `NAME`, `URL`, `fetch_jobs()` and
 The scraper uses the fetch side and the repository the parse side. The full contract is in
 `../packages/jobsources/pica_jobsources/sources/__init__.py`.
 
-There are two ways to add one:
-- **Built in:** put the file in `packages/jobsources/pica_jobsources/sources/`. This
-  needs a rebuild of both images.
+Pica ships none: you bring your own (`../sources/_example.py` is a template). There are two
+ways to add one:
 - **Drop-in:** put the file in `JOB_SOURCES_DIR` of the scraper and of the repository. It is
   picked up on the next scheduler tick, with no rebuild. A drop-in file with the same key as a
   built-in source replaces it. If the repository lacks the file, it parses the pages with its
   generic parser.
+- **Built in:** put the file in `packages/jobsources/pica_jobsources/sources/` of your own
+  build. This needs a rebuild of both images.
 
 A module that is broken or missing shows up as `health: broken`, and the other sources keep
 running.

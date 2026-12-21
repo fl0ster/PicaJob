@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 import textwrap
 from pathlib import Path
 
@@ -40,6 +41,20 @@ def sources_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path.mkdir()
     monkeypatch.setenv("JOB_SOURCES_DIR", str(path))
     return path
+
+
+@pytest.fixture
+def builtin_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """A folder searched as part of ``pica_jobsources.sources``, as a built-in module would be."""
+    from pica_jobsources import sources
+
+    path = tmp_path / "builtin"
+    path.mkdir()
+    monkeypatch.setattr(sources, "__path__", [*sources.__path__, str(path)])
+    yield path
+    for name in [n for n in sys.modules if n.startswith(f"{sources.__name__}.") and not n.endswith("._helpers")]:
+        if getattr(sys.modules[name], "__file__", "").startswith(str(path)):
+            del sys.modules[name]
 
 
 def write_source(directory: Path, key: str = "fake", links: list[str] | None = None) -> Path:
