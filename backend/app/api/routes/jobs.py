@@ -462,12 +462,13 @@ def add_manual_job(
 ) -> ManualJobStatus:
     """Store a hand-entered job and enqueue its parse (which then enqueues the evaluation).
     Poll ``GET /api/jobs/manual/{job_id}``."""
+    from app.services.links import normalize_link
     from app.services.sources import manual_source
     from app.tasks.parse import manual
     from app.tasks.parse.parse import enqueue_parse_jobs
 
-    link = payload.link or f"manual:{uuid.uuid4().hex}"
-    if session.scalar(select(Job.id).where(Job.link == link)) is not None:
+    link = normalize_link(payload.link) if payload.link else f"manual:{uuid.uuid4().hex}"
+    if session.scalar(select(Job.id).where(Job.link.in_({link, payload.link}))) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "a job with this link already exists")
     source = manual_source(session)
     job = Job(
