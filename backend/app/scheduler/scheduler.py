@@ -24,7 +24,6 @@ from app.db import init_db
 from app.queue import get_queue
 from app.scheduler.cleanup import CLEANUP_JOB_ID, CLEANUP_TIMEOUT, CleanupScheduler
 from app.scheduler.common import ACTIVE_STATUSES
-from app.scheduler.common import aware as _aware
 from app.scheduler.evaluation import EVALUATE_JOB_ID, EVALUATE_TIMEOUT, EvaluationScheduler
 from app.scheduler.feed import FEED_SYNC_JOB_ID, FEED_SYNC_TIMEOUT, FeedSyncScheduler
 from app.scheduler.gmail import GMAIL_JOB_ID, GmailMonitorScheduler
@@ -43,7 +42,6 @@ __all__ = [
     "EvaluationScheduler",
     "FeedSyncScheduler",
     "GmailMonitorScheduler",
-    "_aware",
     "list_tenants",
     "run_scheduler",
     "tick_all",
