@@ -21,6 +21,12 @@ export type AuthRouteContext = {
   signedIn: (state: AuthState) => void
 }
 
+/** What a setup wizard gets from AuthGate. */
+export type SetupWizardProps = {
+  /** The account is marked as set up (`POST /api/auth/onboarded`): open the app. */
+  onDone: () => void
+}
+
 /** The screen for a top-level path, or `undefined` to leave the path to AuthGate. */
 export type AuthRoutes = (path: string, context: AuthRouteContext) => ReactNode | undefined
 
@@ -39,9 +45,9 @@ export type Extensions = {
   accountSection: ComponentType | null
   /** Asked first for every top-level path. */
   authRoutes: AuthRoutes | null
-  /** Where the mark in the setup wizard leads once the account exists: leaving there signs out and
-   * drops what the open step holds. Default: the sign-in screen. */
-  setupExitPath: string | null
+  /** Shown to a signed-in account not set up yet, in place of the app's own setup wizard
+   * (onboarding/OnboardingWizard.tsx), whose parts it can reuse. */
+  setupWizard: ComponentType<SetupWizardProps> | null
   /** One short line saying why AI features are off, when the default wording does not fit. */
   llmShortReason: ((status: LlmStatus) => string | null) | null
 }
@@ -52,7 +58,7 @@ const extensions: Extensions = {
   allowanceCard: null,
   accountSection: null,
   authRoutes: null,
-  setupExitPath: null,
+  setupWizard: null,
   llmShortReason: null,
 }
 

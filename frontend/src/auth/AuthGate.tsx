@@ -2,6 +2,8 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { Eye, EyeOff } from 'lucide-react'
 import OnboardingWizard from '../onboarding/OnboardingWizard.tsx'
 import WizardFrame from '../onboarding/WizardFrame.tsx'
+import { SCENES } from '../onboarding/scenes.ts'
+import { atStep } from '../onboarding/steps.ts'
 import ErrorState from '../mascot/ErrorState.tsx'
 import { getExtensions } from '../extensions.ts'
 import { type AuthState, authApi } from './api.ts'
@@ -19,7 +21,7 @@ import './auth.css'
  * - `/login`: the sign-in form; on an install with no account yet, it creates the one account.
  * - `/app#…`: the app, for a signed-in user. A new account goes through the setup wizard first:
  *   creating the account is its first step, the rest (CV, details, work history) follow until
- *   the user finishes it.
+ *   the user finishes it (a wrapping build's own wizard in its place, see `setupWizard`).
  * A build that wraps the app can add paths of its own (`authRoutes`, see extensions.ts).
  */
 export default function AuthGate({ children }: { children: ReactNode }) {
@@ -87,12 +89,8 @@ function route(path: string, state: AuthState, setState: (s: AuthState) => void,
     case APP:
       if (!signedIn) return <Redirect to={LOGIN} />
       if (!state.onboarded) {
-        return (
-          <OnboardingWizard
-            onDone={() => setState({ ...state, onboarded: true })}
-            exitPath={getExtensions().setupExitPath ?? LOGIN}
-          />
-        )
+        const Wizard = getExtensions().setupWizard ?? OnboardingWizard
+        return <Wizard onDone={() => setState({ ...state, onboarded: true })} />
       }
       return children
     default:
@@ -198,7 +196,11 @@ function SignIn({
   )
 
   // Creating the account is the setup wizard's first step; signing in shares its frame.
-  return <WizardFrame step={register ? 'account' : 'sign-in'}>{form}</WizardFrame>
+  return register ? (
+    <WizardFrame {...atStep('account')}>{form}</WizardFrame>
+  ) : (
+    <WizardFrame scene={SCENES.signIn}>{form}</WizardFrame>
+  )
 }
 
 /** How to get back in: the server's reset-password command. */
