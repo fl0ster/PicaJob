@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.api.auth import require_user
 from app.config import Settings, get_settings
 from app.db import Base, get_engine, get_session, init_db, make_engine, session_factory
-from app.integrations.scraper import get_scraper
+from app.integrations.scraper import get_scraper, get_scraper_factory
 from app.llm_calls import load_model_overrides
 from app.main import app
 from app.models import ScrapeSource, WorkHistoryEntry
@@ -145,6 +145,8 @@ def client(upload_root, jobs_root, cv_root, cv_import_root, fake_queue, engine, 
         cv_import_upload_root=cv_import_root,
         cors_origins=[],
         database_url=engine.url.render_as_string(hide_password=False),
+        # The server's default job repository: ``scraper`` stands in for it.
+        scraper_url="http://scraper:8100",
     )
 
     def override_session():
@@ -156,6 +158,8 @@ def client(upload_root, jobs_root, cv_root, cv_import_root, fake_queue, engine, 
     app.dependency_overrides[get_engine] = lambda: engine
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_scraper] = lambda: scraper
+    # Any other repository address is ``scraper`` too; the addresses asked are in ``scraper.opened``.
+    app.dependency_overrides[get_scraper_factory] = lambda: scraper.open
     # Signed in as the default tenant (tests/test_auth.py signs in for real).
     app.dependency_overrides[require_user] = lambda: None
     try:

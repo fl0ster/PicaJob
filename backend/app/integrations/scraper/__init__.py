@@ -1,5 +1,21 @@
-"""Client of the scraper service (``scraper/``): the job feed the app ingests."""
+"""Client of the job repository (``job-repository/``): the job feed the app ingests."""
 
-from app.integrations.scraper.client import ScraperClient, ScraperError, ScraperUnavailable, get_scraper
+from app.integrations.scraper.client import (
+    ScraperClient,
+    ScraperError,
+    ScraperFactory,
+    ScraperNotConfigured,
+    ScraperUnavailable,
+    get_scraper,
+    get_scraper_factory,
+)
 
-__all__ = ["ScraperClient", "ScraperError", "ScraperUnavailable", "get_scraper"]
+__all__ = [
+    "ScraperClient",
+    "ScraperError",
+    "ScraperFactory",
+    "ScraperNotConfigured",
+    "ScraperUnavailable",
+    "get_scraper",
+    "get_scraper_factory",
+]

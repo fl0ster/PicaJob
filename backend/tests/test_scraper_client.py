@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.config import Settings
-from app.integrations.scraper import ScraperClient, ScraperError, ScraperUnavailable
+from app.integrations.scraper import ScraperClient, ScraperError, ScraperNotConfigured, ScraperUnavailable
 
 POSTING = {
     "id": 3,
@@ -122,3 +122,27 @@ def test_extract_and_enrich_round_trip():
     assert client.extract("https://x").title == "T"
     assert client.embeddable("https://x") is True
     assert client.enrich(3).technologies == []
+
+
+def test_an_address_and_token_override_the_servers():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json=[{"key": "law", "label": "Law", "count": 2}])
+
+    client = ScraperClient(
+        Settings(cors_origins=[], scraper_url="http://scraper:8100", scraper_token="server"),
+        url="https://repo.example/",
+        token="mine",
+        transport=httpx.MockTransport(handler),
+    )
+    assert [c.key for c in client.categories()] == ["law"]
+    assert str(seen[0].url) == "https://repo.example/v1/categories"
+    assert seen[0].headers["authorization"] == "Bearer mine"
+
+
+def test_without_an_address_nothing_is_asked():
+    client = ScraperClient(Settings(cors_origins=[], scraper_url=""), transport=httpx.MockTransport(pytest.fail))
+    with pytest.raises(ScraperNotConfigured):
+        client.meta()

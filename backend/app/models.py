@@ -712,7 +712,31 @@ class JobCategorySettings(TenantMixin, Base):
     scores: Mapped[dict[str, float] | None] = mapped_column(JSON)
     """Probability per category key that it fits the candidate (Jev, ``llm_calls.JOB_CATEGORY_FIT``)."""
     scores_key: Mapped[str | None] = mapped_column(String(64))
-    """``work_history_id`` of the history ``scores`` were computed from; another id = stale."""
+    """Hash of what ``scores`` were computed from (work history, matching preferences and the
+    repository's category list); another hash = stale."""
+    catalogue: Mapped[list[dict] | None] = mapped_column(JSON)
+    """The categories the job repository offered last (``[{"key", "label"}]``): shown while it
+    cannot be reached."""
+    catalogue_origin: Mapped[str | None] = mapped_column(Text)
+    """The job repository URL ``catalogue`` came from; another URL = not this repository's."""
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class JobRepositorySettings(TenantMixin, Base):
+    """The job repository the feed is pulled from, as chosen on the Jobs page
+    (``app.services.job_repository``). One row per tenant; without one (or with no URL) the
+    server's ``JOB_REPOSITORY_URL`` applies, and with neither no jobs are pulled."""
+
+    __tablename__ = "job_repository_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), default=lambda: current_tenant.get(), unique=True, index=True)
+    url: Mapped[str | None] = mapped_column(Text)
+    """Base URL of the repository's API; ``None`` = the server's ``JOB_REPOSITORY_URL``."""
+    token: Mapped[str | None] = mapped_column(Text)
+    """Its read token; ``""`` = none; ``None`` = none saved, so the server's
+    ``JOB_REPOSITORY_TOKEN`` applies only if ``url`` is the server's ``JOB_REPOSITORY_URL``
+    (``app.services.job_repository.token_for``)."""
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 

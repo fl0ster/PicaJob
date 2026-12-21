@@ -40,12 +40,21 @@ class FakeScraper:
     pruned_through: int = 0
     down: bool = False
     """Every call raises ``ScraperError`` (unreachable)."""
+    catalogue: list[tuple[str, str]] | None = None
+    """The categories it offers (``(key, label)``); ``None`` = every ``pica_jobparse`` one."""
     calls: list[tuple[str, Any]] = field(default_factory=list)
+    opened: list[tuple[str, str]] = field(default_factory=list)
+    """``(url, token)`` of every client built through ``open`` (``get_scraper_factory``)."""
 
     def _call(self, name: str, arg: Any = None) -> None:
         self.calls.append((name, arg))
         if self.down:
             raise ScraperError("scraper unreachable at http://scraper:8100: connection refused")
+
+    def open(self, url: str, token: str) -> FakeScraper:
+        """Stands in for ``get_scraper_factory``: a client of any address is this fake."""
+        self.opened.append((url, token))
+        return self
 
     # --- test setup ---------------------------------------------------------------------
 
@@ -93,9 +102,10 @@ class FakeScraper:
 
     def categories(self) -> list[Category]:
         self._call("categories")
+        catalogue = self.catalogue if self.catalogue is not None else [(key, LABELS[key]) for key in ROLE_CATEGORIES]
         return [
-            Category(key=key, label=LABELS[key], count=sum(p.role_category == key for p in self.posting_list))
-            for key in ROLE_CATEGORIES
+            Category(key=key, label=label, count=sum(p.role_category == key for p in self.posting_list))
+            for key, label in catalogue
         ]
 
     def postings_by_category(

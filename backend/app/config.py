@@ -149,11 +149,11 @@ class Settings(BaseSettings):
     cleanup_max_age_days: int = 45
 
     # --- Job feed (the job repository, app.integrations.scraper / app.tasks.ingest) ---
-    # Base URL of the job repository's API (JOB_REPOSITORY_URL; SCRAPER_URL from before the
-    # split still works): the bundled container by default, or a remote one.
-    scraper_url: str = Field(
-        "http://job-repository:8100", validation_alias=AliasChoices("JOB_REPOSITORY_URL", "SCRAPER_URL")
-    )
+    # Default base URL of the job repository's API (JOB_REPOSITORY_URL; SCRAPER_URL from before
+    # the split still works), e.g. the bundled http://job-repository:8100. Empty = none: no jobs
+    # are pulled until one is entered on the Jobs page (``app.services.job_repository``), which
+    # also overrides this one.
+    scraper_url: str = Field("", validation_alias=AliasChoices("JOB_REPOSITORY_URL", "SCRAPER_URL"))
     # Its read token (JOB_REPOSITORY_TOKEN or SCRAPER_TOKEN): required by a remote repository,
     # empty for the bundled one.
     scraper_token: str = Field("", validation_alias=AliasChoices("JOB_REPOSITORY_TOKEN", "SCRAPER_TOKEN"))

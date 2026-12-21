@@ -3,7 +3,7 @@ import { parse } from './api.ts'
 
 const API = '/api/job-categories'
 
-/** A role category of the job feed (the job repository files every posting under one). */
+/** A role category of the job feed: the job repository's own (it files every posting under one). */
 export type JobCategory = {
   key: string
   label: string
@@ -14,12 +14,17 @@ export type JobCategory = {
 }
 
 export type JobCategories = {
-  /** Every category, in catalogue order. */
+  /** Every category the job repository offers, in its order (the last ones seen while it is
+   * down; none without a repository). */
   categories: JobCategory[]
   /** The opted-in categories: only their jobs are pulled and scored. `null` = never chosen
    * (the Jobs page asks), `[]` = skipped (nothing is pulled). */
   selected: string[] | null
   has_work_history: boolean
+  /** A job repository is chosen; without one there are no categories to pick. */
+  repository_configured: boolean
+  /** Why the repository could not be asked just now. */
+  repository_error: string | null
   /** Why the scores are missing although there is a work history. */
   score_error: string | null
   /** The feed sync a save started (new categories are pulled right away). */
@@ -56,6 +61,13 @@ export function loadJobCategories(): Promise<JobCategories> {
     },
   )
   return loading
+}
+
+/** Load the categories again, after any load already under way (e.g. once the job repository
+ * changed: its answer could predate the change). */
+export function reloadJobCategories(): Promise<JobCategories> {
+  const pending = loading
+  return pending ? pending.catch(() => undefined).then(() => loadJobCategories()) : loadJobCategories()
 }
 
 export async function saveJobCategories(selected: string[]): Promise<JobCategories> {

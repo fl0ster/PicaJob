@@ -21,7 +21,9 @@ services:
       #   docker compose exec pica cp llm_models.example.toml /data/llm_models.toml
       # edit it on the volume, then: docker compose restart pica worker
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
-      JOB_REPOSITORY_URL: http://job-repository:8100
+      # The job repository jobs are pulled from. Empty by default: choose it on the Jobs page
+      # (the bundled one is http://job-repository:8100), or set JOB_REPOSITORY_URL in .env.
+      JOB_REPOSITORY_URL: ${JOB_REPOSITORY_URL:-}
     volumes:
       - careervaulthq-data:/data
     depends_on:
@@ -46,7 +48,9 @@ services:
       LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
       # Same model overrides as the API (see above).
       OPENROUTER_MODELS_FILE: /data/llm_models.toml
-      JOB_REPOSITORY_URL: http://job-repository:8100
+      # The job repository jobs are pulled from. Empty by default: choose it on the Jobs page
+      # (the bundled one is http://job-repository:8100), or set JOB_REPOSITORY_URL in .env.
+      JOB_REPOSITORY_URL: ${JOB_REPOSITORY_URL:-}
     volumes:
       - careervaulthq-data:/data
     depends_on:

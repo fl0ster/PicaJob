@@ -20,6 +20,7 @@ import SwipeDeck from './SwipeDeck.tsx'
 import MatchingSettings from './MatchingSettings.tsx'
 import CategorySetup from './CategorySetup.tsx'
 import JobCategoriesDialog from './JobCategoriesDialog.tsx'
+import { RepositorySetup } from './Repository.tsx'
 import { jobCategoriesStore, loadJobCategories } from './categories.ts'
 import { CompanyTagBadge } from '../companies/CompanyTag.tsx'
 import '../companies/tags.css'
@@ -39,7 +40,7 @@ import EmptyState from '../mascot/EmptyState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
 import ErrorState from '../mascot/ErrorState.tsx'
 import { FeedNotice } from './FeedBar.tsx'
-import { useFeed } from './feed.ts'
+import { repositoryDown, useFeed } from './feed.ts'
 import { useStoredState } from '../shell/useStoredState.ts'
 import { qk, queryClient } from '../shell/queryClient.ts'
 
@@ -822,6 +823,8 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
     void loadCategories()
   }, [loadCategories])
   const needsCategories = categories?.selected === null
+  // No job repository: the first run asks for one before the categories (they are its own).
+  const noRepository = categories?.repository_configured === false
   const skippedCategories = categories?.selected?.length === 0
   // From the work history itself: the candidate profile is only built once jobs are scored, so a
   // missing profile does not mean a missing history.
@@ -937,13 +940,20 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
         />
         {undoError && <p className="error">{undoError}</p>}
 
-        {choosingCategories && <CategorySetup data={categories} />}
+        {choosingCategories && (noRepository ? <RepositorySetup /> : <CategorySetup data={categories} />)}
 
         {choosingCategories || firstLoad ? null : searching && results !== null && results.length === 0 ? (
           <EmptyState variant="inline">No jobs match your search.</EmptyState>
         ) : !searching && empty && (needsCategories || error || categoriesError) ? null : !searching && empty ? (
           <EmptyState>
-            {noWorkHistory ? (
+            {noRepository ? (
+              <>
+                No job repository is set up, so no jobs are pulled.{' '}
+                <button type="button" className="secondary small cat-empty-action" onClick={() => setCategoriesOpen(true)}>
+                  Set up a job repository
+                </button>
+              </>
+            ) : noWorkHistory ? (
               'Add your work history first; a candidate profile is built from it and scraped jobs are scored against it.'
             ) : skippedCategories ? (
               <>
@@ -1064,6 +1074,7 @@ export default function JobsPage({ detailId, inboxCount, onOpen, onBack, onCrumb
           }
           onCategories={() => setCategoriesOpen(true)}
           categoryCount={categories?.selected?.length ?? null}
+          repositoryDown={repositoryDown(feedState.feed)}
         />
       )}
 
