@@ -103,6 +103,25 @@ def test_interval_change_resets_schedule(client, db_session):
     assert get_monitor_settings(db_session).next_run_at is None
 
 
+def test_timestamps_are_sent_as_utc(client, db_session):
+    """SQLite returns them without an offset; without one the browser reads them as local
+    time, and a check due in 30 minutes shows as overdue ("Next any moment")."""
+    from app.models import GmailProcessedMail
+
+    row = get_monitor_settings(db_session)
+    row.next_run_at = T0 + timedelta(minutes=30)
+    row.last_run_at = T0
+    db_session.add(GmailProcessedMail(message_id="a", subject="Hi", outcome="not_rejection", received_at=T0))
+    db_session.commit()
+
+    body = client.get(f"{BASE}/settings").json()
+    assert datetime.fromisoformat(body["next_run_at"]) == T0 + timedelta(minutes=30)
+    assert datetime.fromisoformat(body["last_run_at"]) == T0
+    (mail,) = client.get(f"{BASE}/mails").json()
+    assert datetime.fromisoformat(mail["received_at"]) == T0
+    assert datetime.fromisoformat(mail["created_at"]).tzinfo is not None
+
+
 # --------------------------------------------------------------------------- test / run
 
 
