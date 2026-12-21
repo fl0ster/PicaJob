@@ -267,6 +267,18 @@ feed serves several machines. Enter its address (and read token, if it has one) 
 page; the job categories you can pick then come from that repository. See [`job-repository/README.md`](job-repository/README.md) and
 [`scraper/README.md`](scraper/README.md).
 
+To run Pica on its own, without the scraper and the job repository, use
+[`docker-compose.app.yml`](docker-compose.app.yml) instead of `docker-compose.yml`:
+
+```bash
+curl -fsSL -o docker-compose.app.yml https://raw.githubusercontent.com/fl0ster/PicaJob/main/docker-compose.app.yml
+docker compose -f docker-compose.app.yml up -d --remove-orphans
+```
+
+It uses the same data volumes, so your data is kept when you switch. `--remove-orphans` stops
+the scraper and job repository containers left over from `docker-compose.yml`. Add
+`-f docker-compose.app.yml` to the other commands too (`pull`, `exec`, `restart`).
+
 ## Contributing
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for running Pica from source and how releases work.
