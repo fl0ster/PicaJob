@@ -1,7 +1,8 @@
 """Baseline: the whole schema, squashing the former revisions ``0001`` to ``0015``.
 
 It keeps the id ``0015`` so a database already migrated to the old ``0015`` counts as up to
-date and runs nothing. Older databases are no longer supported: recreate them.
+date and runs nothing. Databases at ``0012`` to ``0014`` are brought to it by
+``app.db._bridge_pre_squash``; older ones are no longer supported: recreate them.
 
 Revision ID: 0015
 Revises:

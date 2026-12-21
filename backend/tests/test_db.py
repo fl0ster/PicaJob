@@ -218,3 +218,24 @@ def test_0024_keeps_the_repository_an_install_already_synced_from(tmp_path):
         command.downgrade(config, "0023")
     with engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT count(*) FROM feed_state").scalar() == 3
+
+
+def test_a_pre_squash_0012_database_is_bridged(tmp_path):
+    """A database stamped ``0012`` (before the revisions were squashed) gets the columns of the
+    former ``0013`` to ``0015`` and then the later revisions, instead of failing to start."""
+    from alembic import command
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'pre_squash.db'}")
+    config = alembic_config()
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0015")
+    with engine.begin() as conn:
+        conn.exec_driver_sql("ALTER TABLE cv_settings DROP COLUMN trim_overlaps")
+        conn.exec_driver_sql("ALTER TABLE cv_settings DROP COLUMN photo")
+        conn.exec_driver_sql("ALTER TABLE generated_cvs DROP COLUMN photo")
+        conn.exec_driver_sql("ALTER TABLE application_events DROP COLUMN prep_sheet")
+        conn.exec_driver_sql("UPDATE alembic_version SET version_num = '0012'")
+
+    init_db(engine)
+    assert_matches_models(engine)
