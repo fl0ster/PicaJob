@@ -211,6 +211,7 @@ that store nothing you send and never train on it. Pica never applies or writes 
 
 ### Add a job board
 
+Pica ships no job-board sources, so the scraper has nothing to scrape until you add one.
 Drop a `<key>.py` source module into the `sources` folder next to `docker-compose.yml`. It
 appears on the scraper's settings page (`http://<pi-address>:8100`), where you turn sources on
 or off, set how often each runs, or run one now. Its postings reach the Jobs page with the next

@@ -2,9 +2,9 @@
 generic parser (JSON-LD JobPosting, main content, document title) for what is left."""
 
 from pica_jobsources import generic
-from pica_jobsources.sources import skillshot
 
 from pica_job_repository import extract
+from tests.conftest import write_source
 
 UNKNOWN_PAGE = """
 <html><head>
@@ -59,13 +59,12 @@ def test_import_job_uses_generic_parser_for_unknown_domains():
     assert "PostgreSQL" in job.description
 
 
-def test_import_job_uses_the_matching_source(monkeypatch):
-    monkeypatch.setattr(skillshot, "parse_title", lambda html: "From skillshot")
-    monkeypatch.setattr(skillshot, "parse_company", lambda html: "")
-    monkeypatch.setattr(skillshot, "parse_description", lambda html: "x" * 200)
-    job = extract.extract_job("https://www.skillshot.pl/offers/1", lambda url: UNKNOWN_PAGE)
-    assert job.source == skillshot.NAME
-    assert job.title == "From skillshot"
+def test_import_job_uses_the_matching_source(sources_dir):
+    write_source(sources_dir)  # owns jobs.example.com; reads "field: value" lines
+    page = UNKNOWN_PAGE + "\ntitle: From the board\ndescription: " + "x" * 200 + "\n"
+    job = extract.extract_job("https://jobs.example.com/offers/1", lambda url: page)
+    assert job.source == "Fake board"
+    assert job.title == "From the board"
     assert job.company == "Acme"  # empty from the source -> generic fallback
     assert job.description == "x" * 200
 
@@ -78,7 +77,8 @@ def test_extract_job_gives_a_role_category():
     assert (job.role_category, job.role_category_raw) == ("qa", "Testing")  # the board's label beats the title
 
 
-def test_extract_job_uses_the_source_board_category(monkeypatch):
-    monkeypatch.setattr(skillshot, "parse_board_category", lambda html: "Audio")
-    job = extract.extract_job("https://www.skillshot.pl/jobs/1", lambda url: UNKNOWN_PAGE)
+def test_extract_job_uses_the_source_board_category(sources_dir):
+    path = write_source(sources_dir)
+    path.write_text(path.read_text() + '\ndef parse_board_category(html):\n    return "Audio"\n')
+    job = extract.extract_job("https://jobs.example.com/jobs/1", lambda url: UNKNOWN_PAGE)
     assert (job.role_category, job.role_category_raw) == ("creative", "Audio")

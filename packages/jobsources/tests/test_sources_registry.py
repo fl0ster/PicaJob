@@ -5,7 +5,6 @@ from tests.conftest import page, write_source
 
 def test_builtin_sources_are_valid():
     infos = {info.key: info for info in discover_sources()}
-    assert "skillshot" in infos
     assert {key: info.error for key, info in infos.items() if info.error} == {}
     for key in infos:
         domains = getattr(load_source(key), "DOMAINS", ())
@@ -18,11 +17,11 @@ def test_drop_in_source_is_discovered(sources_dir):
     assert load_source("example").NAME == "Fake board"
 
 
-def test_drop_in_replaces_builtin_and_reloads_on_change(sources_dir):
-    path = write_source(sources_dir, "skillshot")
-    assert load_source("skillshot").NAME == "Fake board"
+def test_drop_in_reloads_on_change(sources_dir):
+    path = write_source(sources_dir, "example")
+    assert load_source("example").NAME == "Fake board"
     path.write_text(path.read_text().replace("Fake board", "Patched board"))
-    assert load_source("skillshot").NAME == "Patched board"
+    assert load_source("example").NAME == "Patched board"
 
 
 def test_broken_drop_in_is_reported_not_raised(sources_dir):

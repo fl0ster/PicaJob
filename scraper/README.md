@@ -58,7 +58,7 @@ A source is a `<key>.py` module with `NAME`, `URL`, `fetch_jobs()` and
 The scraper uses the fetch side and the repository the parse side. The full contract is in
 `../packages/jobsources/pica_jobsources/sources/__init__.py`.
 
-There are two ways to add one:
+No source ships with the repository. There are two ways to add one:
 - **Built in:** put the file in `packages/jobsources/pica_jobsources/sources/`. This
   needs a rebuild of both images.
 - **Drop-in:** put the file in `JOB_SOURCES_DIR` of the scraper and of the repository. It is

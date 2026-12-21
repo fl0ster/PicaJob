@@ -49,3 +49,6 @@ node_modules/
 
 # Documentation
 _ref
+
+# Job-board source modules: kept private, never committed (see sources/README.md)
+sources/*.py
