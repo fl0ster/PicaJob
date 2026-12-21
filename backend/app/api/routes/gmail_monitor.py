@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator
 from rq import Queue
 from rq.exceptions import NoSuchJobError
 from rq.job import Job
@@ -38,6 +38,7 @@ from app.integrations.gmail import (
 )
 from app.models import Application, GmailInterviewMail, GmailMonitorSettings, GmailProcessedMail, JobParseResult
 from app.queue import fetch_tenant_job, get_queue
+from app.scheduler.common import aware
 from app.scheduler.gmail import GMAIL_JOB_ID, MIN_INTERVAL_SECONDS, enqueue_gmail_check
 from app.services.gmail_monitor import (
     client_for,
@@ -50,6 +51,11 @@ from app.services.gmail_monitor import (
 from app.tenancy import tenant_job_id
 
 router = APIRouter()
+
+UtcDatetime = Annotated[datetime, AfterValidator(aware)]
+"""A stored timestamp, sent with its UTC offset: SQLite hands it back without one, and the
+browser would read a bare ``2026-01-01T10:00:00`` as local time (an hour or two off, so a
+check due in 30 minutes already looked overdue: "Next any moment")."""
 
 
 class MonitorSettingsOut(BaseModel):
@@ -68,8 +74,8 @@ class MonitorSettingsOut(BaseModel):
     interval_seconds: int
     lookback_days: int
     threshold: float
-    next_run_at: datetime | None
-    last_run_at: datetime | None
+    next_run_at: UtcDatetime | None
+    last_run_at: UtcDatetime | None
     last_status: str | None
     last_error: str | None
     last_summary: dict[str, Any] | None
@@ -138,7 +144,7 @@ class ProcessedMailOut(BaseModel):
     message_id: str
     subject: str
     sender: str
-    received_at: datetime | None
+    received_at: UtcDatetime | None
     outcome: str
     probability: float | None
     company: str | None
@@ -146,7 +152,7 @@ class ProcessedMailOut(BaseModel):
     application_id: int | None
     application_title: str | None = None
     error: str | None
-    created_at: datetime
+    created_at: UtcDatetime
     interview: InterviewCheckOut | None = None
     """``None`` when the interview-steps check did not look at the mail (rejections, and
     mails whose check is to be retried)."""
