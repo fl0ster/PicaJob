@@ -205,7 +205,6 @@ export default function JobView({
               )}
               <h2 id={`job-${job.id}`}>
                 {title}
-                <JobLink href={job.link} title={job.title} />
               </h2>
             </div>
             <div className="job-meta">
@@ -227,6 +226,7 @@ export default function JobView({
               <span>{job.source}</span>
             </div>
           </div>
+          <JobLink href={job.link} title={job.title} />
           <JobApplicationPill
             applicationId={applicationId}
             evaluationId={evaluation?.id ?? null}

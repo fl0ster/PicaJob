@@ -95,9 +95,11 @@
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
 
-  /* Clear of the bookmark in the corner */
-  .job-main {
-    padding-right: 40px;
+  /* The offer's link on the right, centred on the header and clear of the bookmark in the corner
+     (the ribbon ends 60px from the card's edge, 48px on phones; the card's padding is 28px, 16px). */
+  .job-link {
+    align-self: center;
+    margin: 0 40px 0 auto;
   }
 }
 
@@ -1363,6 +1365,14 @@
 :is(.app-badges, .app-current-status) .app-status-more {
   padding: 7px 12px 7px 10px;
 }
+/* The offer's link left of the pill, a circle as tall as it: the badge's line (12.5px × 1.5)
+   plus its padding. */
+.app-badges .job-link {
+  --pill-pad: 14px;
+  font-size: 12.5px;
+  width: calc(1.5em + var(--pill-pad));
+  height: calc(1.5em + var(--pill-pad));
+}
 @media (max-width: 600px) {
   /* Search shrinks so the status filter stays on the same line. */
   .app-toolbar .jobs-controls:has(.app-status-filter) {
@@ -1388,6 +1398,16 @@
     }
     .app-status-more {
       padding: 4px 8px 4px 6px;
+    }
+    /* The link and the pill stay on one line: the pill gives way, its label truncated. */
+    flex-wrap: nowrap;
+    gap: 4px;
+
+    .app-status-control {
+      min-width: 0;
+    }
+    .job-link {
+      --pill-pad: 8px;
     }
   }
 }

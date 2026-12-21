@@ -201,6 +201,7 @@ export default function SwipeDeck({
           </span>
           <SourcePostmark source={top.source} />
           <div className="swipe-open" data-no-drag>
+            <JobLink href={top.link} title={top.title} />
             <CardOpenButton label={`Open ${top.title ?? 'this job'}`} onOpen={() => onSelect(top)} />
           </div>
           <div className="swipe-body">
@@ -221,7 +222,6 @@ export default function SwipeDeck({
             </div>
             <h3 className="job-title item-title swipe-title">
               {top.title ?? top.link}
-              <JobLink href={top.link} title={top.title} />
             </h3>
             {(mode || salary) && (
               <div className="job-meta swipe-meta swipe-terms">

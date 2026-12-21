@@ -649,6 +649,10 @@
   .relevance {
     margin-top: 0;
   }
+  /* The offer's link, right before the application pill */
+  .job-link {
+    margin-left: auto;
+  }
 }
 
 .job-apply-pill {
@@ -1435,10 +1439,14 @@ button.detail-back {
   }
 }
 
+/* The offer's link, then the open chevron, in the card's top right. */
 .swipe-open {
   position: absolute;
   top: 10px;
   right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* A bigger gauge, centred above the title. */
@@ -1511,32 +1519,6 @@ button.detail-back {
   .swipe-card,
   .swipe-card.leaving {
     transition: none;
-  }
-}
-
-/* Opens the offer itself in a new tab: a small icon right after the job title. */
-.job-link {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin-left: 4px;
-  vertical-align: middle;
-  border-radius: 6px;
-  color: var(--text);
-  cursor: pointer;
-  text-decoration: none;
-  transition:
-    color var(--t-fast) ease,
-    background var(--t-fast) ease;
-
-  &:hover {
-    background: var(--hover-tint);
-    color: var(--accent);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
   }
 }
 

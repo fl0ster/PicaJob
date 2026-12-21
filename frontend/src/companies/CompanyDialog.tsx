@@ -158,11 +158,11 @@ export default function CompanyDialog({ companyId, onClose }: Props) {
                         >
                           {job.title || job.link}
                         </a>
-                        <JobLink href={job.link} title={job.title} />
                       </div>
                       <span className="company-job-meta">
                         {job.source} · {formatDate(job.parsed_at)}
                       </span>
+                      <JobLink href={job.link} title={job.title} />
                       <RowChevron />
                     </li>
                   ))}
