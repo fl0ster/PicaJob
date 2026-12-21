@@ -12,7 +12,7 @@ from sqlalchemy import Connection
 
 import app.models  # noqa: F401 - register the models on Base.metadata
 from app.config import get_settings
-from app.db import Base, make_engine
+from app.db import Base, make_engine, render_item
 
 target_metadata = Base.metadata
 
@@ -32,6 +32,7 @@ def _run(connection: Connection) -> None:
         # SQLite cannot ALTER most of a table: batch mode recreates the table instead.
         render_as_batch=True,
         compare_type=True,
+        render_item=render_item,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -44,6 +45,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         render_as_batch=True,
         compare_type=True,
+        render_item=render_item,
     )
     with context.begin_transaction():
         context.run_migrations()

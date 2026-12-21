@@ -61,15 +61,18 @@ type Props = {
   /** Whether the entries came from a CV (changes the wording only). */
   fromCv: boolean
   onBack: () => void
-  /** Saved and marked as set up: the app opens. */
+  /** Saved and marked as set up: the app opens, or a wizard's later steps follow. */
   onDone: () => void
+  /** The wizard's last step (the default): the button finishes setup rather than going on. */
+  last?: boolean
 }
 
 /**
  * Step 4, the last: the career entries read from the CV to check, or a few positions typed in
- * the simple way (role, company, dates). Skippable: My Career takes them any time.
+ * the simple way (role, company, dates). Skippable: My Career takes them any time. Saving marks
+ * the account as set up, also when a wizard has steps after this one (`last={false}`).
  */
-export default function HistoryStep({ entries, onChange, fromCv, onBack, onDone }: Props) {
+export default function HistoryStep({ entries, onChange, fromCv, onBack, onDone, last = true }: Props) {
   const [draft, setDraft] = useState<Draft>(EMPTY)
   const [adding, setAdding] = useState(entries.length === 0)
   const [error, setError] = useState<string | null>(null)
@@ -222,7 +225,7 @@ export default function HistoryStep({ entries, onChange, fromCv, onBack, onDone 
           Back
         </button>
         <button type="submit" disabled={busy}>
-          {busy ? 'Setting up…' : empty ? 'Skip for now and finish' : 'Finish'}
+          {busy ? (last ? 'Setting up…' : 'Saving…') : empty ? `Skip for now${last ? ' and finish' : ''}` : last ? 'Finish' : 'Continue'}
         </button>
       </div>
     </form>

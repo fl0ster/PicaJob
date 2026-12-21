@@ -206,14 +206,10 @@ def upcoming_rounds(session: Session, now: datetime, limit: int = UPCOMING_LIMIT
             company=company,
             title=title or "",
             round=round_number,
-            scheduled_at=_as_utc(scheduled_at),
+            scheduled_at=scheduled_at,
         )
         for app_id, event_id, title, scheduled_at, round_number, job_title, company in rows
     ]
-
-
-def _as_utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 OFFER_OUTCOMES: list[tuple[RoundOutcome, str, FlowKind]] = [

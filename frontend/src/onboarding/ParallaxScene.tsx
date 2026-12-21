@@ -1,40 +1,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import back from './art/parallax/bg_0.webp'
-import scene0 from './art/parallax/bg_1_0.webp'
-import scene1 from './art/parallax/bg_1_1.webp'
-import scene2 from './art/parallax/bg_1_2.webp'
-import scene3 from './art/parallax/bg_1_3.webp'
-import sceneLogin from './art/parallax/bg_1_login.webp'
-import front from './art/parallax/bg_2.webp'
-import backLight from './art/parallax/light/bg_0.webp'
-import scene0Light from './art/parallax/light/bg_1_0.webp'
-import scene1Light from './art/parallax/light/bg_1_1.webp'
-import scene2Light from './art/parallax/light/bg_1_2.webp'
-import scene3Light from './art/parallax/light/bg_1_3.webp'
-import sceneLoginLight from './art/parallax/light/bg_1_login.webp'
-import frontLight from './art/parallax/light/bg_2.webp'
+import { FRAME, MODES, type Mode, type Scene, addScenes, scenes } from './scenes.ts'
 
-/** The theme showing: Match system already resolved to the OS's. */
-export type Mode = 'light' | 'dark'
-
-/**
- * Each theme's layers: dusk over the misty forest in dark, the same scene on a bright morning
- * in light (design/onboarding/tools/build_light.py). The middle layer is one per wizard step
- * (STEPS order), then the sign-in screen's.
- */
-const ART: Record<Mode, { back: string; scenes: string[]; front: string }> = {
-  dark: { back, scenes: [scene0, scene1, scene2, scene3, sceneLogin], front },
-  light: {
-    back: backLight,
-    scenes: [scene0Light, scene1Light, scene2Light, scene3Light, sceneLoginLight],
-    front: frontLight,
-  },
-}
-
-const MODES: Mode[] = ['dark', 'light']
-
-/** The sign-in screen's scene: last, after the wizard steps. */
-export const SIGN_IN_SCENE = ART.dark.scenes.length - 1
+export type { Mode } from './scenes.ts'
 
 /**
  * The first theme's layers, decoded once per page load. The scene only shows when all of them
@@ -44,9 +11,9 @@ export const SIGN_IN_SCENE = ART.dark.scenes.length - 1
 let loaded = false
 let loading: Promise<void> | null = null
 function loadLayers(mode: Mode) {
-  const { back, scenes, front } = ART[mode]
+  const { back, front } = FRAME[mode]
   loading ??= Promise.allSettled(
-    [back, ...scenes, front].map((src) => {
+    [back, ...scenes.map((scene) => scene[mode]), front].map((src) => {
       const img = new Image()
       img.src = src
       return img.decode()
@@ -62,7 +29,7 @@ function loadLayers(mode: Mode) {
  * whole wizard frame, and the new one carries on from here instead of jumping back.
  */
 const drift = { x: 0, y: 0 }
-let lastScene = -1
+let lastScene: Scene | null = null
 
 /** Degrees of device tilt that reach the edge of the movement. */
 const TILT_RANGE = 20
@@ -77,9 +44,10 @@ const clamp = (v: number) => Math.max(-1, Math.min(1, v))
  * drifting a little with the cursor (or the phone's tilt where that needs no permission prompt),
  * painted for the theme showing. A theme switch crossfades one set into the other.
  */
-export default function ParallaxScene({ step, mode }: { step: number; mode: Mode }) {
+export default function ParallaxScene({ scene: step, mode }: { scene: Scene; mode: Mode }) {
+  addScenes(step)
   const [ready, setReady] = useState(loaded)
-  const [scene, setScene] = useState(lastScene < 0 ? step : lastScene)
+  const [scene, setScene] = useState(lastScene ?? step)
   const firstMode = useRef(mode)
   const root = useRef<HTMLDivElement>(null)
 
@@ -167,13 +135,13 @@ export default function ParallaxScene({ step, mode }: { step: number; mode: Mode
   return (
     <div ref={root} className={`parallax${ready ? ' ready' : ''}`} aria-hidden="true">
       <div className="parallax-layer" style={depth(0.25)}>
-        {themes.map((m) => layer(m, ART[m].back))}
+        {themes.map((m) => layer(m, FRAME[m].back))}
       </div>
       <div className="parallax-layer" style={depth(0.55)}>
-        {themes.flatMap((m) => ART[m].scenes.map((src, i) => layer(m, src, i === scene)))}
+        {themes.flatMap((m) => scenes.map((s) => layer(m, s[m], s === scene)))}
       </div>
       <div className="parallax-layer" style={depth(1)}>
-        {themes.map((m) => layer(m, ART[m].front))}
+        {themes.map((m) => layer(m, FRAME[m].front))}
       </div>
     </div>
   )

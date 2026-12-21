@@ -13,6 +13,7 @@ import os
 import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -20,7 +21,19 @@ from alembic import command
 from alembic.config import Config
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import JSON, Boolean, Column, Connection, Engine, create_engine, event, inspect
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Connection,
+    DateTime,
+    Dialect,
+    Engine,
+    TypeDecorator,
+    create_engine,
+    event,
+    inspect,
+)
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -48,6 +61,39 @@ def add_version_location(path: Path) -> None:
 
 class Base(DeclarativeBase):
     pass
+
+
+class UtcDateTime(TypeDecorator):
+    """``DateTime(timezone=True)`` that always comes back aware, in UTC.
+
+    SQLite stores no offset and hands the value back naive, so the API sent bare
+    ``2026-01-01T10:00:00`` timestamps, which a browser reads as local time. Stored as
+    before (no migration); a naive value written is taken to be UTC, an aware one is
+    converted to it. Migrations render it as plain ``sa.DateTime(timezone=True)``
+    (``migrations/env.py``)."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        return _as_utc(value)
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        return _as_utc(value)
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+def render_item(kind: str, obj: object, autogen_context: object) -> str | bool:
+    """Alembic ``render_item`` (``migrations/env.py``): autogenerate writes ``UtcDateTime``
+    columns as the type they are stored as, so migrations never import the app."""
+    if kind == "type" and isinstance(obj, UtcDateTime):
+        return "sa.DateTime(timezone=True)"
+    return False
 
 
 def make_engine(database_url: str) -> Engine:

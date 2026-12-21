@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import session_factory
-from app.scheduler.common import aware, fetch_job, free_job_id, is_active
+from app.scheduler.common import fetch_job, free_job_id, is_active
 from app.services.gmail_monitor import get_monitor_settings, is_configured
 from app.services.llm_access import llm_available
 from app.tasks.gmail import check_rejection_mails
@@ -71,8 +71,7 @@ class GmailMonitorScheduler:
             row = get_monitor_settings(session)
             if not row.enabled or not is_configured(session, row):
                 return "disabled"
-            next_at = aware(row.next_run_at)
-            if next_at is not None and now < next_at:
+            if row.next_run_at is not None and now < row.next_run_at:
                 return "waiting"
             if is_active(fetch_job(self.queue, tenant_job_id(GMAIL_JOB_ID))):
                 return "active"

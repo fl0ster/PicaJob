@@ -33,7 +33,7 @@ Drop in your CV and Pica reads it into a timeline of your positions, education a
 
 ### Find the right jobs for you
 
-Pica scrapes job boards for you. New listings arrive scored against your history and goals, each
+Pica scrapes the job boards you add. New listings arrive scored against your history and goals, each
 score with its reasons. Swipe to keep or pass.
 
 <picture>
@@ -200,7 +200,8 @@ that store nothing you send and never train on it. Pica never applies or writes 
 
 - **pica**: the app you open on port 8000.
 - **worker** and **scheduler**: run the background work, such as scoring jobs, writing CVs and checking Gmail.
-- **scraper**: visits the job boards on a schedule. Its settings page is at `http://<pi-address>:8100`.
+- **scraper**: visits the job boards you add ("Add a job board" below) on a schedule. Its
+  settings page is at `http://<pi-address>:8100`.
 - **job repository**: reads the pages the scraper fetched and hands the listings to the app.
   Pica only pulls from it once you choose it: on the Jobs page, enter
   `http://job-repository:8100`, check the connection and save (or set `JOB_REPOSITORY_URL` in
@@ -211,9 +212,11 @@ that store nothing you send and never train on it. Pica never applies or writes 
 
 ### Add a job board
 
-Drop a `<key>.py` source module into the `sources` folder next to `docker-compose.yml`. It
-appears on the scraper's settings page (`http://<pi-address>:8100`), where you turn sources on
-or off, set how often each runs, or run one now. Its postings reach the Jobs page with the next
+Pica comes with no job boards: you bring your own. Copy
+[`sources/_example.py`](sources/_example.py) to `<key>.py` in the `sources` folder next to
+`docker-compose.yml` and fill it in for the board you want. It appears on the scraper's
+settings page (`http://<pi-address>:8100`), where you turn sources on or off, set how often
+each runs, or run one now. Its postings reach the Jobs page with the next
 sync. The module contract is in
 [`packages/jobsources/pica_jobsources/sources/__init__.py`](packages/jobsources/pica_jobsources/sources/__init__.py).
 
