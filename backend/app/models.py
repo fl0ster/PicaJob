@@ -19,9 +19,10 @@ from sqlalchemy import (
     UniqueConstraint,
     and_,
 )
-from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship, validates
 
 from app.db import Base
+from app.services.links import link_key
 from app.tenancy import TenantMixin, current_tenant
 
 
@@ -187,13 +188,19 @@ class ScrapeRun(TenantMixin, Base):
 
 
 class Job(TenantMixin, Base):
-    """A scraped job listing. ``link`` identifies the job across runs."""
+    """A scraped job listing. ``link_key`` (the normalized ``link``) identifies the job across runs."""
 
     __tablename__ = "jobs"
-    __table_args__ = (Index("uq_jobs_tenant_link", "tenant_id", "link", unique=True),)
+    __table_args__ = (
+        Index("uq_jobs_tenant_link", "tenant_id", "link", unique=True),
+        Index("ix_jobs_tenant_link_key", "tenant_id", "link_key"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     link: Mapped[str] = mapped_column(String(2048))
+    link_key: Mapped[str] = mapped_column(String(2048))
+    """``app.services.links.link_key(link)``, kept in step by :meth:`_set_link_key`: links that
+    differ only in tracking parameters, scheme, ``www.``, trailing slash and the like are one job."""
     source_id: Mapped[int] = mapped_column(ForeignKey("scrape_sources.id", ondelete="RESTRICT"), index=True, nullable=False)
     """The ``ScrapeSource`` (feed source, or ``manual``) the job came from."""
     html: Mapped[str | None] = mapped_column(Text, deferred=True)
@@ -207,6 +214,11 @@ class Job(TenantMixin, Base):
 
     source: Mapped[ScrapeSource] = relationship(back_populates="jobs")
     scrape_run: Mapped[ScrapeRun | None] = relationship(back_populates="jobs")
+
+    @validates("link")
+    def _set_link_key(self, _key: str, link: str) -> str:
+        self.link_key = link_key(link)
+        return link
 
 
 class PendingJobParseRun(TenantMixin, Base):

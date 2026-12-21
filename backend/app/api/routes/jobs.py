@@ -467,7 +467,9 @@ def add_manual_job(
     from app.tasks.parse.parse import enqueue_parse_jobs
 
     link = payload.link or f"manual:{uuid.uuid4().hex}"
-    if session.scalar(select(Job.id).where(Job.link == link)) is not None:
+    from app.services.links import link_key
+
+    if session.scalar(select(Job.id).where((Job.link == link) | (Job.link_key == link_key(link)))) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "a job with this link already exists")
     source = manual_source(session)
     job = Job(

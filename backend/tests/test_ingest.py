@@ -230,3 +230,13 @@ def test_a_newly_selected_category_backfills(task_engine, scraper):
     assert result["duplicates"] == 0
     with _session(task_engine) as s:
         assert s.scalar(select(models.JobParseResult).where(models.JobParseResult.feed_posting_id == design.id))
+
+
+def test_a_known_link_under_tracking_parameters_is_a_duplicate(task_engine, scraper):
+    scraper.add_posting(link="https://skillshot.example/jobs/1?id=7")
+    ingest.ingest_postings(scraper)
+    scraper.add_posting(link="http://www.Skillshot.example/jobs/1/?utm_source=x&id=7#apply")
+    scraper.add_posting(link="https://skillshot.example/jobs/1?id=8")  # another offer
+    result = ingest.ingest_postings(scraper)
+    assert (result["new"], result["duplicates"]) == (1, 1)
+    assert _count(task_engine, models.Job) == 2

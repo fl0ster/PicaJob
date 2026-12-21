@@ -14,6 +14,8 @@
    newly selected category or source backfills on its own. Each posting whose link is new
    becomes a ``Job`` and a ``JobParseResult`` (already parsed, company resolved, enrichment
    included when the scraper has it); the page and the advanced cursor are committed together.
+   Links are compared normalized (``app.services.links.link_key``), so tracking parameters,
+   ``www.``, a trailing slash and the like do not make a known job new.
 4. The new jobs are queued for evaluation **newest first** on the low-priority feed queue
    (``app.queue.feed_queue_for``): after a long absence the freshest postings get scored
    before the backlog, and none of it holds up other tasks.
@@ -41,6 +43,7 @@ from app.integrations.scraper.models import Posting
 from app.models import FeedState, Job, JobParseResult, ScrapeRun, ScrapeSource
 from app.services.companies import upsert_feed_company
 from app.services.job_categories import selected_categories
+from app.services.links import link_key
 from app.services.sources import subscribed_sources, sync_sources
 
 log = logging.getLogger(__name__)
@@ -109,14 +112,16 @@ def ingest_source(
             sources=[source.key],
             include_html=settings.feed_include_html,
         )
-        links = [p.link for p in page.items]
-        known = set(session.scalars(select(Job.link).where(Job.link.in_(links)))) if links else set()
+        keys = {p.link: link_key(p.link) for p in page.items}
+        values = set(keys.values())
+        known = set(session.scalars(select(Job.link_key).where(Job.link_key.in_(values)))) if values else set()
         for posting in page.items:
             read += 1
-            if posting.link in known:
+            key = keys[posting.link]
+            if key in known:
                 duplicates += 1
                 continue
-            known.add(posting.link)
+            known.add(key)
             new.append((posting.first_seen_at, _store(session, posting, source, run)))
         now = datetime.now(UTC)
         if page.truncated:
@@ -159,7 +164,7 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
         {
             "scrape_run_id": <id of the ScrapeRun row>,
             "sources": {"<key>": {"read": .., "new": .., "duplicates": ..}, ...},
-            "count": <postings read>, "new": <jobs created>, "duplicates": <links already known>,
+            "count": <postings read>, "new": <jobs created>, "duplicates": <links already known, normalized>,
             "reset": <the feed origin changed>,
             "categories": [<role categories read>],
             "skipped": <why nothing was read, e.g. no categories selected; else absent>,
