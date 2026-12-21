@@ -18,7 +18,9 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, create_engine, event
+from alembic.operations import Operations
+from alembic.runtime.migration import MigrationContext
+from sqlalchemy import JSON, Boolean, Column, Connection, Engine, create_engine, event, inspect
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -86,6 +88,7 @@ def init_db(engine: Engine | None = None) -> None:
             postgres = connection.dialect.name == "postgresql"
             if postgres:
                 connection.exec_driver_sql("SELECT pg_advisory_xact_lock(4242)")
+            _bridge_pre_squash(connection)
             config = alembic_config()
             config.attributes["connection"] = connection
             command.upgrade(config, "heads")
@@ -104,6 +107,40 @@ def init_db(engine: Engine | None = None) -> None:
             connection.invalidate()
         # Still under the migration lock: only one of the processes converts the file.
         enable_incremental_vacuum(engine)
+
+
+PRE_SQUASH_REVISIONS = {"0012", "0013", "0014"}
+"""Revisions of the step-by-step history (squashed into the ``0015`` baseline) that
+``_bridge_pre_squash`` still brings up to ``0015``. Older ones must be recreated."""
+
+
+def _pre_squash_columns() -> list[tuple[str, Column]]:
+    """The columns the former ``0013``, ``0014`` and ``0015`` added."""
+    return [
+        ("cv_settings", Column("trim_overlaps", Boolean(), server_default="1", nullable=False)),
+        ("cv_settings", Column("photo", Boolean(), server_default="0", nullable=False)),
+        ("generated_cvs", Column("photo", Boolean(), nullable=True)),
+        ("application_events", Column("prep_sheet", JSON(), nullable=True)),
+    ]
+
+
+def _bridge_pre_squash(connection: Connection) -> None:
+    """Bring a database stamped ``0012`` to ``0014`` (from before the revisions were squashed)
+    to the ``0015`` baseline: add the columns the former ``0013`` to ``0015`` added, then stamp
+    it ``0015`` so Alembic carries on from there. Alembic no longer knows those ids and would
+    refuse to start."""
+    inspector = inspect(connection)
+    if not inspector.has_table("alembic_version"):
+        return
+    versions = {row[0] for row in connection.exec_driver_sql("SELECT version_num FROM alembic_version")}
+    if not versions & PRE_SQUASH_REVISIONS:
+        return
+    log.info("Bringing a pre-squash database (revision %s) to the 0015 baseline", ", ".join(sorted(versions)))
+    op = Operations(MigrationContext.configure(connection))
+    for table, column in _pre_squash_columns():
+        if column.name not in {c["name"] for c in inspector.get_columns(table)}:
+            op.add_column(table, column)
+    connection.exec_driver_sql("UPDATE alembic_version SET version_num = '0015'")
 
 
 def _sqlite_file(engine: Engine) -> Path | None:
