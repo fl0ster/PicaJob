@@ -86,7 +86,14 @@ function route(path: string, state: AuthState, setState: (s: AuthState) => void,
       return <SignIn register={state.setup} onSignedIn={signedInNow} />
     case APP:
       if (!signedIn) return <Redirect to={LOGIN} />
-      if (!state.onboarded) return <OnboardingWizard onDone={() => setState({ ...state, onboarded: true })} />
+      if (!state.onboarded) {
+        return (
+          <OnboardingWizard
+            onDone={() => setState({ ...state, onboarded: true })}
+            exitPath={getExtensions().setupExitPath ?? LOGIN}
+          />
+        )
+      }
       return children
     default:
       return <Redirect to={ROOT} />

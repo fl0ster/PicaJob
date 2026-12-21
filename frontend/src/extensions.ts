@@ -39,6 +39,9 @@ export type Extensions = {
   accountSection: ComponentType | null
   /** Asked first for every top-level path. */
   authRoutes: AuthRoutes | null
+  /** Where the mark in the setup wizard leads once the account exists: leaving there signs out and
+   * drops what the open step holds. Default: the sign-in screen. */
+  setupExitPath: string | null
   /** One short line saying why AI features are off, when the default wording does not fit. */
   llmShortReason: ((status: LlmStatus) => string | null) | null
 }
@@ -49,6 +52,7 @@ const extensions: Extensions = {
   allowanceCard: null,
   accountSection: null,
   authRoutes: null,
+  setupExitPath: null,
   llmShortReason: null,
 }
 

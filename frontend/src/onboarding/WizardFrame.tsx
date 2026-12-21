@@ -12,12 +12,14 @@ import { STEPS, type StepId, stepIndex } from './steps.ts'
  * The setup wizard's two columns, also the sign-in screen's: the step's parallax scene on the
  * brand panel (painted for the theme showing), the progress and the step's card beside it, the
  * theme switch in its bottom left.
- * Signing in has its own scene and no progress. With `brandHref`, the mark links there.
+ * Signing in has its own scene and no progress. With `brandHref`, the mark links there; with
+ * `onBrand` too, clicking it calls that in place of opening the link.
  */
 export default function WizardFrame({
   step,
   complete = false,
   brandHref,
+  onBrand,
   children,
 }: {
   step: StepId | 'sign-in'
@@ -25,6 +27,8 @@ export default function WizardFrame({
   complete?: boolean
   /** Where the mark top left leads, if anywhere (a top-level path). */
   brandHref?: string
+  /** Called on a plain click of the mark (with `brandHref`), which then does not navigate. */
+  onBrand?: () => void
   children: ReactNode
 }) {
   const [theme, setTheme] = useTheme()
@@ -41,7 +45,16 @@ export default function WizardFrame({
       <aside className="auth-brand">
         <ParallaxScene step={step === 'sign-in' ? SIGN_IN_SCENE : stepIndex(step)} mode={mode} />
         {brandHref ? (
-          <PathLink to={brandHref} className="wizard-brand" aria-label="Pica, home">
+          <PathLink
+            to={brandHref}
+            className="wizard-brand"
+            aria-label="Pica, home"
+            onClick={(e) => {
+              if (!onBrand || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+              e.preventDefault()
+              onBrand()
+            }}
+          >
             {brand}
           </PathLink>
         ) : (
