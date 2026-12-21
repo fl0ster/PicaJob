@@ -1,7 +1,7 @@
 /**
- * After signing in on a desktop, the sign-in screen parts like a curtain: a copy of it is laid
- * over the page, then its brand panel slides off to the left and its form off to the right,
- * revealing the portal that renders underneath. Phones (the panels are stacked there) and
+ * After signing in, or finishing setup, on a desktop, the screen parts like a curtain: a copy
+ * of it is laid over the page, then its brand panel slides off to the left and its form off to
+ * the right, revealing the portal that renders underneath. Phones (the panels are stacked there) and
  * reduced motion skip it.
  */
 
@@ -14,7 +14,7 @@ export function canPart(): boolean {
   return window.matchMedia(DESKTOP).matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** Lays a copy of `screen` (the sign-in `main`) over the page and parts it, then removes it. */
+/** Lays a copy of `screen` (the sign-in or setup screen's `main`) over the page, parts it, removes it. */
 export function partCurtain(screen: HTMLElement) {
   const curtain = screen.cloneNode(true) as HTMLElement
   curtain.classList.add('auth-curtain')
@@ -26,6 +26,14 @@ export function partCurtain(screen: HTMLElement) {
     input.value = '•'.repeat(input.value.length)
     input.removeAttribute('autocomplete')
   }
+  // Canvases (the magpie) copy blank: paint each with what the original shows.
+  const sources = screen.querySelectorAll('canvas')
+  curtain.querySelectorAll('canvas').forEach((copy, i) => {
+    const source = sources[i]
+    copy.width = source.width
+    copy.height = source.height
+    copy.getContext('2d')?.drawImage(source, 0, 0)
+  })
   document.body.append(curtain)
 
   const brand = curtain.querySelector<HTMLElement>('.auth-brand')
