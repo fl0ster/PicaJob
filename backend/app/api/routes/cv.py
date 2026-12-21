@@ -40,7 +40,7 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.integrations.scraper import ScraperClient, get_scraper
 from app.models import Application, CandidateDetails, Company, GeneratedCV, Job, JobParseResult, WorkHistoryEntry
-from app.queue import get_queue
+from app.queue import get_queue, offer_meta
 from app.services.applications import TAILOR_FAILED, TAILOR_QUEUED, store_tailored
 from app.services.cv_settings import get_cv_settings
 from app.services.job_descriptions import restore_description
@@ -363,7 +363,11 @@ def enqueue_tailoring(
             job_timeout=TAILOR_TIMEOUT,
             result_ttl=settings.job_result_ttl,
             failure_ttl=settings.job_result_ttl,
-            meta={"application_id": application.id, "work_history_id": role_id},
+            meta={
+                "application_id": application.id,
+                "work_history_id": role_id,
+                **offer_meta(application.job_parse_result),
+            },
             description=f"tailor position {role_id} ({placement}) for application {application.id}",
         )
     except Exception as exc:
@@ -446,7 +450,7 @@ def enqueue_cv(
             job_timeout=settings.cv_timeout,
             result_ttl=settings.job_result_ttl,
             failure_ttl=settings.job_result_ttl,
-            meta={"generated_cv_id": cv.id, "job_id": parsed.job_id},
+            meta={"generated_cv_id": cv.id, "job_id": parsed.job_id, **offer_meta(parsed)},
             description=f"generate cv {cv.id} for job {parsed.job_id}",
         )
     except Exception as exc:

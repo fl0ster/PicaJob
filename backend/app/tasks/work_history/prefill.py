@@ -27,6 +27,7 @@ from app import llm_calls
 from app.config import Settings, get_settings
 from app.db import session_factory
 from app.models import Application, WorkHistoryEntry
+from app.queue import offer_meta
 from app.services.applications import seeded_role, seeded_tech
 from app.services.career import split_location
 from app.services.countries import split_country
@@ -181,6 +182,7 @@ def enqueue_prefill(session: Session, queue: Queue, entry: WorkHistoryEntry, set
     """Queue :func:`prefill_work_entry` for ``entry``; when the queue is unreachable the entry
     is marked ``PREFILL_FAILED`` instead of raising. Commits."""
     settings = settings or get_settings()
+    application = session.get(Application, entry.application_id) if entry.application_id is not None else None
     try:
         queue.enqueue(
             prefill_work_entry,
@@ -189,7 +191,11 @@ def enqueue_prefill(session: Session, queue: Queue, entry: WorkHistoryEntry, set
             job_timeout=PREFILL_TIMEOUT,
             result_ttl=settings.job_result_ttl,
             failure_ttl=settings.job_result_ttl,
-            meta={"work_history_id": entry.id, "application_id": entry.application_id},
+            meta={
+                "work_history_id": entry.id,
+                "application_id": entry.application_id,
+                **offer_meta(application.job_parse_result if application is not None else None),
+            },
             description=f"prefill work history {entry.id} from application {entry.application_id}",
         )
     except Exception:

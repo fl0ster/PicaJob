@@ -4,7 +4,7 @@ import Magpie, { type Mood } from './Magpie.tsx'
 import JobTicker from './JobTicker.tsx'
 import { useQueueStatus } from '../queue/useQueueStatus.ts'
 import { NotWaitingError, queueApi, type QueueJob, type QueueStatus } from '../queue/api.ts'
-import { jobCompany, jobLabel, jobTitle, kindLabel } from '../queue/labels.ts'
+import { jobCompany, jobLabel, jobTitle, kindAbout, kindLabel } from '../queue/labels.ts'
 import { useLlmStatus } from '../llm/store.ts'
 import { pageHref, pageShown } from '../shell/nav.ts'
 
@@ -149,10 +149,8 @@ export default function WorkerMascot() {
   let mood: Mood
   let title: string
   let sub: string
-  /** A small first line above the title in the pill ("Evaluating" a job offer, "Working on" another task). */
+  /** A small first line above a job offer's title in the pill: what is being done with it ("Evaluating", "Writing a CV"). */
   let eyebrow: string | null = null
-  /** The pill's title, when it differs from the panel's (its eyebrow already says part of it). */
-  let bubbleTitle: string | null = null
   if (error) {
     mood = 'error'
     title = "Can't reach the worker"
@@ -173,12 +171,10 @@ export default function WorkerMascot() {
     const company = jobCompany(current)
     sub = company ? `${kindLabel(current)} · ${company}` : kindLabel(current)
   } else if (current) {
+    // Any other task: what it is doing, in plain words ("Syncing the job feed").
     mood = 'working'
-    title = `Working on ${kindLabel(current)}`
-    // Two lines in the pill, so the task's name isn't cut off after "Working on".
-    eyebrow = 'Working on'
-    bubbleTitle = kindLabel(current)
-    sub = pendingCount > 0 ? `${plural(pendingCount, 'job')} waiting after this` : current.description
+    title = kindLabel(current)
+    sub = pendingCount > 0 ? `${plural(pendingCount, 'job')} waiting after this` : kindAbout(current)
   } else if (pendingCount > 0) {
     mood = 'waiting'
     title = `${plural(pendingCount, 'job')} waiting`
@@ -201,10 +197,10 @@ export default function WorkerMascot() {
         aria-label={`Background jobs: ${title}. ${sub}`}
       >
         <span className="worker-bubble" key={title} aria-live="polite">
-          {/* One line (two while working on a job); the rest, and the full title, is in the tooltip and the panel. */}
+          {/* One line (two while working on a job offer); the rest, and the full title, is in the tooltip and the panel. */}
           {eyebrow && <span className="worker-bubble-eyebrow">{eyebrow}</span>}
           <span className={eyebrow ? 'worker-bubble-title job' : 'worker-bubble-title'} title={`${title}: ${sub}`}>
-            {bubbleTitle ?? title}
+            {title}
           </span>
           <span className="sr-only">{sub}</span>
         </span>

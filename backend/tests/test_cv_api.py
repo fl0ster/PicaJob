@@ -83,7 +83,13 @@ def test_generate_creates_row_and_enqueues_task(client, db_session, fake_queue):
     jobs = _cv_jobs(fake_queue)
     assert len(jobs) == 1
     assert jobs[0].args == (body["id"],)
-    assert jobs[0].meta == {"generated_cv_id": body["id"], "job_id": job.id, "tenant": "default"}
+    assert jobs[0].meta == {
+        "generated_cv_id": body["id"],
+        "job_id": job.id,
+        "title": "Title 0",
+        "company": "Acme 0",
+        "tenant": "default",
+    }
     cv = db_session.get(GeneratedCV, body["id"])
     assert cv.rq_job_id == jobs[0].id
 

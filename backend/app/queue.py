@@ -3,8 +3,10 @@
 Every job carries the tenant it was enqueued for (``meta["tenant"]``) and runs as that
 tenant (see ``app.tenancy``)."""
 
+from __future__ import annotations
+
 from functools import lru_cache
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from redis import Redis
 from rq import Queue
@@ -14,6 +16,23 @@ from rq.results import Result
 
 from app.config import get_settings
 from app.tenancy import DEFAULT_TENANT, current_tenant, tenant_context
+
+if TYPE_CHECKING:
+    from app.models import JobParseResult
+
+
+def offer_meta(parsed: JobParseResult | None) -> dict[str, str]:
+    """The ``title`` and ``company`` of the job offer a task works on, for its ``meta``: the
+    worker status (``GET /api/queue``) names the offer instead of an internal id. Unknown
+    values are left out."""
+    meta: dict[str, str] = {}
+    if parsed is None:
+        return meta
+    if parsed.title:
+        meta["title"] = parsed.title
+    if parsed.company is not None and parsed.company.name:
+        meta["company"] = parsed.company.name
+    return meta
 
 
 def job_tenant(job: Job) -> str:
