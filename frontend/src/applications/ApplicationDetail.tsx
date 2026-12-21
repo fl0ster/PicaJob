@@ -202,6 +202,7 @@ function StepCard({
   const [note, setNote] = useState(event.note)
   const [storedNote, setStoredNote] = useState(event.note)
   const cardSave = useSaveState()
+  const name = useRef<HTMLSpanElement>(null)
   const final = isFinalStatus(application.status)
   const isRound = index !== undefined
   const defaultName = isRound ? `Round ${index + 1}` : event.status.label
@@ -243,7 +244,7 @@ function StepCard({
         <div>
           <div className="app-step-head">
             <SaveSlide state={cardSave.state}>
-              <span className="iv-step-name">
+              <span ref={name} className="iv-step-name">
                 {isRound ? (
                   event.title || defaultName
                 ) : (
@@ -288,6 +289,7 @@ function StepCard({
               title={event.title}
               defaultName={defaultName}
               onChange={(title) => void save({ title }, cardSave.track)}
+              anchor={name}
             />
             <PrepareLink
               applicationId={application.id}

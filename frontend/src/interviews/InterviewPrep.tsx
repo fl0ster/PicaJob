@@ -39,6 +39,7 @@ function RoundTitle({
 } & Pick<ComponentProps<typeof RegeneratePrep>, 'saves' | 'busy' | 'onBusy'>) {
   const { state, track } = useSaveState()
   const [error, setError] = useState<string | null>(null)
+  const name = useRef<HTMLHeadingElement>(null)
 
   const save = (title: string) => {
     setError(null)
@@ -51,12 +52,17 @@ function RoundTitle({
     <>
       <div className="iv-prep-title">
         <SaveSlide state={state}>
-          <h2 id={id} title={roundLabel(event, index)}>
+          <h2 ref={name} id={id} title={roundLabel(event, index)}>
             {roundLabel(event, index)}
           </h2>
         </SaveSlide>
         <SaveAnnouncement state={state} />
-        <RoundTypePicker title={event.title} defaultName={`Round ${index + 1}`} onChange={save} />
+        <RoundTypePicker
+          title={event.title}
+          defaultName={`Round ${index + 1}`}
+          onChange={save}
+          anchor={name}
+        />
         <RegeneratePrep
           {...regenerate}
           application={application}
