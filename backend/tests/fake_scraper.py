@@ -129,6 +129,13 @@ class FakeScraper:
         self._call("embeddable", url)
         return url in self.embeddable_links
 
+    def posting(self, posting_id: int) -> Posting:
+        self._call("posting", posting_id)
+        for posting in self.posting_list:
+            if posting.id == posting_id:
+                return posting.model_copy(update={"html": None})
+        raise ScraperError("scraper answered HTTP 404: posting not found", status_code=404)
+
     def enrich(self, posting_id: int) -> Enrichment:
         self._call("enrich", posting_id)
         if posting_id not in self.enrichments:

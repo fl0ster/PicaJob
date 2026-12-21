@@ -55,6 +55,7 @@ Clients (`JOB_REPOSITORY_TOKEN`):
 | `GET /v1/meta` | Version, `retention_days`, `company_key_version`, `capabilities {extract, enrich}` |
 | `GET /v1/sources` | Every source as the scraper last reported it: health, last run, next planned scrape |
 | `GET /v1/postings?after=&limit=&source=&include_html=` | The feed (see below) |
+| `GET /v1/postings/{id}` | One posting by id (no HTML), 404 once pruned. The app fetches a description it cleared to save space back with it. |
 | `GET /v1/categories` | Every role category `{key, label, count}`, including those with no postings |
 | `GET /v1/postings/by-category?category=&after=&limit=&source=&include_html=` | The feed of one or more role categories (`category=` repeated). An unknown category answers 422. |
 | `POST /v1/postings/{id}/enrich` | Hard skills (`technologies`) and interview steps (LLM). Computed once, then served in the feed. Answers 503 with no API key. |

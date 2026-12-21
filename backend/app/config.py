@@ -131,6 +131,10 @@ class Settings(BaseSettings):
     # A feed sync's evaluations start at most one per this many seconds, so its jobs come in as a
     # steady stream rather than in one burst (0 = no pacing). Other tasks never wait for it.
     feed_evaluation_interval_seconds: float = 6.0
+    # How many of the newest scored jobs "Re-score last N jobs" (the job-matching popup)
+    # re-scores. The daily cleanup also keeps their descriptions, so the button never has to
+    # fetch them back from the job repository.
+    rescore_recent_limit: int = Field(50, ge=1)
     # A job with an evaluation whose ``match_probability`` is at or above this is relevant:
     # the daily cleanup never removes it (nor its parse result).
     relevant_job_threshold: float = 0.6

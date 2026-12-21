@@ -107,6 +107,7 @@ from app.api.routes.cv import (
 )
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.integrations.scraper import ScraperClient, get_scraper
 from app.models import (
     Application,
     ApplicationEvent,
@@ -154,6 +155,7 @@ from app.services.candidate_profile import (
     work_history_payload,
 )
 from app.services.evaluations import newest_evaluations
+from app.services.job_descriptions import restore_description
 from app.services.job_location import parsed_location
 from app.services.llm_access import llm_available, require_llm
 from app.services.relevance import location_excluded, relevance
@@ -808,8 +810,10 @@ def create_application(
     session: Annotated[Session, Depends(get_session)],
     queue: Annotated[Queue, Depends(get_queue)],
     settings: Annotated[Settings, Depends(get_settings)],
+    scraper: Annotated[ScraperClient, Depends(get_scraper)],
 ) -> ApplicationOut:
-    """Create an application for an evaluated job and queue a CV for it.
+    """Create an application for an evaluated job and queue a CV for it. A description the
+    daily cleanup cleared is fetched back first: the CV and the prep tasks read it.
 
     ``404`` for an unknown evaluation, ``409`` when the job already has an application,
     ``400`` when a CV cannot be generated (no work history / candidate name). When the
@@ -825,6 +829,7 @@ def create_application(
         raise HTTPException(status.HTTP_409_CONFLICT, f"application #{existing} already exists for this job")
     initial = _status_or_422(session, payload.status) if payload.status else None
     check_cv_inputs(session)
+    restore_description(session, evaluation.job_parse_result, scraper)
 
     application = Application(
         job_parse_result_id=evaluation.job_parse_result_id,

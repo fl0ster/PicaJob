@@ -91,6 +91,8 @@ export default function MatchingSettings({
   // Bumped by Try again; the details are (re)loaded on every change.
   const [attempt, setAttempt] = useState(0)
   const [rescoreJob, setRescoreJob] = useState<string | null>(null)
+  // How many jobs the re-score covers (configured on the server); unknown until loaded.
+  const [rescoreLimit, setRescoreLimit] = useState<number | null>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   // Settings the newest jobs were last scored with; the first settings seen count as scored.
   const [scoredWith, setScoredWith] = useState(readScored)
@@ -108,6 +110,11 @@ export default function MatchingSettings({
       (e) => setLoadError(`Could not load the matching settings: ${describeError(e)}`),
     )
   }, [attempt])
+
+  useEffect(() => {
+    if (!open || rescoreLimit !== null) return
+    jobsApi.rescoreRecentLimit().then(setRescoreLimit, () => {}) // the label just stays generic
+  }, [open, rescoreLimit])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -323,7 +330,7 @@ export default function MatchingSettings({
                 title={llm.message ?? undefined}
               >
                 <RefreshCw size={16} aria-hidden="true" className={rescoreJob ? 'match-spin' : undefined} />
-                {rescoreJob ? 'Re-scoring…' : 'Re-score last 50 jobs'}
+                {rescoreJob ? 'Re-scoring…' : rescoreLimit ? `Re-score last ${rescoreLimit} jobs` : 'Re-score recent jobs'}
               </button>
             )}
 

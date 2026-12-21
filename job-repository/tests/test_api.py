@@ -61,6 +61,14 @@ def test_postings_feed(client, scraped):
     assert client.get("/v1/postings", params={"source": "other"}).json()["items"] == []
 
 
+def test_one_posting(client, scraped):
+    item = client.get(f"/v1/postings/{scraped.id}").json()
+    assert item["id"] == scraped.id and item["description"] and item["html"] is None
+    assert client.get(f"/v1/postings/{scraped.id + 1}").status_code == 404
+    # The by-category route is not taken for a posting id.
+    assert client.get("/v1/postings/by-category", params={"category": "engineering"}).status_code == 200
+
+
 def test_extract(client, monkeypatch, sources_dir):
     write_source(sources_dir, "fake")
     monkeypatch.setattr(safe_fetch, "fetch_public_html", lambda url: page("Dev", "ACME", DESCRIPTION * 3))

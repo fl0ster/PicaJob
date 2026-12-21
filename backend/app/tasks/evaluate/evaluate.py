@@ -75,6 +75,7 @@ from app.db import session_factory
 from app.models import CandidateDetails, CandidateProfile, JobEvaluation, JobEvaluationFailure, JobParseResult
 from app.queue import feed_queue_for, get_queue
 from app.services.candidate_profile import current_profile
+from app.services.job_descriptions import restore_description
 from app.services.openrouter import (
     LlmUnavailable,
     OpenRouterError,
@@ -379,6 +380,7 @@ def evaluate_one(
             work_mode_excluded=prefs.excludes(parsed),
             match_probability=0.0,
         )
+    restore_description(service.session, parsed)
     pair = {
         "job_parse_result_id": parsed.id,
         "candidate_profile_id": profile.id,
@@ -543,8 +545,6 @@ def rescore_parse_results(parse_result_ids: list[int]) -> dict[str, Any]:
         return _evaluate(session, profile, pending)
 
 
-RESCORE_RECENT_LIMIT = 50
-
 CACHED_FIELDS = ("match_probability", "location_probability", "model", "explanation")
 """``JobEvaluation`` fields kept per ``settings_key`` in ``JobEvaluation.score_cache``."""
 
@@ -583,9 +583,9 @@ def _rescore_in_place(
     return outcome
 
 
-def recent_scored(limit: int = RESCORE_RECENT_LIMIT) -> Select[tuple[JobParseResult]]:
+def recent_scored(limit: int) -> Select[tuple[JobParseResult]]:
     """The parse results of the ``limit`` newest jobs scored at all, newest job first: the jobs
-    ``rescore_recent_jobs`` re-scores."""
+    ``rescore_recent_jobs`` re-scores (``limit`` is ``Settings.rescore_recent_limit``)."""
     return (
         select(JobParseResult)
         .where(JobParseResult.id.in_(select(JobEvaluation.job_parse_result_id)))
@@ -594,9 +594,9 @@ def recent_scored(limit: int = RESCORE_RECENT_LIMIT) -> Select[tuple[JobParseRes
     )
 
 
-def rescore_recent_jobs(limit: int = RESCORE_RECENT_LIMIT) -> dict[str, Any]:
-    """Re-score the ``limit`` newest scored jobs with the current job-matching settings, on the
-    user's request (``POST /api/jobs/rescore-recent``).
+def rescore_recent_jobs(limit: int | None = None) -> dict[str, Any]:
+    """Re-score the ``limit`` (default ``Settings.rescore_recent_limit``) newest scored jobs with
+    the current job-matching settings, on the user's request (``POST /api/jobs/rescore-recent``).
 
     Jobs without a score against the latest profile are scored as usual. The others are
     updated in place (applications keep pointing at the row); a score made earlier with the
@@ -607,7 +607,7 @@ def rescore_recent_jobs(limit: int = RESCORE_RECENT_LIMIT) -> dict[str, Any]:
         profile = _current_profile(session)
         prefs = candidate_preferences(session)
         service = OpenRouterService(session)
-        recent = list(session.scalars(recent_scored(limit)))
+        recent = list(session.scalars(recent_scored(limit or get_settings().rescore_recent_limit)))
         counts = {"evaluated": 0, "cached": 0, "unchanged": 0, "failed": 0}
         for parsed in recent:
             evaluation = session.scalar(

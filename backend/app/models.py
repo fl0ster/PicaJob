@@ -254,7 +254,10 @@ class JobParseResult(TenantMixin, Base):
     company_id: Mapped[str | None] = mapped_column(String(256), index=True)
     """The ``Company`` (its deterministic key; ``None`` when no company was named)."""
     description: Mapped[str | None] = mapped_column(Text)
-    """Plain-text job description."""
+    """Plain-text job description. ``None`` while ``description_cleared``."""
+    description_cleared: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    """The description was dropped to save space (``app.services.job_descriptions``); it is
+    fetched back from the job repository by ``feed_posting_id`` when something needs it."""
     interview_steps: Mapped[list[dict] | None] = mapped_column(JSON)
     """Interview rounds the description states, extracted by the LLM pipeline of
     ``pica_jobparse.enrich.extract_interview_steps`` (by the scraper for feed jobs):
