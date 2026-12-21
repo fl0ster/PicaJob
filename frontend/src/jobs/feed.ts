@@ -103,15 +103,13 @@ export function repositoryDown(feed: FeedStatus | null): boolean {
   return state === 'none' || state === 'down'
 }
 
-/** The feed problems worth telling the user about (empty when all is well). No repository at
- * all is not one: the repository chip and the empty job list say so. */
+/** The feed problems worth telling the user about (empty when all is well). A repository that
+ * is missing or cannot be reached is not one: the add-job pill shows a warning icon for it, and
+ * its popup the details (a sync failing meanwhile is the same problem). */
 export function feedIssues(feed: FeedStatus): string[] {
-  const scraper = feed.managed ? 'The managed job repository' : 'The job repository'
   const out: string[] = []
-  if (!feed.configured) return out
-  if (!feed.reachable) {
-    out.push(`${scraper} can't be reached, so no new jobs arrive until it's back.`)
-  } else if (feed.last_sync_error) {
+  if (!feed.configured || !feed.reachable) return out
+  if (feed.last_sync_error) {
     out.push(`The last sync failed: ${feed.last_sync_error}`)
   }
   if (feed.truncated.length > 0) {
