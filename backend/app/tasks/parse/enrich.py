@@ -33,6 +33,7 @@ from app.config import Settings, get_settings
 from app.db import session_factory
 from app.integrations.scraper import ScraperClient, ScraperError, ScraperUnavailable
 from app.models import Application, JobParseResult
+from app.queue import offer_meta
 from app.services.applications import FINAL_STATUSES, plan_parsed_rounds
 from app.tasks.interview_prep import enqueue_upcoming_prep
 from app.tasks.parse.parse import store_interview_steps, store_technologies
@@ -133,7 +134,7 @@ def enqueue_enrichment(queue: Queue, settings: Settings | None, parsed: JobParse
             job_timeout=ENRICH_TIMEOUT,
             result_ttl=settings.job_result_ttl,
             failure_ttl=settings.job_result_ttl,
-            meta={"job_parse_result_id": parsed.id, "job_id": parsed.job_id},
+            meta={"job_parse_result_id": parsed.id, "job_id": parsed.job_id, **offer_meta(parsed)},
             description=f"enrich job {parsed.job_id}",
         )
     except Exception:

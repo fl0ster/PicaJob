@@ -9,7 +9,7 @@ from rq.job import Job
 from app.api.routes.cv import reconcile_cv
 from app.models import Job as Job_
 from app.models import PendingJobParseRun, WorkHistoryEntry
-from app.queue import CANCELLED, feed_queue_for
+from app.queue import CANCELLED, feed_queue_for, offer_meta
 from app.tasks.ingest import ingest_postings
 from app.tasks.parse.parse import enqueue_parse_jobs
 from app.tasks.work_history.prefill import enqueue_prefill
@@ -151,3 +151,11 @@ def test_a_cancelled_cv_shows_as_failed(client, fake_queue):
     reconcile_cv(SimpleNamespace(commit=lambda: None), fake_queue, cv)
 
     assert (cv.status, cv.error) == ("failed", CANCELLED)
+
+
+def test_offer_meta_names_the_offer_and_leaves_out_what_is_unknown():
+    acme = SimpleNamespace(name="Acme")
+    assert offer_meta(SimpleNamespace(title="Data Engineer", company=acme)) == {"title": "Data Engineer", "company": "Acme"}
+    assert offer_meta(SimpleNamespace(title="Data Engineer", company=None)) == {"title": "Data Engineer"}
+    assert offer_meta(SimpleNamespace(title=None, company=SimpleNamespace(name=""))) == {}
+    assert offer_meta(None) == {}
