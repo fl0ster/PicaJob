@@ -47,6 +47,14 @@ export function kindAbout(job: QueueJob): string {
   return KINDS[job.kind]?.about ?? job.description
 }
 
+/** The tasks that score a job offer against the candidate profile (the first time or again). */
+const SCORING = new Set(['evaluate_parse_results', 'evaluate_feed_job', 'rescore_parse_results'])
+
+/** Whether a queue job scores one job offer: only those ride the top bar's ticker (`JobTicker`). */
+export function isScoring(job: QueueJob): boolean {
+  return SCORING.has(job.kind) && jobTitle(job) !== null
+}
+
 /** The job offer a queue job works on (scoring, CVs, interview prep, ... carry it), if any. */
 export function jobTitle(job: QueueJob): string | null {
   return typeof job.meta.title === 'string' && job.meta.title ? job.meta.title : null
