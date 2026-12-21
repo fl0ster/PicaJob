@@ -232,22 +232,26 @@ def test_a_newly_selected_category_backfills(task_engine, scraper):
         assert s.scalar(select(models.JobParseResult).where(models.JobParseResult.feed_posting_id == design.id))
 
 
-def test_a_known_link_under_tracking_parameters_is_a_duplicate(task_engine, scraper):
-    scraper.add_posting(link="https://skillshot.example/jobs/1?id=7")
+def test_links_are_stored_normalized_and_tracked_variants_are_duplicates(task_engine, scraper):
+    scraper.add_posting(link="https://skillshot.example/jobs/1?utm_source=x&id=7")
     ingest.ingest_postings(scraper)
-    scraper.add_posting(link="http://www.Skillshot.example/jobs/1/?utm_source=x&id=7#apply")
+    scraper.add_posting(link="https://Skillshot.example/jobs/1?id=7&fbclid=y#apply")
     scraper.add_posting(link="https://skillshot.example/jobs/1?id=8")  # another offer
     result = ingest.ingest_postings(scraper)
     assert (result["new"], result["duplicates"]) == (1, 1)
-    assert _count(task_engine, models.Job) == 2
+    with _session(task_engine) as s:
+        assert sorted(s.scalars(select(models.Job.link))) == [
+            "https://skillshot.example/jobs/1?id=7",
+            "https://skillshot.example/jobs/1?id=8",
+        ]
 
 
-def test_a_job_stored_before_link_key_is_matched_by_its_exact_link(task_engine, scraper):
-    scraper.add_posting(link="https://skillshot.example/jobs/1")
+def test_a_job_stored_before_normalizing_is_matched_by_its_raw_link(task_engine, scraper):
+    raw = "https://skillshot.example/jobs/1?utm_source=x"
+    scraper.add_posting(link=raw)
     ingest.ingest_postings(scraper)
-    with _session(task_engine) as s:  # as migration 0024 leaves the jobs it found
-        s.execute(update(models.Job).values(link_key=None))
+    with _session(task_engine) as s:  # as stored before links were normalized
+        s.execute(update(models.Job).values(link=raw))
         s.commit()
-    scraper.add_posting(link="https://skillshot.example/jobs/1")
-    result = ingest.ingest_postings(scraper)
-    assert (result["new"], result["duplicates"]) == (0, 1)
+    scraper.add_posting(link=raw)
+    assert ingest.ingest_postings(scraper)["duplicates"] == 1

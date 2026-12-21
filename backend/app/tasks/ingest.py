@@ -14,8 +14,8 @@
    newly selected category or source backfills on its own. Each posting whose link is new
    becomes a ``Job`` and a ``JobParseResult`` (already parsed, company resolved, enrichment
    included when the scraper has it); the page and the advanced cursor are committed together.
-   Links are compared normalized (``app.services.links.link_key``), so tracking parameters,
-   ``www.``, a trailing slash and the like do not make a known job new.
+   Links are stored and compared normalized (``app.services.links.normalize_link``), so
+   tracking parameters, a fragment and the like do not make a known job new.
 4. The new jobs are queued for evaluation **newest first** on the low-priority feed queue
    (``app.queue.feed_queue_for``): after a long absence the freshest postings get scored
    before the backlog, and none of it holds up other tasks.
@@ -43,7 +43,7 @@ from app.integrations.scraper.models import Posting
 from app.models import FeedState, Job, JobParseResult, ScrapeRun, ScrapeSource
 from app.services.companies import upsert_feed_company
 from app.services.job_categories import selected_categories
-from app.services.links import link_key
+from app.services.links import normalize_link
 from app.services.sources import subscribed_sources, sync_sources
 
 log = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ def check_origin(session: Session, scraper_url: str) -> bool:
 def _store(session: Session, posting: Posting, source: ScrapeSource, run: ScrapeRun) -> JobParseResult:
     # Company first: its lookup autoflushes, which must not meet a half-built job.
     company = upsert_feed_company(session, posting.company) if posting.company else None
-    job = Job(link=posting.link, source=source, html=posting.html, scrape_run=run)
+    job = Job(link=normalize_link(posting.link), source=source, html=posting.html, scrape_run=run)
     enrichment = posting.enrichment
     result = JobParseResult(
         job=job,
@@ -112,21 +112,17 @@ def ingest_source(
             sources=[source.key],
             include_html=settings.feed_include_html,
         )
-        keys = {p.link: link_key(p.link) for p in page.items}
-        known: set[str] = set()
-        if keys:  # by key, or by exact link for jobs stored before link_key (it is NULL there)
-            rows = session.execute(
-                select(Job.link, Job.link_key).where(Job.link_key.in_(set(keys.values())) | Job.link.in_(keys))
-            )
-            for link, key in rows:
-                known.update(k for k in (link, key) if k is not None)
+        links = {p.link: normalize_link(p.link) for p in page.items}
+        # The raw links too: jobs stored before links were normalized keep theirs as they were.
+        candidates = {*links, *links.values()}
+        known = set(session.scalars(select(Job.link).where(Job.link.in_(candidates)))) if candidates else set()
         for posting in page.items:
             read += 1
-            key = keys[posting.link]
-            if posting.link in known or key in known:
+            link = links[posting.link]
+            if link in known or posting.link in known:
                 duplicates += 1
                 continue
-            known.add(key)
+            known.add(link)
             new.append((posting.first_seen_at, _store(session, posting, source, run)))
         now = datetime.now(UTC)
         if page.truncated:
@@ -169,7 +165,7 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
         {
             "scrape_run_id": <id of the ScrapeRun row>,
             "sources": {"<key>": {"read": .., "new": .., "duplicates": ..}, ...},
-            "count": <postings read>, "new": <jobs created>, "duplicates": <links already known, normalized>,
+            "count": <postings read>, "new": <jobs created>, "duplicates": <links already known>,
             "reset": <the feed origin changed>,
             "categories": [<role categories read>],
             "skipped": <why nothing was read, e.g. no categories selected; else absent>,

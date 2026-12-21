@@ -24,7 +24,7 @@ def test_add_manual_job_validates(client):
     assert first.status_code == 201
     dup = client.post("/api/jobs/manual", json={"title": "B", "link": "https://x.io/1"})
     assert dup.status_code == 409
-    tracked = client.post("/api/jobs/manual", json={"title": "B", "link": "https://www.x.io/1/?utm_source=a"})
+    tracked = client.post("/api/jobs/manual", json={"title": "B", "link": "https://X.io/1?utm_source=a#top"})
     assert tracked.status_code == 409
 
 
