@@ -207,6 +207,11 @@ def test_0024_keeps_the_repository_an_install_already_synced_from(tmp_path):
         assert conn.exec_driver_sql("SELECT tenant_id, url, token FROM job_repository_settings").all() == [
             ("default", "https://repo.example.com", None)
         ]
+        # The origin too, or the first sync would take the same address for a feed move.
+        assert conn.exec_driver_sql("SELECT tenant_id, value FROM feed_state WHERE stream = 'origin'").all() == [
+            ("default", "https://repo.example.com"),
+            ("fresh", ""),
+        ]
 
     with engine.begin() as conn:
         config.attributes["connection"] = conn

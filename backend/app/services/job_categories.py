@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -140,9 +141,31 @@ def _question(entry: CatalogueEntry) -> dict[str, Any]:
     }
 
 
+_PLAIN_KEY = re.compile(r"[a-z0-9_]{1,64}")
+
+
+def question_names(catalogue: list[CatalogueEntry]) -> dict[str, str]:
+    """The Jev question name of each category key: the key itself when it is a plain
+    ``snake_case`` word (as this project's repositories use), else ``category_<n>``, so a key
+    from another repository (spaces, slashes, any length) cannot break the decision call."""
+    taken = {e.key for e in catalogue if _PLAIN_KEY.fullmatch(e.key)}
+    names: dict[str, str] = {}
+    for i, entry in enumerate(catalogue):
+        if entry.key in taken:
+            names[entry.key] = entry.key
+        else:
+            name = f"category_{i}"
+            while name in taken:
+                name += "_"
+            taken.add(name)
+            names[entry.key] = name
+    return names
+
+
 def questions(catalogue: list[CatalogueEntry]) -> dict[str, dict[str, Any]]:
-    """One ``noul`` question per category, named by its key."""
-    return {entry.key: _question(entry) for entry in catalogue}
+    """One ``noul`` question per category, named as ``question_names`` says."""
+    names = question_names(catalogue)
+    return {names[entry.key]: _question(entry) for entry in catalogue}
 
 
 def scores_key(history_id: str, preferences: dict[str, Any], catalogue: list[CatalogueEntry]) -> str:
@@ -187,7 +210,8 @@ def category_scores(session: Session, service: OpenRouterService | None, catalog
         state["candidate_profile"] = profile.content
     try:
         decision = service.decide(state=state, questions=questions(catalogue), call=llm_calls.JOB_CATEGORY_FIT)
-        scores = {entry.key: round(decision.noul(entry.key), 4) for entry in catalogue}
+        names = question_names(catalogue)
+        scores = {entry.key: round(decision.noul(names[entry.key]), 4) for entry in catalogue}
     except OpenRouterError as exc:
         log.warning("Scoring the job categories failed: %s", exc)
         return CategoryScores(scores=None, has_work_history=True, error=str(exc) or type(exc).__name__)

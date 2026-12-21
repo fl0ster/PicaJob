@@ -321,3 +321,29 @@ def test_an_address_stored_with_a_trailing_slash_still_gets_the_servers_token(ta
         s.commit()
         conn = connection(s)
     assert (conn.url, conn.token) == ("https://repo.example.com", "server-secret")
+
+
+def test_an_origin_stored_as_written_is_not_a_feed_move(task_engine, scraper):
+    """Before addresses were normalized the origin kept JOB_REPOSITORY_URL as written."""
+    scraper.add_posting()
+    ingest.ingest_postings(scraper)
+    with _session(task_engine) as s:
+        s.get(models.FeedState, ("default", models.FeedState.ORIGIN)).value = " http://scraper:8100/ "
+        s.commit()
+
+    result = ingest.ingest_postings(scraper)
+
+    assert result["reset"] is False
+    with _session(task_engine) as s:
+        assert s.scalar(select(models.JobParseResult.feed_posting_id)) is not None
+        assert s.get(models.FeedState, ("default", models.FeedState.ORIGIN)).value == "http://scraper:8100"
+
+
+def test_a_repository_offering_none_of_the_selected_categories_says_so(task_engine, scraper):
+    _select(task_engine, ["astronaut"])
+    scraper.catalogue = [("other", "Other")]
+
+    result = ingest.ingest_postings(scraper)
+
+    assert result["skipped"] == "the job repository offers none of the selected job categories"
+    assert not [c for c in scraper.calls if c[0] == "postings_by_category"]

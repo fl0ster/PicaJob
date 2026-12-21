@@ -66,7 +66,9 @@ def check_origin(session: Session, scraper_url: str) -> bool:
     reset every cursor and posting id (they belong to the previous scraper). Returns whether
     a reset happened. Not committed."""
     origin = _state(session, FeedState.ORIGIN)
-    reset = origin.value is not None and origin.value != scraper_url
+    # Compared normalized: an origin stored as written (trailing slash, blanks) is the same feed.
+    known = (origin.value or "").strip().rstrip("/") or None
+    reset = known is not None and known != scraper_url.strip().rstrip("/")
     if reset:
         log.warning("Job feed moved from %s to %s: resetting cursors and posting ids", origin.value, scraper_url)
         session.execute(update(FeedState).where(FeedState.stream != FeedState.ORIGIN).values(cursor=0, truncated_at=None))
@@ -207,7 +209,11 @@ def ingest_postings(client: ScraperClient | None = None) -> dict[str, Any]:
                 categories = [c.key for c in offered if c.key in wanted]
             summary["categories"] = categories
             if not categories:
-                summary["skipped"] = "no job categories selected"
+                summary["skipped"] = (
+                    "the job repository offers none of the selected job categories"
+                    if summary.get("unknown_categories")
+                    else "no job categories selected"
+                )
             for source in subscribed_sources(session) if categories else []:
                 counts = summary["sources"].setdefault(source.key, {"read": 0, "new": 0, "duplicates": 0})
                 for category in categories:

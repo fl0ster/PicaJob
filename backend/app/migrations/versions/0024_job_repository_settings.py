@@ -41,10 +41,13 @@ def upgrade() -> None:
     # same address in JOB_REPOSITORY_URL (it is never sent to another one).
     # Normalized as the app stores addresses (no blanks, no trailing slash): the origin kept
     # JOB_REPOSITORY_URL as written, and the server's token goes only to that same address.
+    # The origin itself too: the feed sync now compares it with the normalized address, and a
+    # mismatch would read as a move (every cursor and feed posting id reset).
+    op.execute("UPDATE feed_state SET value = RTRIM(TRIM(value), '/') WHERE stream = 'origin' AND value IS NOT NULL")
     op.execute(
         "INSERT INTO job_repository_settings (tenant_id, url, updated_at)"
-        " SELECT tenant_id, RTRIM(TRIM(value), '/'), CURRENT_TIMESTAMP FROM feed_state"
-        " WHERE stream = 'origin' AND value IS NOT NULL AND RTRIM(TRIM(value), '/') <> ''"
+        " SELECT tenant_id, value, CURRENT_TIMESTAMP FROM feed_state"
+        " WHERE stream = 'origin' AND value IS NOT NULL AND value <> ''"
     )
 
 

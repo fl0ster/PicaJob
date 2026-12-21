@@ -194,3 +194,15 @@ def test_skipping_saves_an_empty_selection(client, fake_queue):
 
 def test_unknown_categories_are_rejected(client):
     assert client.put(BASE, json={"selected": ["astronaut"]}).status_code == 422
+
+
+def test_keys_that_are_not_plain_words_get_safe_question_names(client, scraper):
+    scraper.catalogue = [("engineering", "Engineering"), ("UX / UI", "Design"), ("", "Blank")]
+    seen = []
+    _mock_jev(seen, scores={"engineering": 0.9, "category_1": 0.7})
+    _add_entry(client)
+
+    body = client.get(BASE).json()
+
+    assert set(seen[0]["questions"]) == {"engineering", "category_1", "category_2"}
+    assert {c["key"]: c["score"] for c in body["categories"]} == {"engineering": 0.9, "UX / UI": 0.7, "": 0.05}
