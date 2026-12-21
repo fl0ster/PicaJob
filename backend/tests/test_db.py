@@ -239,3 +239,41 @@ def test_a_pre_squash_0012_database_is_bridged(tmp_path):
 
     init_db(engine)
     assert_matches_models(engine)
+
+
+def test_timestamps_come_back_in_utc_stored_as_before(db_session):
+    """``UtcDateTime``: SQLite keeps no offset, so values come back tagged UTC (the API sends
+    them with ``+00:00``, not as a bare time the browser reads as local). The stored text is
+    what plain ``DateTime`` wrote, so existing databases need no migration."""
+    from datetime import UTC, datetime, timedelta, timezone
+
+    from sqlalchemy import text
+
+    from app.services.gmail_monitor import get_monitor_settings
+
+    warsaw = timezone(timedelta(hours=1))
+    row = get_monitor_settings(db_session)
+    row.next_run_at = datetime(2026, 1, 1, 11, 0, tzinfo=warsaw)  # converted to UTC
+    row.last_run_at = datetime(2026, 1, 1, 10, 0)  # naive: taken to be UTC
+    db_session.commit()
+
+    stored = db_session.execute(text("SELECT next_run_at, last_run_at FROM gmail_monitor_settings")).one()
+    assert tuple(stored) == ("2026-01-01 10:00:00.000000", "2026-01-01 10:00:00.000000")
+    db_session.expire_all()
+    row = get_monitor_settings(db_session)
+    assert row.next_run_at == row.last_run_at == datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
+    assert row.next_run_at.tzinfo is UTC
+
+
+def test_autogenerate_writes_utc_timestamps_as_plain_datetime(tmp_path):
+    """New migrations must not import the app's ``UtcDateTime``: they get the stored type."""
+    from alembic.autogenerate import produce_migrations, render_python_code
+
+    from app.db import render_item
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'empty.db'}")
+    with engine.connect() as conn:
+        ops = produce_migrations(MigrationContext.configure(conn), Base.metadata)
+    code = render_python_code(ops.upgrade_ops, render_item=render_item)
+    assert "sa.Column('next_run_at', sa.DateTime(timezone=True)" in code
+    assert "UtcDateTime" not in code

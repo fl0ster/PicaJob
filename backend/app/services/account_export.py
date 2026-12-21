@@ -37,7 +37,21 @@ from pathlib import Path
 from typing import IO, Any
 
 from alembic.script import ScriptDirectory
-from sqlalchemy import Boolean, Date, DateTime, Float, Integer, String, delete, func, or_, select, text, update
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    Integer,
+    String,
+    TypeDecorator,
+    delete,
+    func,
+    or_,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -483,6 +497,8 @@ def _coerce(column: Any, value: Any) -> Any:
     if value is None:
         return None
     kind = column.type
+    if isinstance(kind, TypeDecorator):  # UtcDateTime: checked as the type it stores
+        kind = kind.impl_instance
     if isinstance(kind, DateTime):
         return datetime.fromisoformat(value)
     if isinstance(kind, Date):

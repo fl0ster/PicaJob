@@ -45,12 +45,6 @@ TRUNCATION_NOTICE = timedelta(days=7)
 JobStatus = Literal["queued", "started", "deferred", "finished", "failed", "stopped", "scheduled", "canceled"]
 
 
-def _utc(value: datetime | None) -> datetime | None:
-    if value is not None and value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value
-
-
 class Truncated(BaseModel):
     source: str
     at: datetime
@@ -119,7 +113,7 @@ def _status(session: Session, settings: Settings, scraper: ScraperClient | None)
     for row in session.scalars(
         select(FeedState).where(FeedState.stream.like(f"{FeedState.POSTINGS_PREFIX}%"), FeedState.truncated_at.is_not(None))
     ):
-        at, source = _utc(row.truncated_at), FeedState.source_of(row.stream)
+        at, source = row.truncated_at, FeedState.source_of(row.stream)
         if at >= since and (source not in missed or at > missed[source]):
             missed[source] = at
     truncated = [Truncated(source=source, at=at) for source, at in sorted(missed.items())]
@@ -131,7 +125,7 @@ def _status(session: Session, settings: Settings, scraper: ScraperClient | None)
         has_token=bool(conn.token),
         managed=bool(conn.token),
         reachable=False,
-        last_sync_at=_utc(origin.last_sync_at) if origin else None,
+        last_sync_at=origin.last_sync_at if origin else None,
         last_sync_error=origin.last_error if origin else None,
         truncated=truncated,
     )

@@ -8,7 +8,6 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Date,
-    DateTime,
     Float,
     ForeignKey,
     ForeignKeyConstraint,
@@ -21,7 +20,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
-from app.db import Base
+from app.db import Base, UtcDateTime
 from app.tenancy import TenantMixin, current_tenant
 
 
@@ -42,7 +41,7 @@ class Tenant(Base):
     __tablename__ = "tenants"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 
 class User(Base):
@@ -57,8 +56,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(256))
     """``scrypt$n$r$p$<salt hex>$<hash hex>``."""
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), unique=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    onboarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    onboarded_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     """When the first-run setup wizard was finished; until then the app opens on the wizard."""
     llm_allowance_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     """Cap this user's OpenRouter spend per calendar month (UTC) at ``llm_allowance_usd``
@@ -76,8 +75,8 @@ class UserSession(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
 
     user: Mapped[User] = relationship()
 
@@ -111,16 +110,16 @@ class ScrapeSource(TenantMixin, Base):
     health: Mapped[str] = mapped_column(String(16), default=HEALTH_UNKNOWN)
     """As reported by the scraper: ``unknown`` / ``healthy`` / ``degraded`` / ``failing`` /
     ``broken``."""
-    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_run_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    last_success_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     last_error: Mapped[str | None] = mapped_column(Text)
     last_scraped_count: Mapped[int | None] = mapped_column(Integer)
     last_new_count: Mapped[int | None] = mapped_column(Integer)
     interval_seconds: Mapped[int | None] = mapped_column(Integer)
     """How often the scraper scrapes the source."""
-    next_scrape_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    next_scrape_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
     jobs: Mapped[list[Job]] = relationship(back_populates="source")
 
@@ -153,8 +152,8 @@ class FeedState(TenantMixin, Base):
     """The scraper URL, on the ``origin`` row."""
     last_error: Mapped[str | None] = mapped_column(Text)
     """Error of the last sync (``None`` when it succeeded); kept on the ``origin`` row."""
-    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    truncated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_sync_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    truncated_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     """Last sync at which the feed said this cursor had missed pruned postings."""
 
 
@@ -170,8 +169,8 @@ class ScrapeRun(TenantMixin, Base):
     """Source the run was limited to; ``None`` means every enabled source."""
     status: Mapped[str] = mapped_column(String(16), default="running")
     """``running`` -> ``finished`` (some sources may still have failed) or ``failed``."""
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     scraped_count: Mapped[int] = mapped_column(Integer, default=0)
     """Total listings returned by the scrapers."""
     new_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -224,8 +223,8 @@ class PendingJobParseRun(TenantMixin, Base):
     rq_job_id: Mapped[str | None] = mapped_column(String(64), index=True)
     status: Mapped[str] = mapped_column(String(16), default=STATUS_NOT_STARTED, index=True)
     """``NOT_STARTED`` -> ``COMPLETED`` (or ``FAILED`` when the parser raised)."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    parsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    parsed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     """When the parse task finished (``None`` while ``NOT_STARTED``)."""
     error: Mapped[str | None] = mapped_column(Text)
 
@@ -281,7 +280,7 @@ class JobParseResult(TenantMixin, Base):
     from the scraper source's ``parse_work_mode`` hook or else
     ``pica_jobparse.text.work_mode.work_mode_from_text(description)``. ``None`` when the page
     does not say."""
-    parsed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    parsed_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
     job: Mapped[Job] = relationship()
     company: Mapped[Company | None] = relationship(
@@ -312,8 +311,8 @@ class Company(TenantMixin, Base):
     """One of ``TAGS`` set by hand, or ``None``; shown next to the company's jobs too."""
     filtered_out: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     """Set by hand: the company's jobs are kept out of the jobs inbox ("To decide")."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
     parse_results: Mapped[list[JobParseResult]] = relationship(
         primaryjoin="and_(Company.tenant_id == JobParseResult.tenant_id, Company.id == foreign(JobParseResult.company_id))",
@@ -375,8 +374,8 @@ class WorkHistoryEntry(TenantMixin, Base):
     prefill_state: Mapped[str | None] = mapped_column(String(16))
     """Progress of filling the entry in from its application with the LLM: ``PREFILL_QUEUED``,
     ``PREFILL_DONE`` or ``PREFILL_FAILED``; ``None`` for entries added by hand."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
     PREFILL_QUEUED = "queued"
     PREFILL_DONE = "done"
@@ -456,9 +455,9 @@ class WorkJournalEntry(TenantMixin, Base):
     logged_on: Mapped[date] = mapped_column(Date, index=True, default=date.today)
     """The day the work happened (defaults to the day it was logged; may be backfilled)."""
     body: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     """When the note was logged; the "last entry" of a position is the latest of these."""
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
     role: Mapped[WorkHistoryEntry] = relationship(back_populates="journal_entries")
 
@@ -479,7 +478,7 @@ class WorkJournalMonth(TenantMixin, Base):
     tech: Mapped[list[str]] = mapped_column(JSON, default=list)
     source_hash: Mapped[str] = mapped_column(String(64))
     """Hash of the notes the summary was built from (see ``app.services.work_journal``)."""
-    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    generated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
     role: Mapped[WorkHistoryEntry] = relationship(back_populates="journal_months")
 
@@ -494,8 +493,8 @@ class CandidateProfile(TenantMixin, Base):
     content: Mapped[str] = mapped_column(Text, default="")
     work_history_id: Mapped[str | None] = mapped_column(String(256))
     """Opaque reference to the work history this profile was built from (free string for now)."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
 
 class OpenRouterUsage(TenantMixin, Base):
@@ -516,7 +515,7 @@ class OpenRouterUsage(TenantMixin, Base):
     STATUS_FAILED = "failed"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    hour: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    hour: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
     """Start of the UTC hour the calls were made in."""
     source: Mapped[str] = mapped_column(String(128))
     """Who made the calls, e.g. ``api.openrouter.chat`` or ``tasks.parse``."""
@@ -576,7 +575,7 @@ class JobEvaluation(TenantMixin, Base):
     explanation: Mapped[str | None] = mapped_column(Text)
     """Short LLM-written reason for the score (matching and missing experience), generated on
     request (``POST /api/jobs/{job_id}/explanation``) and kept with this (job, profile) pair."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
     job_parse_result: Mapped[JobParseResult] = relationship()
     candidate_profile: Mapped[CandidateProfile] = relationship()
@@ -602,7 +601,7 @@ class JobDecision(TenantMixin, Base):
         nullable=False,
     )
     decision: Mapped[str] = mapped_column(String(16), nullable=False)
-    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    decided_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
 
 class JobEvaluationFailure(TenantMixin, Base):
@@ -625,8 +624,8 @@ class JobEvaluationFailure(TenantMixin, Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     """How many times the pair has failed so far."""
     last_error: Mapped[str | None] = mapped_column(Text)
-    last_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    last_attempt_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    next_attempt_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
     """The pair is not selected for evaluation before this time."""
 
 
@@ -663,8 +662,8 @@ class CandidateDetails(TenantMixin, Base):
     """Profile picture as a ``data:image/...;base64,`` URL (scaled down in the browser); blank = none."""
     languages: Mapped[list[dict]] = mapped_column(JSON, default=list)
     """``[{"language": "English", "level": "Advanced (C1)"}, ...]``."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
 
 class CVSettings(TenantMixin, Base):
@@ -693,7 +692,7 @@ class CVSettings(TenantMixin, Base):
     photo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     """Whether CVs print the profile picture (``CandidateDetails.photo``) in their header, unless
     an application's CV edits say otherwise (``Application.cv_overrides["photo"]``)."""
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
 
 class JobCategorySettings(TenantMixin, Base):
@@ -719,7 +718,7 @@ class JobCategorySettings(TenantMixin, Base):
     cannot be reached."""
     catalogue_origin: Mapped[str | None] = mapped_column(Text)
     """The job repository URL ``catalogue`` came from; another URL = not this repository's."""
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
 
 class JobRepositorySettings(TenantMixin, Base):
@@ -737,7 +736,7 @@ class JobRepositorySettings(TenantMixin, Base):
     """Its read token; ``""`` = none; ``None`` = none saved, so the server's
     ``JOB_REPOSITORY_TOKEN`` applies only if ``url`` is the server's ``JOB_REPOSITORY_URL``
     (``app.services.job_repository.token_for``)."""
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
 
 class GeneratedCV(TenantMixin, Base):
@@ -760,9 +759,9 @@ class GeneratedCV(TenantMixin, Base):
     status: Mapped[str] = mapped_column(String(16), default=STATUS_QUEUED, index=True)
     """``queued`` -> ``running`` -> ``finished`` or ``failed``."""
     error: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     headline_role: Mapped[str | None] = mapped_column(String(256))
     """Job title printed under the candidate's name."""
     core_technologies: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -823,7 +822,7 @@ class ApplicationStatus(TenantMixin, Base):
     next_key: Mapped[str | None] = mapped_column(String(64))
     """``key`` of the state an application usually moves to from this one (one click in
     the UI); ``None`` when there is no default next state."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 
 class Application(TenantMixin, Base):
@@ -873,8 +872,8 @@ class Application(TenantMixin, Base):
     (the result fields are set once ``done``); ``None``: never assessed."""
     bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     """The user bookmarked this application: the menu links to it."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
     job_parse_result: Mapped[JobParseResult] = relationship()
     job_evaluation: Mapped[JobEvaluation | None] = relationship()
@@ -960,7 +959,7 @@ class ApplicationEvent(TenantMixin, Base):
     title: Mapped[str] = mapped_column(String(128), default="")
     """Kind of interview round ("Culture match", "Technical", ...)."""
     duration_minutes: Mapped[int | None] = mapped_column(Integer)
-    occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=_default_occurred_at)
+    occurred_at: Mapped[datetime | None] = mapped_column(UtcDateTime, default=_default_occurred_at)
     """When the state was reached (defaults to when it was recorded; editable). For a planned
     round the optional scheduled time; always set on held events."""
     source: Mapped[str] = mapped_column(String(16), default="manual", server_default="manual")
@@ -983,7 +982,7 @@ class ApplicationEvent(TenantMixin, Base):
     ``#/employment/<work_history id>/<journal entry id>``. ``None``: never made."""
     bookmarked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     """The user bookmarked this interview round: the menu links to its Prepare view."""
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
     SOURCE_MANUAL = "manual"
     SOURCE_GMAIL = "gmail"
@@ -1025,15 +1024,15 @@ class GmailMonitorSettings(TenantMixin, Base):
     """Only unread mails received within this many days are checked."""
     threshold: Mapped[float] = mapped_column(Float, default=DEFAULT_THRESHOLD)
     """Minimum probability (0-1) that a mail is a rejection before it is acted on."""
-    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_run_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     """When the scheduler runs the check next; ``None`` means as soon as possible."""
-    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_run_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     last_status: Mapped[str | None] = mapped_column(String(16))
     """``ok`` or ``failed``."""
     last_error: Mapped[str | None] = mapped_column(Text)
     last_summary: Mapped[dict | None] = mapped_column(JSON)
     """Counts of the last run: ``{"checked": n, "applied": n, ...}``."""
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow, onupdate=utcnow)
 
 
 class GmailProcessedMail(TenantMixin, Base):
@@ -1064,7 +1063,7 @@ class GmailProcessedMail(TenantMixin, Base):
     thread_id: Mapped[str | None] = mapped_column(String(128))
     subject: Mapped[str] = mapped_column(String(1024), default="")
     sender: Mapped[str] = mapped_column(String(512), default="")
-    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     outcome: Mapped[str] = mapped_column(String(32), index=True)
     probability: Mapped[float | None] = mapped_column(Float)
     """Probability that the mail is a rejection (Jev ``is_rejection``)."""
@@ -1072,7 +1071,7 @@ class GmailProcessedMail(TenantMixin, Base):
     role: Mapped[str | None] = mapped_column(String(512))
     application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id", ondelete="SET NULL"), index=True)
     error: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 
 class GmailInterviewMail(TenantMixin, Base):
@@ -1106,7 +1105,7 @@ class GmailInterviewMail(TenantMixin, Base):
     thread_id: Mapped[str | None] = mapped_column(String(128))
     subject: Mapped[str] = mapped_column(String(1024), default="")
     sender: Mapped[str] = mapped_column(String(512), default="")
-    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     outcome: Mapped[str] = mapped_column(String(32), index=True)
     present_probability: Mapped[float | None] = mapped_column(Float)
     """Jev: probability that the mail describes the interview process."""
@@ -1118,4 +1117,4 @@ class GmailInterviewMail(TenantMixin, Base):
     role: Mapped[str | None] = mapped_column(String(512))
     application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id", ondelete="SET NULL"), index=True)
     error: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)

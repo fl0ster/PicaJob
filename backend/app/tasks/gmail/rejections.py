@@ -46,7 +46,6 @@ from app.models import (
     GmailProcessedMail,
     JobParseResult,
 )
-from app.scheduler.common import aware
 from app.services.applications import (
     APPLIED_STATUS,
     REJECTED_STATUS,
@@ -423,7 +422,7 @@ def _rejection_time(application: Application, message: GmailMessage) -> datetime
     rejection has to become the current state."""
     when = message.received_at or datetime.now(UTC)
     current = application.current_event
-    latest = aware(current.occurred_at) if current is not None else None
+    latest = current.occurred_at if current is not None else None
     return max(when, latest) if latest is not None else when
 
 

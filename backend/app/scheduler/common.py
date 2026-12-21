@@ -33,10 +33,3 @@ def free_job_id(job: Job | None) -> None:
     """Delete a finished job so its fixed id can be reused; its outcome lives in the DB."""
     if job is not None:
         job.delete()
-
-
-def aware(value: datetime | None) -> datetime | None:
-    """SQLite drops the tzinfo of ``DateTime(timezone=True)``; the stored values are UTC."""
-    if value is not None and value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value
