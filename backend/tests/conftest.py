@@ -49,16 +49,6 @@ def no_model_overrides(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def upload_root(tmp_path):
-    return tmp_path / "uploads"
-
-
-@pytest.fixture
-def jobs_root(tmp_path):
-    return tmp_path / "jobs"
-
-
-@pytest.fixture
 def cv_root(tmp_path):
     return tmp_path / "cv"
 
@@ -137,10 +127,8 @@ def scraper() -> FakeScraper:
 
 
 @pytest.fixture
-def client(upload_root, jobs_root, cv_root, cv_import_root, fake_queue, engine, scraper):
+def client(cv_root, cv_import_root, fake_queue, engine, scraper):
     settings = Settings(
-        latex_upload_root=upload_root,
-        latex_jobs_root=jobs_root,
         cv_root=cv_root,
         cv_import_upload_root=cv_import_root,
         cors_origins=[],

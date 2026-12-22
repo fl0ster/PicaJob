@@ -1,13 +1,19 @@
 """Compile a finished ``.tex`` document into a PDF.
 
-The function runs inside the RQ worker process, never in the web server.
+Only the CV generation (``app.tasks.cv.generate``) calls it, inside the RQ worker, on a
+document filled in from one of the shipped themes. Nothing compiles a ``.tex`` a user uploads.
+The compiler still runs locked down (no shell escape, no files outside its folders, a cap on
+the size of what it writes), in case escaped content ever makes a document misbehave.
 """
 
 from __future__ import annotations
 
 import os
+import resource
 import shutil
+import signal
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -23,8 +29,24 @@ class LatexCompileError(RuntimeError):
 def _log_tail(log_file: Path) -> str:
     if not log_file.is_file():
         return ""
-    text = log_file.read_text(encoding="utf-8", errors="replace")
-    return text[-LOG_TAIL_CHARS:]
+    with log_file.open("rb") as f:
+        return _tail(f)
+
+
+def _tail(f) -> str:
+    """The last ``LOG_TAIL_CHARS`` of an open binary file, without reading the rest."""
+    f.seek(0, os.SEEK_END)
+    f.seek(max(0, f.tell() - LOG_TAIL_CHARS * 4))
+    return f.read().decode("utf-8", errors="replace")[-LOG_TAIL_CHARS:]
+
+
+def _limit_file_size(max_bytes: int):
+    """``preexec_fn`` capping every file the compiler writes at ``max_bytes`` (``SIGXFSZ``)."""
+
+    def apply() -> None:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (max_bytes, max_bytes))
+
+    return apply
 
 
 def compile_latex(
@@ -38,8 +60,8 @@ def compile_latex(
     """Compile ``tex_path`` and return where the PDF landed.
 
     Returns ``{"pdf": <abs path>, "log": <abs path>, "log_tail": str, "passes": int}``.
-    Raises :class:`LatexCompileError` (with the log tail in the message) on failure so
-    RQ marks the job as failed and the API can surface the reason.
+    Raises :class:`LatexCompileError` (with the log tail in the message) on failure so the CV
+    generation can surface the reason.
     """
     settings = get_settings()
     passes = passes or settings.latex_passes
@@ -64,7 +86,7 @@ def compile_latex(
         binary,
         "-interaction=nonstopmode",
         "-halt-on-error",
-        "-no-shell-escape",  # uploaded documents are untrusted
+        "-no-shell-escape",
         f"-output-directory={out_path}",
         f"-jobname={jobname}",
         source.name,
@@ -72,26 +94,34 @@ def compile_latex(
     # Keep TeX from reading/writing outside the job folder (TeX Live "paranoid" mode).
     env = {**os.environ, "openin_any": "p", "openout_any": "p", "TEXMFOUTPUT": str(out_path)}
 
-    for i in range(1, passes + 1):
-        try:
-            result = subprocess.run(
-                cmd,
-                cwd=source.parent,  # the .tex lives here; artefacts go to out_path
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                timeout=timeout,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as exc:
-            raise LatexCompileError(
-                f"{compiler} pass {i}/{passes} timed out after {timeout}s\n{_log_tail(log_file)}"
-            ) from exc
+    max_bytes = settings.latex_max_output_bytes
 
-        if result.returncode != 0:
-            stdout = result.stdout.decode("utf-8", errors="replace")
-            tail = _log_tail(log_file) or stdout[-LOG_TAIL_CHARS:]
-            raise LatexCompileError(f"{compiler} pass {i}/{passes} exited with code {result.returncode}\n{tail}")
+    for i in range(1, passes + 1):
+        # The console output goes to an unlinked temporary file, not a pipe: a document stuck
+        # printing in a loop must not grow the worker's memory.
+        with tempfile.TemporaryFile() as console:
+            try:
+                result = subprocess.run(
+                    cmd,
+                    cwd=source.parent,  # the .tex lives here; artefacts go to out_path
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    stdout=console,
+                    stderr=subprocess.STDOUT,
+                    timeout=timeout,
+                    check=False,
+                    preexec_fn=_limit_file_size(max_bytes),
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise LatexCompileError(
+                    f"{compiler} pass {i}/{passes} timed out after {timeout}s\n{_log_tail(log_file)}"
+                ) from exc
+
+            if result.returncode == -signal.SIGXFSZ:
+                raise LatexCompileError(f"{compiler} pass {i}/{passes} wrote a file over {max_bytes} bytes")
+            if result.returncode != 0:
+                tail = _log_tail(log_file) or _tail(console)
+                raise LatexCompileError(f"{compiler} pass {i}/{passes} exited with code {result.returncode}\n{tail}")
 
     if not pdf_file.is_file():
         raise LatexCompileError(f"{compiler} finished but {pdf_file.name} was not produced")

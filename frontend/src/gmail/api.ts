@@ -1,4 +1,4 @@
-import type { BackgroundJob } from '../tools/api.ts'
+import type { BackgroundJob } from '../queue/api.ts'
 
 const API = '/api/gmail-monitor'
 
