@@ -1,4 +1,4 @@
-"""RQ worker entrypoint for the single background queue (LaTeX -> PDF compiles and web
+"""RQ worker entrypoint for the single background queue (CV generation and web
 scraping / parsing jobs share one queue so only one worker process runs on the Pi).
 
 Run alongside the API (same image, same /data volume, same Redis):

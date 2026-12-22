@@ -4,6 +4,24 @@ const QUEUE_API = '/api/queue'
  * applications), so data the shell shows outside the current page (the menu badges) can refresh. */
 export const QUEUE_JOB_FINISHED = 'queue:job-finished'
 
+/** Fields shared by every background job the API exposes. */
+export type BackgroundJob = {
+  job_id: string
+  status: string
+  source?: string | null
+  enqueued_at?: string | null
+  started_at?: string | null
+  ended_at?: string | null
+  error?: string | null
+}
+
+const TERMINAL = new Set(['finished', 'failed', 'stopped', 'canceled'])
+
+/** The job will not change any more (it finished, failed or was stopped). */
+export function isTerminal(status: string): boolean {
+  return TERMINAL.has(status)
+}
+
 export type QueueJob = {
   job_id: string
   kind: string

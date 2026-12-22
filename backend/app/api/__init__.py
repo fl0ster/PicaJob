@@ -19,7 +19,6 @@ from app.api.routes import (
     health,
     job_categories,
     jobs,
-    latex,
     nav,
     openrouter,
     queue_status,
@@ -41,7 +40,6 @@ def build_api_router(
 
     # Everything else needs a signed-in user, and runs as their tenant.
     tenant_router = APIRouter(dependencies=[Depends(require_user)])
-    tenant_router.include_router(latex.router, prefix="/latex", tags=["latex"])
     tenant_router.include_router(feed.router, prefix="/feed", tags=["feed"])
     tenant_router.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
     tenant_router.include_router(job_categories.router, prefix="/job-categories", tags=["job-categories"])

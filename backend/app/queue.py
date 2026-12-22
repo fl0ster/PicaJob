@@ -68,7 +68,7 @@ def get_redis() -> Redis:
 
 
 def get_queue() -> Queue:
-    """FastAPI dependency. All background jobs (LaTeX compiles, scraping, parsing) go on
+    """FastAPI dependency. All background jobs (CV generation, scraping, parsing) go on
     this queue, except the feed's evaluations (``feed_queue_for``). Tests override this with
     a fakeredis-backed queue."""
     return TenantQueue(get_settings().queue_name, connection=get_redis())

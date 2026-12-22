@@ -20,7 +20,7 @@ import ErrorState from '../mascot/ErrorState.tsx'
 import LoadingState from '../shell/LoadingState.tsx'
 import { qk, queryClient } from '../shell/queryClient.ts'
 import { createStore, useStore } from '../shell/store.ts'
-import { isTerminal } from '../tools/api.ts'
+import { isTerminal } from '../queue/api.ts'
 
 /** The last started check, kept outside the page so leaving it and coming back still shows
  * a running check (and follows it to the end). */

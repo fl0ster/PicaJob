@@ -46,19 +46,18 @@ class Settings(BaseSettings):
     # docker-compose points this at the bundled redis service (redis://redis:6379/0).
     redis_url: str = "redis://localhost:6379/0"
     queue_name: str = "jobs"
-    # How long a finished/failed job stays queryable via GET /latex/jobs/{id} (seconds).
+    # How long a finished/failed job's result stays in Redis (seconds).
     job_result_ttl: int = 3600
 
-    # --- LaTeX -> PDF ---
-    latex_upload_root: Path = BACKEND_DIR / "static" / "uploads"
-    latex_jobs_root: Path = BACKEND_DIR / "static" / "jobs"
+    # --- LaTeX -> PDF (the generated CVs, from the shipped themes only) ---
     latex_compiler: str = "pdflatex"
     # pdflatex is run this many times so cross-references / layout settle.
     latex_passes: int = 2
-    # Hard limit per compile job (seconds); the Pi 2 is slow, so be generous.
+    # Hard limit per compiler pass (seconds); the Pi 2 is slow, so be generous.
     latex_timeout: int = 300
-    # Reject uploads larger than this (bytes).
-    latex_max_upload_bytes: int = 2 * 1024 * 1024
+    # Largest file the compiler may write (bytes): the PDF with its photo, the .log, the console
+    # output. A runaway document is killed there instead of filling the disk.
+    latex_max_output_bytes: int = 64 * 1024 * 1024
 
     # --- CV generation (app.tasks.cv) ---
     # Where generated CVs are written (``<cv_root>/<generated_cv_id>/cv.{tex,pdf}``);
@@ -173,9 +172,7 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
-    @field_validator(
-        "frontend_dist", "latex_upload_root", "latex_jobs_root", "cv_root", "cv_import_upload_root", mode="before"
-    )
+    @field_validator("frontend_dist", "cv_root", "cv_import_upload_root", mode="before")
     @classmethod
     def _resolve_path(cls, value: object) -> object:
         if isinstance(value, str):
