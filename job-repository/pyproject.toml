@@ -20,6 +20,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5"]
+# JOB_REPOSITORY_DB=postgresql+psycopg://... (no armv7 wheels: the image skips it on a Raspberry Pi 2)
+postgres = ["psycopg[binary]>=3.2"]
 
 [tool.uv.sources]
 pica-jobparse = { path = "../packages/jobparse", editable = true }

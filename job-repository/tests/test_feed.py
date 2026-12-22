@@ -6,6 +6,7 @@ from sqlalchemy import text
 from pica_job_repository import db
 from pica_job_repository.feed import category_counts, postings_page, prune, run_pruner
 from pica_job_repository.store import Posting, PostingHtml, Source
+from tests.conftest import sqlite_only
 
 NOW = datetime(2026, 11, 30, tzinfo=UTC)
 
@@ -85,6 +86,7 @@ def test_pruner_prunes_at_start_and_stops(session, sources_dir):
     assert postings_page(session, after=0, limit=10).items == []
 
 
+@sqlite_only
 def test_pruner_gives_the_space_of_pruned_pages_back(session, sources_dir):
     _setup(session, sources_dir)
     for i in range(40):

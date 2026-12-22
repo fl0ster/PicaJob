@@ -15,6 +15,10 @@ COPY job-repository/pyproject.toml ./
 RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))" > requirements.txt \
     && pip install -r requirements.txt \
     && rm requirements.txt
+# The Postgres driver (the postgres extra), except on armv7, which has no wheels for it.
+RUN [ "$(uname -m)" = armv7l ] || { \
+      python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['optional-dependencies']['postgres']))" > postgres.txt \
+      && pip install -r postgres.txt && rm postgres.txt; }
 
 COPY job-repository/pica_job_repository ./pica_job_repository
 

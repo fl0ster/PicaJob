@@ -998,6 +998,7 @@
     },
     "/v1/ingest/postings": {
       "post": {
+        "description": "Queues the page; the worker parses and stores it.",
         "operationId": "ingest_posting_v1_ingest_postings_post",
         "parameters": [
           {

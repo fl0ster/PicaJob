@@ -10,8 +10,8 @@ from threading import Event
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
-from pica_job_repository.db import reclaim_space
-from pica_job_repository.store import Posting, PostingHtml, State
+from pica_job_repository.db import compress_legacy_pages, reclaim_space
+from pica_job_repository.store import Posting, PostingHtml, State, StoredPage
 
 log = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ def postings_page(
         .limit(limit)
     )
     if include_html:
-        query = query.options(selectinload(Posting.page))
+        query = query.options(selectinload(Posting.page), selectinload(Posting.legacy_page))
     if sources:
         query = query.where(Posting.source_key.in_(sources))
     if categories:
@@ -89,6 +89,7 @@ def prune(session: Session, retention_days: int, now: datetime | None = None, ba
     while ids := list(
         session.scalars(select(Posting.id).where(Posting.last_seen_at < cutoff).order_by(Posting.id).limit(batch))
     ):
+        session.execute(delete(StoredPage).where(StoredPage.posting_id.in_(ids)))
         session.execute(delete(PostingHtml).where(PostingHtml.posting_id.in_(ids)))
         session.execute(delete(Posting).where(Posting.id.in_(ids)))
         state = session.get(State, State.PRUNED_THROUGH)
@@ -103,12 +104,15 @@ def prune(session: Session, retention_days: int, now: datetime | None = None, ba
 
 def run_pruner(sessions: sessionmaker[Session], retention_days: int, stop: Event, interval: float = PRUNE_INTERVAL) -> None:
     """Prune now, then every ``interval`` seconds until ``stop`` is set (a background thread
-    of the API, so no request waits on it), and give the space of pruned pages back."""
+    of the API, so no request waits on it). Also compresses the pages older versions stored
+    (``compress_legacy_pages``), and gives the space of pruned or compressed pages back."""
     while True:
         try:
             with sessions() as session:
+                compressed = compress_legacy_pages(session)
                 if pruned := prune(session, retention_days):
                     log.info("Pruned %d postings older than %d days", pruned, retention_days)
+                if compressed or pruned:
                     reclaim_space(session.get_bind())
         except Exception:
             log.exception("Pruning failed")

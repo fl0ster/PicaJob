@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import textwrap
 from pathlib import Path
 
@@ -7,6 +8,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from pica_job_repository import config, db
+from pica_job_repository.store import Base
+
+TEST_DB = os.environ.get("JOB_REPOSITORY_TEST_DB", "")
+"""A database URL (``postgresql+psycopg://...``) to run the suite on instead of a SQLite
+file per test. Its tables are dropped before every test."""
+sqlite_only = pytest.mark.skipif(bool(TEST_DB), reason="SQLite specific")
 
 INGEST_TOKEN = "ingest-secret"
 INGEST = {"Authorization": f"Bearer {INGEST_TOKEN}"}
@@ -15,18 +22,22 @@ INGEST = {"Authorization": f"Bearer {INGEST_TOKEN}"}
 @pytest.fixture(autouse=True)
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """A fresh database and an empty drop-in folder per test; no key, a known ingest token."""
-    monkeypatch.setenv("JOB_REPOSITORY_DB", f"sqlite:///{tmp_path / 'repository.db'}")
+    monkeypatch.setenv("JOB_REPOSITORY_DB", TEST_DB or f"sqlite:///{tmp_path / 'repository.db'}")
     monkeypatch.setenv("JOB_REPOSITORY_INGEST_TOKEN", INGEST_TOKEN)
     monkeypatch.setenv("JOB_REPOSITORY_INGEST_TOKEN_FILE", str(tmp_path / "ingest-token"))
     monkeypatch.setenv("JOB_SOURCES_DIR", str(tmp_path / "sources"))
     monkeypatch.setenv("JOB_REPOSITORY_TOKEN", "")
+    monkeypatch.setenv("JOB_REPOSITORY_WORKER", "external")  # tests drain the queue themselves
     monkeypatch.setenv("OPENROUTER_API_KEY", "")
     monkeypatch.delenv("JOB_REPOSITORY_OPENROUTER_API_KEY", raising=False)
     (tmp_path / "sources").mkdir()
     for cached in (config.get_settings, db.get_engine, db.session_factory):
         cached.cache_clear()
+    if TEST_DB:
+        Base.metadata.drop_all(db.get_engine())
     db.init_db()
     yield config.get_settings()
+    db.get_engine().dispose()
     for cached in (config.get_settings, db.get_engine, db.session_factory):
         cached.cache_clear()
 
