@@ -12,21 +12,21 @@ type Props = {
   onChange: (key: string) => void
 }
 
-/** A chip naming the status the list is filtered by, which opens a panel to pick another, like
- * the date pickers: Done or a click outside applies it, Cancel and Escape don't. */
+/** A chip naming the status the list is filtered by, which opens a list in the pickers' panel:
+ * a click (or Enter) on a status applies it and closes the list. */
 export default function StatusFilter({ statuses, counts, value, onChange }: Props) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const cancelled = useRef(false)
-  const [picked, setPicked] = useState(value)
+  // Where the arrow keys are, before Enter applies it.
+  const [active, setActive] = useState(value)
 
   const options = [
     { key: '', label: 'All statuses', count: undefined },
     ...statuses.map((s) => ({ key: s.key, label: s.label, count: value ? undefined : counts.get(s.key) })),
   ]
-  const at = options.findIndex((o) => o.key === picked)
+  const at = options.findIndex((o) => o.key === active)
   const optionId = (index: number) => `${id}-${index}`
   const text = statuses.find((s) => s.key === value)?.label ?? 'All statuses'
 
@@ -35,35 +35,31 @@ export default function StatusFilter({ statuses, counts, value, onChange }: Prop
   }, [at])
 
   const close = () => panel.current?.hidePopover()
-  const cancel = () => {
-    cancelled.current = true
+  const pick = (key: string) => {
     close()
+    if (key !== value) onChange(key)
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' || e.key === ' ') {
+      // Closing moves the focus to the chip, which this key would otherwise press.
       e.preventDefault()
-      close()
+      pick(active)
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       const to = e.key === 'ArrowDown' ? at + 1 : at - 1
-      if (to >= 0 && to < options.length) setPicked(options[to].key)
+      if (to >= 0 && to < options.length) setActive(options[to].key)
     }
   }
 
   return (
-    <span
-      className="app-status-filter"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') cancelled.current = true
-      }}
-    >
+    <span className="app-status-filter">
       <button
         ref={trigger}
         type="button"
         className={value ? 'app-filter-chip active' : 'app-filter-chip'}
         popoverTarget={id}
-        aria-haspopup="dialog"
+        aria-haspopup="listbox"
         aria-label={`Filter by status: ${text}`}
       >
         <ListFilter size={16} aria-hidden="true" />
@@ -75,17 +71,13 @@ export default function StatusFilter({ statuses, counts, value, onChange }: Prop
         anchor={trigger}
         id={id}
         label="Filter by status"
-        title="Filter by status"
         panelClass="app-status-filter-panel"
+        alignEnd
+        bare
         onToggle={(open) => {
-          if (open) {
-            cancelled.current = false
-            setPicked(value)
-          } else if (!cancelled.current && picked !== value) {
-            onChange(picked)
-          }
+          if (open) setActive(value)
         }}
-        onCancel={cancel}
+        onCancel={close}
         onDone={close}
       >
         <ul
@@ -104,9 +96,8 @@ export default function StatusFilter({ statuses, counts, value, onChange }: Prop
               id={optionId(i)}
               role="option"
               aria-selected={i === at}
-              // The list keeps the focus, for the arrows and Enter.
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setPicked(o.key)}
+              onClick={() => pick(o.key)}
             >
               <span className="picker-option-name">{o.label}</span>
               {o.count !== undefined && <span className="app-status-filter-count">{o.count}</span>}

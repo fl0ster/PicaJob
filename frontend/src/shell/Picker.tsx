@@ -11,7 +11,7 @@ import './picker.css'
 
 /** Puts the panel under the text, or over it where there is no room, always inside the window.
  * By hand, as Safari 26 stretches a popover placed by CSS anchors to the window's height. */
-function place(panel: HTMLElement, text: HTMLElement) {
+function place(panel: HTMLElement, text: HTMLElement, alignEnd = false) {
   const at = text.getBoundingClientRect()
   const { clientWidth, clientHeight } = document.documentElement
   const { offsetWidth, offsetHeight } = panel
@@ -19,7 +19,8 @@ function place(panel: HTMLElement, text: HTMLElement) {
   const edge = 8
   const below = at.bottom + gap
   const top = below + offsetHeight <= clientHeight - edge ? below : at.top - gap - offsetHeight
-  panel.style.left = `${Math.max(edge, Math.min(at.left, clientWidth - offsetWidth - edge))}px`
+  const left = alignEnd ? at.right - offsetWidth : at.left
+  panel.style.left = `${Math.max(edge, Math.min(left, clientWidth - offsetWidth - edge))}px`
   panel.style.top = `${Math.max(edge, Math.min(top, clientHeight - offsetHeight - edge))}px`
 }
 
@@ -46,6 +47,10 @@ type PanelProps = {
   clearLabel?: string
   /** Offers to clear what is set. */
   onClear?: () => void
+  /** Lines its right edge up with the anchor's, growing to the left. */
+  alignEnd?: boolean
+  /** Without the foot: its content closes the panel itself. */
+  bare?: boolean
   /** Mounted while the panel is open. */
   children: ReactNode
 }
@@ -67,6 +72,8 @@ export function PickerPanel({
   pickCloses = false,
   clearLabel,
   onClear,
+  alignEnd = false,
+  bare = false,
   children,
 }: PanelProps) {
   const [open, setOpen] = useState(false)
@@ -74,7 +81,7 @@ export function PickerPanel({
   useLayoutEffect(() => {
     if (!open || !panel.current) return
     const follow = () => {
-      if (panel.current && anchor.current) place(panel.current, anchor.current)
+      if (panel.current && anchor.current) place(panel.current, anchor.current, alignEnd)
     }
     // At once, and as what is picked changes its size.
     const observer = new ResizeObserver(follow)
@@ -86,7 +93,7 @@ export function PickerPanel({
       window.removeEventListener('scroll', follow, true)
       window.removeEventListener('resize', follow)
     }
-  }, [open, panel, anchor])
+  }, [open, panel, anchor, alignEnd])
 
   // Focusable, so that a click between its controls leaves Escape working.
   return (
@@ -109,22 +116,24 @@ export function PickerPanel({
         <>
           {title && <h2 className="picker-title">{title}</h2>}
           {children}
-          <div className="picker-foot">
-            {status && <span role="status">{status}</span>}
-            {onClear && (
-              <button type="button" className="picker-quiet" onClick={onClear}>
-                {clearLabel}
+          {!bare && (
+            <div className="picker-foot">
+              {status && <span role="status">{status}</span>}
+              {onClear && (
+                <button type="button" className="picker-quiet" onClick={onClear}>
+                  {clearLabel}
+                </button>
+              )}
+              <button type="button" className="picker-action secondary" onClick={onCancel}>
+                Cancel
               </button>
-            )}
-            <button type="button" className="picker-action secondary" onClick={onCancel}>
-              Cancel
-            </button>
-            {!pickCloses && (
-              <button type="button" className="picker-action" onClick={onDone} disabled={!ready}>
-                {doneLabel}
-              </button>
-            )}
-          </div>
+              {!pickCloses && (
+                <button type="button" className="picker-action" onClick={onDone} disabled={!ready}>
+                  {doneLabel}
+                </button>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>
