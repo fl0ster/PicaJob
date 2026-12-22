@@ -1237,7 +1237,65 @@
 
 /* Search on the left, status filter pushed to the right */
 .app-status-filter {
+  display: inline-flex;
+  align-self: stretch;
   margin-left: auto;
+}
+
+/* Opens the status picker; a chip like the Jobs page's matching settings. */
+.app-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  > svg {
+    flex: none;
+    color: var(--text);
+  }
+  &.active > svg:first-child {
+    color: var(--accent);
+  }
+  &:hover,
+  &:has(+ :popover-open) {
+    border-color: var(--accent-border);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* As big as its list, and no bigger. */
+.app-status-filter-panel {
+  padding: 6px;
+
+  .picker-options {
+    height: auto;
+    max-height: min(420px, calc(100dvh - 40px));
+
+    &:focus {
+      outline: none;
+    }
+  }
+}
+
+.app-status-filter-count {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+
+  [aria-selected='true'] > & {
+    color: inherit;
+  }
 }
 
 /* Lightning bolt on states recorded automatically (Gmail rejection monitor). */
