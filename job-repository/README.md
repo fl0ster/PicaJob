@@ -5,7 +5,9 @@ pushes, stores them, parses them with the source modules, and deduplicates and c
 postings (sources, companies). It enriches postings with an LLM on demand and serves them as
 a feed that clients read with a cursor. It does not scrape.
 
-It is one process: FastAPI on SQLite (`JOB_REPOSITORY_DB`). It never imports the app. It
+It is FastAPI on SQLite by default, or Postgres (`JOB_REPOSITORY_DB`). A pushed page is only
+queued; a parse worker turns it into a posting, as a thread of the API (one process, the
+default) or as processes of their own (`JOB_REPOSITORY_WORKER=external`). It never imports the app. It
 shares `pica_jobparse` (`../packages/jobparse`) with the app and
 `pica_jobsources` (`../packages/jobsources`) with the scraper.
 
@@ -16,6 +18,8 @@ pip install -e ../packages/jobparse -e ../packages/jobsources -e ".[dev]"
 JOB_REPOSITORY_DB=sqlite:///./repository.db JOB_REPOSITORY_INGEST_TOKEN=dev JOB_SOURCES_DIR=../sources \
   python -m pica_job_repository   # :8100 (PORT=... to change it)
 pytest && ruff check .
+# The same suite on Postgres (the postgres extra):
+JOB_REPOSITORY_TEST_DB=postgresql+psycopg://user:pass@localhost/test pytest
 ```
 
 To build the Docker image, run this from the repo root: `docker build -f job-repository/Dockerfile -t picajob-job-repository .`
@@ -37,7 +41,8 @@ Mount `/data` for the database and `/sources` for drop-in sources.
 
 | Variable | Default | |
 |---|---|---|
-| `JOB_REPOSITORY_DB` | `sqlite:////data/job-repository.db` | SQLAlchemy URL |
+| `JOB_REPOSITORY_DB` | `sqlite:////data/job-repository.db` | SQLAlchemy URL. `postgresql+psycopg://...` lets several API and worker processes share one database (the image has the driver, except on armv7). |
+| `JOB_REPOSITORY_WORKER` | `embedded` | Where pushed pages are parsed: `embedded`, a thread of the API; `external`, worker processes started with `python -m pica_job_repository worker` (same image and environment), so parsing never takes CPU from requests. Several workers may run at once. |
 | `JOB_REPOSITORY_TOKEN` | *(empty)* | Bearer token required for the client endpoints. Leave it empty only when bundled on a private network. |
 | `JOB_REPOSITORY_INGEST_TOKEN` | *(empty)* | Bearer token the scraper must send on `/v1/ingest`. When empty, it is generated into `JOB_REPOSITORY_INGEST_TOKEN_FILE`. Ingest is never open. |
 | `JOB_REPOSITORY_INGEST_TOKEN_FILE` | `/data/ingest-token` | Where the generated ingest token is kept (mode 0600) |
@@ -68,7 +73,12 @@ The scraper (ingest token):
 |---|---|
 | `PUT /v1/ingest/sources/{key}` | The source's status (name, health fields, plan) |
 | `POST /v1/ingest/sources/{key}/seen {links}` | Marks the stored links as still listed and returns `{unknown}`, the links to fetch and push. |
-| `POST /v1/ingest/postings {source, link, html}` | One raw job page. It is parsed with the source's module when this repository has it, else with the generic parser. Returns `{status: new \| known \| duplicate, id}`. A duplicate is the same offer (link domain, title, company) under another link of the source. |
+| `POST /v1/ingest/postings {source, link, html}` | One raw job page. Returns `{status: queued \| known, id}` at once: `known` (with its `id`) when the link is stored, else the page is queued. The worker parses it with the source's module when this repository has it, else with the generic parser, and drops it when it is the same offer (link domain, title, company) as another link of the source. Versions before the queue answered `new \| known \| duplicate`. |
+
+### Health and storage
+- `GET /healthz` (no token) answers `{"status": "ok"}` when the database answers, else 503. For monitors, `max_ingest_age=<seconds>` also fails (503 `no recent ingest`) when no scraper reported a listing for that long, and `max_queue_age=<seconds>` (503 `parse backlog`) when a page has waited that long to be parsed.
+- Raw pages are stored zlib-compressed (`posting_pages`, about 5-10x smaller). Pages stored uncompressed by older versions (`posting_html`) are compressed by the hourly housekeeping pass, in batches, and their space is given back to the disk.
+- On Postgres, a new posting holds an advisory lock from its insert to its commit, so ids commit in order and a feed cursor never skips one.
 
 ### Feed semantics
 - **Cursor:** `id` increases monotonically and is never reused. Request `after=<last id seen>` and keep `next_cursor` from the response. Items come oldest first, and pages stay stable while new postings arrive.

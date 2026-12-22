@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { getExtensions } from '../extensions.ts'
 
 type Props = {
   children: ReactNode
@@ -14,6 +15,10 @@ export default class ErrorBoundary extends Component<Props, { error: unknown; fa
 
   static getDerivedStateFromError(error: unknown) {
     return { error, failed: true }
+  }
+
+  componentDidCatch(error: unknown) {
+    getExtensions().onRenderError?.(error)
   }
 
   reset = () => this.setState({ error: null, failed: false })

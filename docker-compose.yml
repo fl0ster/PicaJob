@@ -31,7 +31,7 @@ services:
     networks:
       - pica-net
 
-  # RQ worker: runs every background job enqueued by the API (LaTeX -> PDF compiles,
+  # RQ worker: runs every background job enqueued by the API (CV generation,
   # job feed syncs, parsing, evaluation) from one queue. Same image, same /data volume.
   worker:
     image: ${IMAGE:-ghcr.io/fl0ster/picajob:latest}

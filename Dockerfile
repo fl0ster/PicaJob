@@ -98,8 +98,6 @@ ENV HOST=0.0.0.0 \
     PORT=8000 \
     FRONTEND_DIST=/app/frontend/dist \
     REDIS_URL=redis://redis:6379/0 \
-    LATEX_UPLOAD_ROOT=/data/static/uploads/latex \
-    LATEX_JOBS_ROOT=/data/static/jobs/latex \
     CV_ROOT=/data/cv \
     CV_IMPORT_UPLOAD_ROOT=/data/cv_import
 

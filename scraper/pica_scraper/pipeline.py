@@ -176,7 +176,7 @@ def _scrape(session: Session, key: str, run: Run, result: RunResult, fetch_page:
             log.warning("Pushing %s failed (%s); it is retried on the next run", link, exc)
             result.unfetched += 1
             continue
-        if status == "new":
+        if status in ("new", "queued"):  # "queued": parsed by the repository's worker shortly
             result.new += 1
         else:  # "duplicate" (same offer, other link) or "known"
             result.duplicates += 1

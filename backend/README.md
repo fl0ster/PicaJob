@@ -131,8 +131,8 @@ app/
   spa.py           static + SPA fallback for the Vite build
   queue.py         Redis connection + RQ queue (API side)
   workers/         Background worker entrypoint
-    worker.py      RQ worker for the single job queue (LaTeX, feed syncs, ...): python -m app.workers.worker
-  tasks/latex.py   pdflatex compile step executed by the worker
+    worker.py      RQ worker for the single job queue (CV generation, feed syncs, ...): python -m app.workers.worker
+  tasks/latex.py   pdflatex compile step of the CV generation (shipped themes only)
   tasks/ingest.py  worker job ingest_postings() (job feed sync; scheduled by scheduler/feed.py and
                    on demand via POST /api/feed/sync): pages each source's postings from its
                    cursor into jobs + job_parse_results, queues evaluations newest first
@@ -166,7 +166,7 @@ app/
     sources.py     mirrors the feed's sources into scrape_sources (jobs reference them)
   api/
     __init__.py    aggregates routers under /api
-    routes/        one module per resource (health.py, latex.py, jobs.py, companies.py, ...)
+    routes/        one module per resource (health.py, jobs.py, companies.py, ...)
 tests/
 ```
 

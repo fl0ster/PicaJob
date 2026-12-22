@@ -21,7 +21,6 @@ const KINDS: Record<string, { label: string; about: string }> = {
   enrich_job: { label: 'Reading the offer', about: 'Picking out the interview steps and technologies' },
   generate_cv: { label: 'Writing a CV', about: 'Writing a CV tailored to a job offer' },
   tailor_moved_role: { label: 'Tailoring your CV', about: 'Rewriting a position of your CV for a job offer' },
-  compile_latex: { label: 'Building a PDF', about: 'Typesetting a document as a PDF' },
   import_cv: { label: 'Importing your CV', about: 'Reading your CV into your profile' },
   prepare_interview: { label: 'Preparing an interview', about: 'Making the prep sheet for an interview round' },
   assess_career_growth: { label: 'Weighing career growth', about: 'Weighing how a job offer moves your career on' },

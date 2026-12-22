@@ -4,24 +4,37 @@
   /v1/ingest/sources/{key}``): health bookkeeping and the scraper's plan.
 - ``postings``: the feed. ``id`` is the cursor: ``AUTOINCREMENT`` keeps it monotonic even
   after the newest rows are deleted, so a client cursor never skips a posting.
-- ``posting_html``: the raw page of each posting, kept apart so scans of ``postings`` stay
-  cheap (pages are ~0.1-1 MB each; on an SD card reading past them dominated every query).
+- ``posting_pages``: the raw page of each posting, compressed (``zlib``, about 5-10x on job
+  pages), kept apart so scans of ``postings`` stay cheap (pages are ~0.1-1 MB each).
+- ``posting_html``: the uncompressed pages of older versions; the housekeeping pass moves
+  them to ``posting_pages`` (``db.compress_legacy_pages``), so it ends up empty.
+- ``ingest_queue``: pushed pages waiting to be parsed (``worker``). Ingest only queues them,
+  so parsing never runs inside the scraper's request.
 - ``companies``: hiring companies by their deterministic key (``company_key``).
 - ``llm_calls``: every OpenRouter call made for enrichment.
-- ``state``: small key/value facts (``pruned_through``).
+- ``state``: small key/value facts (``pruned_through``, ``last_ingest_at``).
 """
 
 from __future__ import annotations
 
+import zlib
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def compress(text: str) -> bytes:
+    return zlib.compress(text.encode(), 6)
+
+
+def decompress(data: bytes) -> str:
+    return zlib.decompress(data).decode()
 
 
 def aware(value: datetime | None) -> datetime | None:
@@ -124,22 +137,68 @@ class Posting(Base):
     enriched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     company: Mapped[Company | None] = relationship()
-    page: Mapped[PostingHtml | None] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+    page: Mapped[StoredPage | None] = relationship(cascade="all, delete-orphan", passive_deletes=True)
     """The raw page (loaded on access: only ``include_html`` feeds need it)."""
+    legacy_page: Mapped[PostingHtml | None] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+    """The page as older versions stored it (uncompressed), until it is compressed."""
 
     @property
     def html(self) -> str | None:
-        return self.page.html if self.page is not None else None
+        if self.page is not None:
+            return self.page.html
+        return self.legacy_page.html if self.legacy_page is not None else None
+
+
+class StoredPage(Base):
+    """The raw job page of a posting, zlib-compressed, in its own table: a row of
+    ``postings`` that held it made every query reading a column stored after it walk the
+    whole page."""
+
+    __tablename__ = "posting_pages"
+
+    posting_id: Mapped[int] = mapped_column(ForeignKey("postings.id", ondelete="CASCADE"), primary_key=True)
+    html_z: Mapped[bytes] = mapped_column(LargeBinary)
+
+    @classmethod
+    def of(cls, html: str) -> StoredPage:
+        return cls(html_z=compress(html))
+
+    @property
+    def html(self) -> str:
+        return decompress(self.html_z)
 
 
 class PostingHtml(Base):
-    """The raw job page of a posting, in its own table: a row of ``postings`` that held it
-    made every query reading a column stored after it walk the whole page."""
+    """The uncompressed page, as versions before ``posting_pages`` stored it. Nothing new is
+    written here; ``db.compress_legacy_pages`` moves the rows to ``posting_pages``."""
 
     __tablename__ = "posting_html"
 
     posting_id: Mapped[int] = mapped_column(ForeignKey("postings.id", ondelete="CASCADE"), primary_key=True)
     html: Mapped[str] = mapped_column(Text)
+
+
+class QueuedPage(Base):
+    """A pushed page waiting to be parsed and stored as a ``Posting`` (``worker``). ``link``
+    is unique, so a page pushed twice is queued once. A worker claims a row by setting
+    ``claimed_at``; a claim older than ``worker.CLAIM_TIMEOUT`` (a worker that died) is taken
+    over."""
+
+    __tablename__ = "ingest_queue"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_key: Mapped[str] = mapped_column(String(64))
+    link: Mapped[str] = mapped_column(String(2048), unique=True)
+    html_z: Mapped[bytes] = mapped_column(LargeBinary)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def html(self) -> str:
+        return decompress(self.html_z)
 
 
 class LlmCall(Base):
@@ -168,6 +227,8 @@ class State(Base):
 
     PRUNED_THROUGH = "pruned_through"
     """Highest posting id ever pruned: a cursor below it may have missed postings."""
+    LAST_INGEST_AT = "last_ingest_at"
+    """When a scraper last reported a listing (``/v1/ingest/sources/{key}/seen``), ISO 8601."""
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[str] = mapped_column(Text)

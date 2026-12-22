@@ -34,7 +34,7 @@ router = APIRouter()
 class QueueJob(BaseModel):
     job_id: str
     kind: str
-    """Short task name, e.g. ``scrape``, ``parse_job``, ``compile_latex``."""
+    """Short task name, e.g. ``scrape``, ``parse_job``, ``generate_cv``."""
     description: str
     status: str
     enqueued_at: str | None = None

@@ -3,6 +3,7 @@ import { type Application, INITIAL_ONLY_STATUS } from './api.ts'
 import ApplicationRow from './ApplicationRow.tsx'
 import ApplicationsLayout from './ApplicationsLayout.tsx'
 import ApplicationStatusControl from './ApplicationStatusControl.tsx'
+import StatusFilter from './StatusFilter.tsx'
 import { groupByAppliedDay } from './appliedDays.ts'
 import DayGroup from '../shell/DayGroup.tsx'
 import { type ApplicationPageProps, useApplicationList } from './useApplicationList.ts'
@@ -65,20 +66,7 @@ export default function ApplicationsPage({ detailId, onOpen, onBack, onCrumbsCha
       onOpen={onOpen}
       onBack={onBack}
       filters={
-        <select
-          className="app-status-filter"
-          aria-label="Filter by status"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          <option value="">All statuses</option>
-          {statuses.map((s) => (
-            <option key={s.key} value={s.key}>
-              {s.label}
-              {!filter && counts.has(s.key) ? ` (${counts.get(s.key)})` : ''}
-            </option>
-          ))}
-        </select>
+        <StatusFilter statuses={statuses} counts={counts} value={filter} onChange={setFilter} />
       }
       emptyText={
         filter

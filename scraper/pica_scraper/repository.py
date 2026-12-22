@@ -60,7 +60,8 @@ class RepositoryClient:
         return self._call("POST", f"/v1/ingest/sources/{key}/seen", {"links": links})["unknown"]
 
     def push(self, key: str, link: str, html: str) -> str:
-        """Store one raw job page: ``"new"``, ``"known"`` or ``"duplicate"``."""
+        """Store one raw job page: ``"queued"`` or ``"known"`` (repositories before the parse
+        queue: ``"new"``, ``"known"`` or ``"duplicate"``)."""
         return self._call("POST", "/v1/ingest/postings", {"source": key, "link": link, "html": html})["status"]
 
     def try_report(self, row: Source) -> None:

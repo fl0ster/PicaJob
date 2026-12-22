@@ -32,6 +32,12 @@ def test_new_pages_are_pushed_raw(session, sources_dir, repo):
     assert session.scalar(select(Run)).new_count == 1
 
 
+def test_pages_the_repository_queues_count_as_new(session, sources_dir, repo):
+    repo.queues = True
+    result = _run(session, sources_dir, [A, B], {A: "a", B: "b"})
+    assert (result.new, result.duplicates) == (2, 0)
+
+
 def test_links_the_repository_has_are_not_fetched_again(session, sources_dir, repo):
     _run(session, sources_dir, [A], {A: "a"})
     fetched = []

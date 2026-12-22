@@ -4,17 +4,26 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, text
 
+from pica_job_repository import db, worker
 from pica_job_repository.config import Settings
 from pica_job_repository.ingest import same_company_offers
 from pica_job_repository.store import Posting, Source
-from tests.conftest import INGEST, page, write_source
+from tests.conftest import INGEST, page, sqlite_only, write_source
 
 A = "https://jobs.example.com/a"
 B = "https://jobs.example.com/b"
 
 
-def _push(client, link, html, source="fake"):
-    return client.post("/v1/ingest/postings", json={"source": source, "link": link, "html": html}, headers=INGEST)
+def _push(client, link, html, source="fake") -> dict:
+    """Push a page and, when it is queued, have the worker parse it: what it became."""
+    body = client.post("/v1/ingest/postings", json={"source": source, "link": link, "html": html}, headers=INGEST).json()
+    if body["status"] != "queued":
+        return body
+    assert body == {"status": "queued", "id": None}
+    with db.session_factory()() as session:
+        (status,) = [worker.process(session, page_id) for page_id in worker.claim(session)]
+        posting_id = session.scalar(select(Posting.id).where(Posting.link == link)) if status != "duplicate" else None
+    return {"status": status, "id": posting_id}
 
 
 def test_ingest_needs_the_ingest_token(client, settings, monkeypatch):
@@ -35,31 +44,31 @@ def test_without_a_configured_token_one_is_generated_into_the_file(tmp_path):
 
 def test_pushed_page_is_parsed_with_the_source_module(client, session, sources_dir):
     write_source(sources_dir)
-    assert _push(client, A, page("Backend Dev", "ACME S.A.")).json()["status"] == "new"
+    assert _push(client, A, page("Backend Dev", "ACME S.A."))["status"] == "new"
     posting = session.scalar(select(Posting))
     assert (posting.title, posting.company.name, posting.company_key) == ("Backend Dev", "ACME S.A.", "acme")
     assert posting.salary["min"] == 10000 and posting.work_mode == "remote"
     assert posting.html.startswith("title:")
     assert session.get(Source, "fake").name == "fake"  # placeholder until the scraper reports it
-    assert _push(client, A, page("Backend Dev", "ACME")).json() == {"status": "known", "id": posting.id}
+    assert _push(client, A, page("Backend Dev", "ACME")) == {"status": "known", "id": posting.id}
 
 
 def test_unknown_source_falls_back_to_the_generic_parser(client, session):
     html = "<html><head><title>Data Engineer | Acme</title></head><body><h1>Data Engineer</h1></body></html>"
-    assert _push(client, A, html, source="dropin").json()["status"] == "new"
+    assert _push(client, A, html, source="dropin")["status"] == "new"
     assert session.scalar(select(Posting)).title == "Data Engineer"
 
 
 def test_same_offer_under_another_link_is_a_duplicate(client, session, sources_dir):
     write_source(sources_dir)
-    assert _push(client, A, page("Dev ", "ACME")).json()["status"] == "new"
-    assert _push(client, B, page("dev", "Acme S.A.")).json() == {"status": "duplicate", "id": None}
-    assert _push(client, B, page("Dev", "Other")).json()["status"] == "new"
+    assert _push(client, A, page("Dev ", "ACME"))["status"] == "new"
+    assert _push(client, B, page("dev", "Acme S.A.")) == {"status": "duplicate", "id": None}
+    assert _push(client, B, page("Dev", "Other"))["status"] == "new"
 
 
 def test_unparseable_page_is_kept_but_not_served(client, session, sources_dir):
     write_source(sources_dir)
-    assert _push(client, A, "BROKEN").json()["status"] == "new"
+    assert _push(client, A, "BROKEN")["status"] == "new"
     assert session.scalar(select(Posting)).parse_error == "ValueError: no title"
     assert client.get("/v1/postings").json()["items"] == []
 
@@ -105,6 +114,7 @@ def test_a_board_category_hook_is_translated_and_kept_raw(client, session, sourc
     assert (posting.role_category, posting.role_category_raw) == ("creative", "Grafika i animacja")
 
 
+@sqlite_only
 def test_duplicate_check_uses_the_source_company_index(session):
     """Not the source index alone: that walks every stored page of the source (minutes per
     pushed page on a Raspberry Pi once a board has thousands of postings)."""
