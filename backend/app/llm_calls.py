@@ -193,12 +193,11 @@ INTERVIEW_PREP = ChatCall(
 INTERVIEW_PREP_WATCH_OUT = ChatCall(
     key="interview_prep_watch_out",
     source="tasks.interview_prep.watch_out",
-    model="anthropic/claude-haiku-5.5",
+    model=DEFAULT_CHAT_MODEL,
     purpose=(
         "Say in one sentence what is most likely to cost the candidate a planned interview round, from its "
         "finished prep sheet, the posting and the record (run in the worker after each prep sheet, and once for a "
-        "sheet without it when the round is opened). Needs a model that can weigh a job against a record: "
-        "gpt-4o-mini repeats the gaps and makes up experience."
+        "sheet without it when the round is opened)."
     ),
     used_in="app.tasks.interview_prep",
 )

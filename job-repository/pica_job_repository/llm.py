@@ -15,7 +15,7 @@ from typing import Any
 import httpx
 from sqlalchemy.orm import Session
 
-from pica_job_repository.config import Settings, get_settings
+from pica_job_repository.config import DEFAULT_CHAT_MODEL, DEFAULT_CHAT_REASONING, Settings, get_settings
 from pica_job_repository.store import LlmCall
 
 
@@ -73,6 +73,8 @@ class OpenRouterClient:
         }
         if temperature is not None:
             body["temperature"] = temperature
+        if body["model"] == DEFAULT_CHAT_MODEL:
+            body["reasoning"] = DEFAULT_CHAT_REASONING
         raw = self._post(f"{self.settings.openrouter_base_url.rstrip('/')}/chat/completions", body, call, source, "choices")
         try:
             content = raw["choices"][0]["message"]["content"]

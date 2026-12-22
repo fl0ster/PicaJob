@@ -75,7 +75,7 @@
 # finished prep sheet, the posting and the record (run in the worker after each prep sheet, and once
 # for a sheet without it when the round is opened).
 # kind: chat | used in: app.tasks.interview_prep
-# interview_prep_watch_out = "anthropic/claude-haiku-5.5"
+# interview_prep_watch_out = "deepseek/deepseek-v4.1-flash-1214"
 
 # Prefill a new work history entry (description, skills) from the accepted job's
 # description.

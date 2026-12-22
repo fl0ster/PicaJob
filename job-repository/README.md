@@ -49,7 +49,7 @@ Mount `/data` for the database and `/sources` for drop-in sources.
 | `JOB_REPOSITORY_RETENTION_DAYS` | `30` | Postings that no listing has shown for this long are pruned |
 | `JOB_SOURCES_DIR` | `/sources` | Folder for drop-in `<key>.py` sources (their parse hooks) |
 | `OPENROUTER_API_KEY` | *(empty)* | Enables enrichment (`JOB_REPOSITORY_OPENROUTER_API_KEY` also works) |
-| `OPENROUTER_CHAT_MODEL` / `OPENROUTER_DECISION_MODEL` | `openai/gpt-4o-mini` / `typesafe/jev-1.14` | |
+| `OPENROUTER_CHAT_MODEL` / `OPENROUTER_DECISION_MODEL` | `deepseek/deepseek-v4.1-flash-1214` (sent with reasoning off) / `typesafe/jev-1.14` | |
 
 ## API (`/v1`, contract snapshot in `openapi.json`, docs at `/v1/docs` while `JOB_REPOSITORY_TOKEN` is unset)
 

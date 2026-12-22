@@ -143,6 +143,22 @@ def test_llm_calls_are_logged(scraped, session, settings, monkeypatch):
     assert session.scalar(select(func.count()).select_from(LlmCall).where(LlmCall.status == "ok")) == 4
 
 
+def test_default_chat_model_runs_without_reasoning(session, settings, monkeypatch):
+    bodies: list[dict] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"id": "c", "choices": [{"message": {"content": "x"}}]})
+
+    monkeypatch.setattr(settings, "openrouter_api_key", "sk-test")
+    llm = OpenRouterClient(session, settings, transport=httpx.MockTransport(handle))
+    llm.chat("hi", call="test")
+    monkeypatch.setattr(settings, "openrouter_chat_model", "other/model")
+    llm.chat("hi", call="test")
+    assert bodies[0]["reasoning"] == {"effort": "none"}
+    assert "reasoning" not in bodies[1]  # a configured model keeps its own default
+
+
 def test_timestamps_are_utc(client, scraped):
     item = client.get("/v1/postings").json()["items"][0]
     assert item["first_seen_at"].endswith(("+00:00", "Z"))
