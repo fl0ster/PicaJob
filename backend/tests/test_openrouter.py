@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.config import Settings
-from app.llm_calls import ChatCall, DecisionCall
+from app.llm_calls import DEFAULT_CHAT_MODEL, ChatCall, DecisionCall
 from app.models import OpenRouterUsage
 from app.services.openrouter import (
     OpenRouterError,
@@ -135,6 +135,15 @@ def test_chat_uses_the_calls_model_and_source(service_factory, requests_seen, db
     service.chat("hi", call=TEST_CHAT)
     assert json.loads(requests_seen[0].content)["model"] == "test/chat-default"
     assert [r.source for r in _usage(db_session)] == ["tests.chat"]
+
+
+def test_default_chat_model_runs_without_reasoning(service_factory, requests_seen, db_session):
+    service = service_factory(lambda req: httpx.Response(200, json=_completion("x")))
+    service.chat("hi", call=TEST_CHAT, model=DEFAULT_CHAT_MODEL)
+    service.chat("hi", call=TEST_CHAT)
+    bodies = [json.loads(r.content) for r in requests_seen]
+    assert bodies[0]["reasoning"] == {"effort": "none"}
+    assert "reasoning" not in bodies[1]  # any other model keeps its own default
 
 
 def test_source_override_keeps_the_calls_model(service_factory, requests_seen, db_session):

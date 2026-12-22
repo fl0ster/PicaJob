@@ -36,8 +36,12 @@ from app.llm_providers import Route, route
 if TYPE_CHECKING:
     from app.config import Settings
 
-DEFAULT_CHAT_MODEL = "openai/gpt-4o-mini"
-"""General-purpose chat completion model."""
+DEFAULT_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1214"
+"""General-purpose chat completion model: cheap, recent, and served by zero-data-retention
+providers on OpenRouter (so it works under the default ``LLM_PRIVACY=zdr``)."""
+DEFAULT_CHAT_REASONING = {"effort": "none"}
+"""Reasoning settings sent with :data:`DEFAULT_CHAT_MODEL`. It thinks at "high" unless told
+otherwise, which would spend the small ``max_tokens`` budgets of short calls on reasoning."""
 DEFAULT_DECISION_MODEL = "typesafe/jev-1.14"
 """Jev Decisions API model (https://openrouter.ai/docs/guides/community/jev)."""
 
