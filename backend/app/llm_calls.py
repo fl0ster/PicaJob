@@ -40,8 +40,9 @@ DEFAULT_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1214"
 """General-purpose chat completion model: cheap, recent, and served by zero-data-retention
 providers on OpenRouter (so it works under the default ``LLM_PRIVACY=zdr``)."""
 DEFAULT_CHAT_REASONING = {"effort": "none"}
-"""Reasoning settings sent with :data:`DEFAULT_CHAT_MODEL`. It thinks at "high" unless told
-otherwise, which would spend the small ``max_tokens`` budgets of short calls on reasoning."""
+"""Reasoning settings sent with :data:`DEFAULT_CHAT_MODEL` (unless the call sets ``reasoning``).
+It thinks at "high" unless told otherwise, which would spend the small ``max_tokens`` budgets of
+short calls on reasoning."""
 DEFAULT_DECISION_MODEL = "typesafe/jev-1.14"
 """Jev Decisions API model (https://openrouter.ai/docs/guides/community/jev)."""
 
@@ -76,6 +77,10 @@ class ChatCall(LlmCall):
     """Free-text chat completion: only ``OpenRouterService.chat`` accepts it."""
 
     kind: ClassVar[str] = "chat"
+
+    reasoning: bool = False
+    """Let :data:`DEFAULT_CHAT_MODEL` reason at its own default effort instead of sending
+    :data:`DEFAULT_CHAT_REASONING`. Only for calls whose ``max_tokens`` leaves room for it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,9 +202,11 @@ INTERVIEW_PREP_WATCH_OUT = ChatCall(
     purpose=(
         "Say in one sentence what is most likely to cost the candidate a planned interview round, from its "
         "finished prep sheet, the posting and the record (run in the worker after each prep sheet, and once for a "
-        "sheet without it when the round is opened)."
+        "sheet without it when the round is opened). Reasons, so it weighs the job against the record "
+        "instead of repeating the gaps or making up experience."
     ),
     used_in="app.tasks.interview_prep",
+    reasoning=True,
 )
 
 # --- Work history ---------------------------------------------------------------------------

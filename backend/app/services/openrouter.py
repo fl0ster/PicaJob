@@ -220,6 +220,7 @@ class OpenRouterService:
             temperature=temperature,
             max_tokens=max_tokens,
             extra=extra,
+            reasoning=call.reasoning,
         )
         raw, usage = self._call(
             route,
@@ -297,6 +298,7 @@ class OpenRouterService:
         temperature: float | None,
         max_tokens: int | None,
         extra: dict[str, Any] | None,
+        reasoning: bool = False,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {"model": route.model, "messages": messages}
         if temperature is not None:
@@ -306,7 +308,7 @@ class OpenRouterService:
         if extra:
             body.update(extra)
         if route.provider.is_openrouter:
-            if route.model == DEFAULT_CHAT_MODEL:
+            if route.model == DEFAULT_CHAT_MODEL and not reasoning:
                 body.setdefault("reasoning", DEFAULT_CHAT_REASONING)
             # Ask OpenRouter to include the cost of the call in the response.
             body["usage"] = {"include": True}

@@ -103,6 +103,8 @@ class OpenRouterClient:
     def _post(self, url: str, body: dict[str, Any], call: str, source: str | None, result_key: str) -> dict[str, Any]:
         if not self.configured:
             raise LlmNotConfigured("OPENROUTER_API_KEY is not set")
+        # Only providers with zero data retention that neither store nor train on the prompt.
+        body = {**body, "provider": {"data_collection": "deny", "zdr": True}}
         record = LlmCall(call=call, source=source, model=body["model"])
         self.session.add(record)
         self.session.commit()

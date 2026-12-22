@@ -73,7 +73,8 @@
 
 # Say in one sentence what is most likely to cost the candidate a planned interview round, from its
 # finished prep sheet, the posting and the record (run in the worker after each prep sheet, and once
-# for a sheet without it when the round is opened).
+# for a sheet without it when the round is opened). Reasons, so it weighs the job against the record
+# instead of repeating the gaps or making up experience.
 # kind: chat | used in: app.tasks.interview_prep
 # interview_prep_watch_out = "deepseek/deepseek-v4.1-flash-1214"
 

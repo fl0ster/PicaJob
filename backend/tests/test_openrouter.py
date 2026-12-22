@@ -146,6 +146,15 @@ def test_default_chat_model_runs_without_reasoning(service_factory, requests_see
     assert "reasoning" not in bodies[1]  # any other model keeps its own default
 
 
+def test_call_can_let_the_default_model_reason(service_factory, requests_seen, db_session):
+    service = service_factory(lambda req: httpx.Response(200, json=_completion("x")))
+    reasoning_call = ChatCall(
+        key="test_reason", source="tests.reason", model=DEFAULT_CHAT_MODEL, purpose="t", used_in="t", reasoning=True
+    )
+    service.chat("hi", call=reasoning_call)
+    assert "reasoning" not in json.loads(requests_seen[0].content)  # model default ("high")
+
+
 def test_source_override_keeps_the_calls_model(service_factory, requests_seen, db_session):
     service = service_factory(lambda req: httpx.Response(200, json=_completion("x")))
     service.chat("hi", call=TEST_CHAT, source="tests.other")
