@@ -23,7 +23,7 @@
 # Summarise the candidate's details and work history into the profile text that jobs are scored
 # against.
 # kind: chat | used in: app.services.candidate_profile
-# candidate_profile = "openai/gpt-4o-mini"
+# candidate_profile = "deepseek/deepseek-v4.1-flash-1214"
 
 # Probability per role category of the job feed that it fits the candidate's work history (the %
 # on the category pills the candidate opts in to). One call per work history; cached until it
@@ -38,7 +38,7 @@
 
 # Extract the ordered interview stages (title, duration) from the text as JSON.
 # kind: chat | used in: app.tasks.parse.parse (also app.tasks.gmail.interview_steps)
-# interview_steps_extract = "openai/gpt-4o-mini"
+# interview_steps_extract = "deepseek/deepseek-v4.1-flash-1214"
 
 # Yes/no: are the extracted interview stages faithful to the text? Unfaithful extractions are
 # dropped.
@@ -48,7 +48,7 @@
 # List the hard skills named in a job description, each with a quote that is checked against the
 # text.
 # kind: chat | used in: app.tasks.parse.parse
-# parse_technologies = "openai/gpt-4o-mini"
+# parse_technologies = "deepseek/deepseek-v4.1-flash-1214"
 
 # Probability that a parsed job is a good match for the candidate profile (the job's score).
 # kind: decision | used in: app.tasks.evaluate.evaluate
@@ -57,40 +57,41 @@
 
 # Short human-readable explanation of why a job got its score (on demand from the job page).
 # kind: chat | used in: app.services.score_explanation
-# job_score_explanation = "openai/gpt-4o-mini"
+# job_score_explanation = "deepseek/deepseek-v4.1-flash-1214"
 
 # Score (1-10) and recommend whether an offered role is a sensible career move compared with the
 # work history (run in the worker when an application reaches the offer stage).
 # kind: chat | used in: app.tasks.career_growth
-# offer_career_growth = "openai/gpt-4o-mini"
+# offer_career_growth = "deepseek/deepseek-v4.1-flash-1214"
 
 # Write the prep sheet of a planned interview round: questions on the sent CV's lines, honest
 # answers to the posting's requirements the work history does not cover, likely questions answered
 # from journal notes, and questions to ask (run in the worker when the user asks for it on the
 # interview card).
 # kind: chat | used in: app.tasks.interview_prep
-# interview_prep = "openai/gpt-4o-mini"
+# interview_prep = "deepseek/deepseek-v4.1-flash-1214"
 
 # Say in one sentence what is most likely to cost the candidate a planned interview round, from its
 # finished prep sheet, the posting and the record (run in the worker after each prep sheet, and once
-# for a sheet without it when the round is opened).
+# for a sheet without it when the round is opened). Reasons, so it weighs the job against the record
+# instead of repeating the gaps or making up experience.
 # kind: chat | used in: app.tasks.interview_prep
-# interview_prep_watch_out = "anthropic/claude-haiku-5.5"
+# interview_prep_watch_out = "deepseek/deepseek-v4.1-flash-1214"
 
 # Prefill a new work history entry (description, skills) from the accepted job's
 # description.
 # kind: chat | used in: app.tasks.work_history.prefill
-# work_history_prefill = "openai/gpt-4o-mini"
+# work_history_prefill = "deepseek/deepseek-v4.1-flash-1214"
 
 # Polish one month of a position's raw work-journal notes into a summary, accomplishments and
 # skills, using only facts from the notes.
 # kind: chat | used in: app.services.work_journal
-# journal_month_summary = "openai/gpt-4o-mini"
+# journal_month_summary = "deepseek/deepseek-v4.1-flash-1214"
 
 # Write a position's CV description from its monthly work-journal summaries (used while the
 # user's own description is blank).
 # kind: chat | used in: app.services.work_journal
-# journal_role_context = "openai/gpt-4o-mini"
+# journal_role_context = "deepseek/deepseek-v4.1-flash-1214"
 
 # Yes/no: is every statement of a generated journal summary or description supported by its
 # source notes? Unfaithful texts are retried, then discarded.
@@ -100,7 +101,7 @@
 # Draft short quick-log phrases (the dashboard's work log pills) from a position's latest
 # work-journal notes.
 # kind: chat | used in: app.tasks.work_history.journal
-# journal_suggestions = "openai/gpt-4o-mini"
+# journal_suggestions = "deepseek/deepseek-v4.1-flash-1214"
 
 # Probability that an e-mail is a rejection of one of the candidate's applications.
 # kind: decision | used in: app.tasks.gmail.rejections
@@ -108,11 +109,11 @@
 
 # Read the company and role an e-mail is about, to match it to an application.
 # kind: chat | used in: app.tasks.gmail.rejections (also app.tasks.gmail.interview_steps)
-# mail_company_and_role = "openai/gpt-4o-mini"
+# mail_company_and_role = "deepseek/deepseek-v4.1-flash-1214"
 
 # Extract candidate details and work history as JSON from the text of an uploaded CV PDF.
 # kind: chat | used in: app.tasks.cv_import.extract
-# cv_import = "openai/gpt-4o-mini"
+# cv_import = "deepseek/deepseek-v4.1-flash-1214"
 
 # Probability that a past role is relevant to the target job; decides which roles are listed in
 # full.
@@ -121,28 +122,28 @@
 
 # Rewrite a role's project context paragraph for the target job.
 # kind: chat | used in: app.tasks.cv.generate
-# cv_context = "openai/gpt-4o-mini"
+# cv_context = "deepseek/deepseek-v4.1-flash-1214"
 
 # Select and order a role's skills for the target job.
 # kind: chat | used in: app.tasks.cv.generate
-# cv_tech = "openai/gpt-4o-mini"
+# cv_tech = "deepseek/deepseek-v4.1-flash-1214"
 
 # Condense an older / less relevant role into a one-line 'Additional experience' entry.
 # kind: chat | used in: app.tasks.cv.generate
-# cv_early = "openai/gpt-4o-mini"
+# cv_early = "deepseek/deepseek-v4.1-flash-1214"
 
 # Group the CV's skills into categories.
 # kind: chat | used in: app.tasks.cv.generate
-# cv_categories = "openai/gpt-4o-mini"
+# cv_categories = "deepseek/deepseek-v4.1-flash-1214"
 
 # Write the CV's summary paragraph tailored to the target job.
 # kind: chat | used in: app.tasks.cv.generate
-# cv_summary = "openai/gpt-4o-mini"
+# cv_summary = "deepseek/deepseek-v4.1-flash-1214"
 
 # Choose the headline role title shown at the top of the CV.
 # kind: chat | used in: app.tasks.cv.generate
-# cv_role = "openai/gpt-4o-mini"
+# cv_role = "deepseek/deepseek-v4.1-flash-1214"
 
 # Pick the core skills highlighted in the CV header.
 # kind: chat | used in: app.tasks.cv.generate
-# cv_core_tech = "openai/gpt-4o-mini"
+# cv_core_tech = "deepseek/deepseek-v4.1-flash-1214"

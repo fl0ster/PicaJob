@@ -48,7 +48,15 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.llm_calls import CALLS_BY_KEY, ChatCall, DecisionCall, LlmCall, resolve_route
+from app.llm_calls import (
+    CALLS_BY_KEY,
+    DEFAULT_CHAT_MODEL,
+    DEFAULT_CHAT_REASONING,
+    ChatCall,
+    DecisionCall,
+    LlmCall,
+    resolve_route,
+)
 from app.llm_providers import Provider, Route
 from app.models import OpenRouterUsage, utcnow
 from app.services.llm_access import llm_status
@@ -212,6 +220,7 @@ class OpenRouterService:
             temperature=temperature,
             max_tokens=max_tokens,
             extra=extra,
+            reasoning=call.reasoning,
         )
         raw, usage = self._call(
             route,
@@ -289,6 +298,7 @@ class OpenRouterService:
         temperature: float | None,
         max_tokens: int | None,
         extra: dict[str, Any] | None,
+        reasoning: bool = False,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {"model": route.model, "messages": messages}
         if temperature is not None:
@@ -298,6 +308,8 @@ class OpenRouterService:
         if extra:
             body.update(extra)
         if route.provider.is_openrouter:
+            if route.model == DEFAULT_CHAT_MODEL and not reasoning:
+                body.setdefault("reasoning", DEFAULT_CHAT_REASONING)
             # Ask OpenRouter to include the cost of the call in the response.
             body["usage"] = {"include": True}
             self._apply_privacy(body)

@@ -12,6 +12,11 @@ from typing import Literal
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1214"
+"""Cheap, recent chat model with zero-data-retention providers on OpenRouter."""
+DEFAULT_CHAT_REASONING = {"effort": "none"}
+"""Sent with :data:`DEFAULT_CHAT_MODEL`, which otherwise reasons at "high" and is slower and dearer."""
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="JOB_REPOSITORY_", env_file=".env", extra="ignore")
@@ -39,7 +44,7 @@ class Settings(BaseSettings):
     openrouter_decisions_url: str = "https://openrouter.ai/api/alpha/decisions"
     openrouter_timeout: float = 120.0
     openrouter_chat_model: str = Field(
-        "openai/gpt-4o-mini",
+        DEFAULT_CHAT_MODEL,
         validation_alias=AliasChoices("JOB_REPOSITORY_OPENROUTER_CHAT_MODEL", "OPENROUTER_CHAT_MODEL"),
     )
     openrouter_decision_model: str = Field(

@@ -15,7 +15,7 @@ from typing import Any
 import httpx
 from sqlalchemy.orm import Session
 
-from pica_job_repository.config import Settings, get_settings
+from pica_job_repository.config import DEFAULT_CHAT_MODEL, DEFAULT_CHAT_REASONING, Settings, get_settings
 from pica_job_repository.store import LlmCall
 
 
@@ -73,6 +73,8 @@ class OpenRouterClient:
         }
         if temperature is not None:
             body["temperature"] = temperature
+        if body["model"] == DEFAULT_CHAT_MODEL:
+            body["reasoning"] = DEFAULT_CHAT_REASONING
         raw = self._post(f"{self.settings.openrouter_base_url.rstrip('/')}/chat/completions", body, call, source, "choices")
         try:
             content = raw["choices"][0]["message"]["content"]
@@ -101,6 +103,8 @@ class OpenRouterClient:
     def _post(self, url: str, body: dict[str, Any], call: str, source: str | None, result_key: str) -> dict[str, Any]:
         if not self.configured:
             raise LlmNotConfigured("OPENROUTER_API_KEY is not set")
+        # Only providers with zero data retention that neither store nor train on the prompt.
+        body = {**body, "provider": {"data_collection": "deny", "zdr": True}}
         record = LlmCall(call=call, source=source, model=body["model"])
         self.session.add(record)
         self.session.commit()
