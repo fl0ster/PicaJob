@@ -50,6 +50,8 @@ export type Extensions = {
   setupWizard: ComponentType<SetupWizardProps> | null
   /** One short line saying why AI features are off, when the default wording does not fit. */
   llmShortReason: ((status: LlmStatus) => string | null) | null
+  /** Told of each crash an error boundary caught (its view then shows the error state instead). */
+  onRenderError: ((error: unknown) => void) | null
 }
 
 const extensions: Extensions = {
@@ -60,6 +62,7 @@ const extensions: Extensions = {
   authRoutes: null,
   setupWizard: null,
   llmShortReason: null,
+  onRenderError: null,
 }
 
 export function configureExtensions(more: Partial<Extensions>): void {
