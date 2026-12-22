@@ -7,6 +7,7 @@ import os
 import secrets
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,6 +24,10 @@ class Settings(BaseSettings):
     """Bearer token of the scraper that may push (``/v1/ingest``). Empty: one is generated
     into ``ingest_token_file`` (see ``effective_ingest_token``). Ingest is never open."""
     ingest_token_file: Path = Path("/data/ingest-token")
+    worker: Literal["embedded", "external"] = "embedded"
+    """Where pushed pages are parsed: ``embedded``, a thread of the API; ``external``, worker
+    processes of their own (``python -m pica_job_repository worker``), so parsing never
+    takes CPU from requests and can run on more cores."""
     retention_days: int = 30
     """Postings no listing showed for this long are pruned; a feed client away longer misses them."""
 

@@ -40,6 +40,8 @@ class FakeRepository:
         self.down = False
         self.duplicate_html: set[str] = set()
         self.failing_html: set[str] = set()
+        self.queues = False
+        """Answer ``queued`` for a new page, as repositories with a parse queue do."""
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if self.down:
@@ -57,9 +59,12 @@ class FakeRepository:
             return httpx.Response(500)
         if body["html"] in self.duplicate_html:
             return httpx.Response(200, json={"status": "duplicate", "id": None})
-        status = "known" if body["link"] in self.pages else "new"
+        if body["link"] in self.pages:
+            return httpx.Response(200, json={"status": "known", "id": len(self.pages)})
         self.pages[body["link"]] = body["html"]
-        return httpx.Response(200, json={"status": status, "id": len(self.pages)})
+        if self.queues:
+            return httpx.Response(200, json={"status": "queued", "id": None})
+        return httpx.Response(200, json={"status": "new", "id": len(self.pages)})
 
 
 @pytest.fixture(autouse=True)

@@ -12,23 +12,24 @@ import secrets
 import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.responses import JSONResponse
 from pica_jobparse.text.company import COMPANY_KEY_VERSION
 from pica_jobparse.text.role_category import LABELS, OTHER, ROLE_CATEGORIES
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from pica_job_repository import __version__, embedding, enrich, extract, ingest, safe_fetch
+from pica_job_repository import __version__, embedding, enrich, extract, ingest, safe_fetch, worker
 from pica_job_repository.companies import company_for
 from pica_job_repository.config import Settings, get_settings
 from pica_job_repository.db import init_db, session_factory
 from pica_job_repository.feed import category_counts, postings_page, run_pruner
 from pica_job_repository.llm import LlmError, LlmNotConfigured, OpenRouterClient
-from pica_job_repository.store import Company, Posting, Source, aware
+from pica_job_repository.store import Company, Posting, QueuedPage, Source, State, aware
 
 log = logging.getLogger(__name__)
 
@@ -212,7 +213,9 @@ class EmbeddableOut(BaseModel):
 
 class IngestOut(BaseModel):
     status: str
-    """``new``, ``known`` (link stored before) or ``duplicate`` (same offer under another link)."""
+    """``queued`` (parsed and stored shortly, by the worker) or ``known`` (link stored before,
+    with its ``id``). Versions before the queue answered ``new`` or ``duplicate`` instead of
+    ``queued``."""
     id: int | None
 
 
@@ -277,15 +280,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         init_db()
         settings.effective_ingest_token()  # create the token file now, for a bundled scraper
         stop = threading.Event()
-        pruner = threading.Thread(
-            target=run_pruner, args=(session_factory(), settings.retention_days, stop), name="pruner", daemon=True
-        )
-        pruner.start()
+        threads = [
+            threading.Thread(
+                target=run_pruner, args=(session_factory(), settings.retention_days, stop), name="pruner", daemon=True
+            )
+        ]
+        if settings.worker == "embedded":
+            threads.append(
+                threading.Thread(
+                    target=worker.run_worker, args=(session_factory(), stop, app.state.wake), name="worker", daemon=True
+                )
+            )
+        for thread in threads:
+            thread.start()
         try:
             yield
         finally:
             stop.set()
-            pruner.join(timeout=10)
+            app.state.wake.set()
+            for thread in threads:
+                thread.join(timeout=10)
 
     app = FastAPI(
         title="Pica job repository",
@@ -295,10 +309,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=None if settings.token else "/v1/docs",
         openapi_url=None if settings.token else "/v1/openapi.json",
     )
+    app.state.wake = threading.Event()
+    """Set when a page is queued: the embedded worker parses it without waiting for its poll."""
 
     @app.get("/healthz", include_in_schema=False)
-    def healthz() -> dict[str, str]:
-        return {"status": "ok"}
+    def healthz(
+        session: SessionDep,
+        max_ingest_age: Annotated[int | None, Query(ge=1)] = None,
+        max_queue_age: Annotated[int | None, Query(ge=1)] = None,
+    ) -> JSONResponse:
+        """``ok`` when the database answers; 503 otherwise. Optional checks for monitors (no
+        token, so it says nothing more than the failing check): ``max_ingest_age`` fails when
+        no scraper reported a listing for that many seconds, ``max_queue_age`` when a page
+        has waited that long to be parsed (the worker is down or behind)."""
+        try:
+            now = datetime.now(UTC)
+            last_ingest = session.get(State, State.LAST_INGEST_AT)
+            oldest_queued = aware(session.scalar(select(func.min(QueuedPage.received_at))))
+        except Exception:
+            log.exception("Health check: the database does not answer")
+            return JSONResponse({"status": "database unavailable"}, status_code=503)
+        if max_ingest_age is not None and (
+            last_ingest is None or datetime.fromisoformat(last_ingest.value) < now - timedelta(seconds=max_ingest_age)
+        ):
+            return JSONResponse({"status": "no recent ingest"}, status_code=503)
+        backlog = oldest_queued is not None and max_queue_age is not None
+        if backlog and oldest_queued < now - timedelta(seconds=max_queue_age):
+            return JSONResponse({"status": "parse backlog"}, status_code=503)
+        return JSONResponse({"status": "ok"})
 
     v1 = Depends(require_token)
 
@@ -330,7 +368,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/v1/ingest/postings", response_model=IngestOut, dependencies=[ingest_auth])
     def ingest_posting(body: PostingIn, session: SessionDep) -> IngestOut:
-        status, posting_id = ingest.ingest_posting(session, body.source, body.link, body.html)
+        """Queues the page; the worker parses and stores it."""
+        status, posting_id = ingest.enqueue(session, body.source, body.link, body.html)
+        if status == "queued":
+            app.state.wake.set()
         return IngestOut(status=status, id=posting_id)
 
     # --- feed -------------------------------------------------------------------------------

@@ -8,11 +8,11 @@ from functools import lru_cache
 from pathlib import Path
 
 from pica_jobparse.text.role_category import OTHER
-from sqlalchemy import Engine, create_engine, event, inspect, text
+from sqlalchemy import Engine, create_engine, delete, event, inspect, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from pica_job_repository.config import get_settings
-from pica_job_repository.store import Base
+from pica_job_repository.store import Base, PostingHtml, StoredPage, compress
 
 log = logging.getLogger(__name__)
 
@@ -35,18 +35,26 @@ VACUUM_STEP_PAGES = 2000
 """Pages ``reclaim_space`` gives back per transaction, so ingest waits only briefly."""
 
 
-def make_engine(url: str) -> Engine:
-    engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {})
-    if url.startswith("sqlite"):
+COMPRESS_BATCH = 100
+"""Pages ``compress_legacy_pages`` moves per transaction."""
 
-        @event.listens_for(engine, "connect")
-        def _pragmas(dbapi_connection, _record):  # pragma: no cover - trivial
-            cursor = dbapi_connection.cursor()
-            cursor.execute("PRAGMA journal_mode=WAL")
-            cursor.execute("PRAGMA busy_timeout=10000")
-            cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.execute(f"PRAGMA journal_size_limit={WAL_SIZE_LIMIT}")
-            cursor.close()
+
+def make_engine(url: str) -> Engine:
+    """SQLite (a file, one writer; the default) or any SQLAlchemy URL, such as Postgres
+    (``postgresql+psycopg://...``, the ``postgres`` extra), which lets several API and worker
+    processes share one database."""
+    if not url.startswith("sqlite"):
+        return create_engine(url, pool_pre_ping=True)
+    engine = create_engine(url, connect_args={"check_same_thread": False})
+
+    @event.listens_for(engine, "connect")
+    def _pragmas(dbapi_connection, _record):  # pragma: no cover - trivial
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA busy_timeout=10000")
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute(f"PRAGMA journal_size_limit={WAL_SIZE_LIMIT}")
+        cursor.close()
 
     return engine
 
@@ -82,7 +90,7 @@ def _move_html_out(engine: Engine) -> None:
     ``MOVE_HTML_BATCH`` postings per commit, then drop the column. Resumable: a restart
     mid-way carries on with the postings that still hold their page."""
     with engine.connect() as conn:
-        if "html" not in {c["name"] for c in inspect(conn).get_columns("postings")}:
+        if engine.dialect.name != "sqlite" or "html" not in {c["name"] for c in inspect(conn).get_columns("postings")}:
             return
     log.info("Moving stored pages to the posting_html table (once; may take minutes on a Raspberry Pi)")
     last, moved = 0, 0
@@ -134,6 +142,23 @@ def init_db(engine: Engine | None = None) -> None:
     if done:
         log.info("Gave %d stored postings the role category %r", done, OTHER)
     enable_incremental_vacuum(engine)
+
+
+def compress_legacy_pages(session: Session, batch: int = COMPRESS_BATCH) -> int:
+    """Move the uncompressed pages of older versions (``posting_html``) to ``posting_pages``,
+    compressed, ``batch`` per commit. Returns how many moved (0 once ``posting_html`` is
+    empty). Run by the housekeeping pass, so startup does not wait on it."""
+    moved = 0
+    while rows := session.execute(select(PostingHtml.posting_id, PostingHtml.html).limit(batch)).all():
+        ids = [posting_id for posting_id, _ in rows]
+        done = set(session.scalars(select(StoredPage.posting_id).where(StoredPage.posting_id.in_(ids))))
+        session.add_all(StoredPage(posting_id=i, html_z=compress(html)) for i, html in rows if i not in done)
+        session.execute(delete(PostingHtml).where(PostingHtml.posting_id.in_(ids)))
+        session.commit()
+        moved += len(rows)
+    if moved:
+        log.info("Compressed %d stored pages", moved)
+    return moved
 
 
 def _sqlite_file(engine: Engine) -> Path | None:

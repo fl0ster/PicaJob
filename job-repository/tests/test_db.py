@@ -4,11 +4,11 @@ pages move to ``posting_html``, nothing else changes."""
 
 from datetime import UTC, datetime
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, inspect, select, text
 
 from pica_job_repository import db
 from pica_job_repository.feed import prune
-from pica_job_repository.store import Posting, PostingHtml, Source
+from pica_job_repository.store import Posting, PostingHtml, Source, StoredPage
 
 OLD_POSTINGS = """
 CREATE TABLE postings (
@@ -56,10 +56,35 @@ def test_a_pruned_posting_takes_its_page_along(session):
     old = datetime(2020, 1, 1, tzinfo=UTC)
     session.add(Source(key="x", name="X"))
     session.commit()
-    session.add(Posting(source_key="x", link="https://x/1", first_seen_at=old, last_seen_at=old, page=PostingHtml(html="p")))
+    dates = {"first_seen_at": old, "last_seen_at": old}
+    session.add_all(
+        [
+            Posting(source_key="x", link="https://x/1", page=StoredPage.of("p"), **dates),
+            Posting(source_key="x", link="https://x/2", legacy_page=PostingHtml(html="p"), **dates),
+        ]
+    )
     session.commit()
-    assert prune(session, retention_days=30) == 1
+    assert prune(session, retention_days=30) == 2
+    assert session.scalar(text("SELECT count(*) FROM posting_pages")) == 0
     assert session.scalar(text("SELECT count(*) FROM posting_html")) == 0
+
+
+def test_legacy_pages_are_compressed_in_batches(session):
+    session.add(Source(key="x", name="X"))
+    session.commit()
+    session.add_all(
+        Posting(source_key="x", link=f"https://x/{n}", legacy_page=PostingHtml(html=f"<html>{n}" + " job" * 5000))
+        for n in range(5)
+    )
+    session.commit()
+    raw = session.scalar(text("SELECT sum(length(html)) FROM posting_html"))
+    assert db.compress_legacy_pages(session, batch=2) == 5
+    assert db.compress_legacy_pages(session) == 0
+    assert session.scalar(text("SELECT count(*) FROM posting_html")) == 0
+    assert session.scalar(text("SELECT sum(length(html_z)) FROM posting_pages")) * 10 < raw
+    session.expire_all()
+    posting = session.scalar(select(Posting).where(Posting.link == "https://x/3"))
+    assert posting.html.startswith("<html>3 job") and posting.legacy_page is None
 
 
 def _fill_and_delete(engine, rows: int = 400) -> None:
