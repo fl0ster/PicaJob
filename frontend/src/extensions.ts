@@ -48,6 +48,9 @@ export type Extensions = {
   /** Shown to a signed-in account not set up yet, in place of the app's own setup wizard
    * (onboarding/OnboardingWizard.tsx), whose parts it can reuse. */
   setupWizard: ComponentType<SetupWizardProps> | null
+  /** The job repository is always the server's (`JOB_REPOSITORY_URL`, which must be set): the job
+   * categories popup does not offer to change it. */
+  fixedJobRepository: boolean
   /** One short line saying why AI features are off, when the default wording does not fit. */
   llmShortReason: ((status: LlmStatus) => string | null) | null
   /** Told of each crash an error boundary caught (its view then shows the error state instead). */
@@ -61,6 +64,7 @@ const extensions: Extensions = {
   accountSection: null,
   authRoutes: null,
   setupWizard: null,
+  fixedJobRepository: false,
   llmShortReason: null,
   onRenderError: null,
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { describeError } from '../cv/api.ts'
+import { getExtensions } from '../extensions.ts'
 import { useStore } from '../shell/store.ts'
 import CategoryPicker from './CategoryPicker.tsx'
 import {
@@ -13,7 +14,8 @@ import { loadFeed } from './feed.ts'
 import { RepositorySection } from './Repository.tsx'
 
 /** Popup to opt in to or out of job categories later (from the add-job pill or the empty feed).
- * The job repository they come from is set up here too, folded away while it works. */
+ * The job repository they come from is set up here too, folded away while it works (unless a
+ * wrapping build fixed it: `fixedJobRepository`). */
 export default function JobCategoriesDialog({ onClose }: { onClose: () => void }) {
   const data = useStore(jobCategoriesStore)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -101,13 +103,15 @@ export default function JobCategoriesDialog({ onClose }: { onClose: () => void }
         </button>
       </header>
       <div className="company-dialog-body match-body">
-        <RepositorySection
-          // Another repository has other categories: toggles made for the old one are dropped.
-          onSaved={() => {
-            setPicked(null)
-            setSaveError(null)
-          }}
-        />
+        {!getExtensions().fixedJobRepository && (
+          <RepositorySection
+            // Another repository has other categories: toggles made for the old one are dropped.
+            onSaved={() => {
+              setPicked(null)
+              setSaveError(null)
+            }}
+          />
+        )}
         {data ? (
           <>
             {!data.repository_configured ? (
