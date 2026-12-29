@@ -53,6 +53,9 @@ export type Extensions = {
   fixedJobRepository: boolean
   /** One short line saying why AI features are off, when the default wording does not fit. */
   llmShortReason: ((status: LlmStatus) => string | null) | null
+  /** The worker mascot's line while the LLM allowance is used up, in place of "AI features paused
+   * until <the date it resets>": for an allowance that does not reset each month. */
+  llmExhaustedNote: string | null
   /** Told of each crash an error boundary caught (its view then shows the error state instead). */
   onRenderError: ((error: unknown) => void) | null
 }
@@ -66,6 +69,7 @@ const extensions: Extensions = {
   setupWizard: null,
   fixedJobRepository: false,
   llmShortReason: null,
+  llmExhaustedNote: null,
   onRenderError: null,
 }
 

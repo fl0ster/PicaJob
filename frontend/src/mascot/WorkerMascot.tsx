@@ -7,6 +7,7 @@ import { NotWaitingError, queueApi, type QueueJob, type QueueStatus } from '../q
 import { jobCompany, jobLabel, jobTitle, kindAbout, kindLabel } from '../queue/labels.ts'
 import { useLlmStatus } from '../llm/store.ts'
 import { pageHref, pageShown } from '../shell/nav.ts'
+import { getExtensions } from '../extensions.ts'
 
 const CELEBRATE_DELAY_MS = 2000
 
@@ -68,7 +69,8 @@ function resetDate(iso: string): string {
 /**
  * Background worker status, told by the magpie: it works while a job runs, eyes the
  * sun and moon passing while jobs wait (or the first status loads), hops once all queued jobs are finished and frets when the worker is unreachable.
- * It goes hungry once this month's LLM allowance is used up: AI features are paused until it resets or is raised.
+ * It goes hungry once this month's LLM allowance is used up: AI features are paused until it resets or is raised
+ * (a build whose allowance does not reset names that in `llmExhaustedNote`).
  * Click it for the current and pending jobs (each waiting one can be cancelled, or all at once), and
  * for why AI features are off. While a job offer
  * is scored the pill names it, and the jobs still to come ride in from the left (`JobTicker`).
@@ -158,7 +160,7 @@ export default function WorkerMascot() {
   } else if (hungry) {
     mood = 'hungry'
     title = 'Out of LLM allowance'
-    sub = `AI features paused until ${resetDate(llm.resets_at)}`
+    sub = getExtensions().llmExhaustedNote ?? `AI features paused until ${resetDate(llm.resets_at)}`
   } else if (!status) {
     mood = 'waiting'
     title = 'Checking on the worker'
