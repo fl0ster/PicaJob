@@ -569,6 +569,14 @@ def get_tex(
 @router.get("/{cv_id}/pipeline", response_model=dict[str, Any])
 def get_pipeline(cv_id: int, session: Annotated[Session, Depends(get_session)]) -> dict[str, Any]:
     """What the pipeline did (relevance per role, tailored entries, timeline log, warnings);
-    for a CV with the user's edits applied, what it did for the base."""
+    for a CV with the user's edits applied, what it did for the base, with the dates this CV
+    prints."""
     cv = _get_or_404(session, cv_id)
-    return (cv.base.pipeline if cv.base is not None else cv.pipeline) or {}
+    if cv.base is None:
+        return cv.pipeline or {}
+    pipeline = dict(cv.base.pipeline or {})
+    dates = (cv.pipeline or {}).get("dates") or {}
+    for where in ("main", "early"):
+        if where in pipeline:
+            pipeline[where] = [entry | dates.get(str(entry.get("id")), {}) for entry in pipeline[where]]
+    return pipeline
