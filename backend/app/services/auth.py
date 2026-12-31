@@ -4,9 +4,11 @@ There is a single account. The first visit creates it (``register``) for the ``d
 tenant, which holds all the data; after that nobody else can register. ``create_account`` is
 the building block underneath, for a deployment that hands out tenants of its own.
 
-Passwords are hashed with scrypt from the standard library (no dependency, armv7
-included). A session is a random token in an HttpOnly cookie; the database keeps only its
-SHA-256, so there is no signing secret to generate, store or configure.
+Passwords are hashed with scrypt from the standard library, at the cost OWASP recommends. A
+password hashed at another cost is hashed again when its owner next signs in.
+
+A session is a random token in an HttpOnly cookie; the database keeps only its SHA-256, so
+there is no signing secret to generate, store or configure.
 
 Locked out? From the API container:
 ``python -m app.services.auth reset-password <username>`` prints a new password and signs
@@ -19,17 +21,21 @@ import hashlib
 import hmac
 import secrets
 import sys
+import threading
 from datetime import timedelta
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Tenant, User, UserSession, utcnow
 from app.tenancy import DEFAULT_TENANT
 
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**14, 8, 1
-"""16 MiB per hash: well within a Raspberry Pi 2."""
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**17, 8, 1
+"""128 MiB per hash: what OWASP's Password Storage Cheat Sheet recommends for scrypt."""
+
+_HASHING = threading.BoundedSemaphore(2)
+"""Held during each hash, so that a burst of sign-ins cannot use up the server's memory."""
 
 _DUMMY_HASH: str | None = None
 
@@ -38,19 +44,35 @@ class RegistrationClosed(Exception):
     """Self-hosted, and the one account already exists."""
 
 
+def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    # OpenSSL refuses to use more than 32 MiB unless told otherwise; this allows twice the need.
+    maxmem = 2 * 128 * r * (n + p + 2)
+    with _HASHING:
+        return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=32, maxmem=maxmem)
+
+
+def _hash_prefix() -> str:
+    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}$"
+
+
 def hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, dklen=32)
-    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${salt.hex()}${digest.hex()}"
+    digest = _scrypt(password, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P)
+    return f"{_hash_prefix()}{salt.hex()}${digest.hex()}"
 
 
 def verify_password(password: str, stored: str) -> bool:
     try:
         _, n, r, p, salt, digest = stored.split("$")
-        actual = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=int(n), r=int(r), p=int(p), dklen=32)
+        actual = _scrypt(password, bytes.fromhex(salt), int(n), int(r), int(p))
     except ValueError:
         return False
     return hmac.compare_digest(actual.hex(), digest)
+
+
+def needs_rehash(stored: str) -> bool:
+    """Whether ``stored`` was hashed at another cost than new passwords are."""
+    return not stored.startswith(_hash_prefix())
 
 
 def _token_hash(token: str) -> str:
@@ -86,7 +108,8 @@ def register(session: Session, username: str, password: str) -> User:
 
 
 def authenticate(session: Session, username: str, password: str) -> User | None:
-    """The account, when the password is right."""
+    """The account, when the password is right. A hash of another cost is then replaced
+    (committed)."""
     global _DUMMY_HASH
     user = session.scalar(select(User).where(User.username == username))
     if user is None:
@@ -94,7 +117,19 @@ def authenticate(session: Session, username: str, password: str) -> User | None:
         _DUMMY_HASH = _DUMMY_HASH or hash_password("")
         verify_password(password, _DUMMY_HASH)
         return None
-    return user if verify_password(password, user.password_hash) else None
+    stored = user.password_hash
+    # Hashed before the password is known to be right: otherwise a wrong one would be refused
+    # sooner for an account with an old, cheaper hash, which tells that the account exists.
+    replacement = hash_password(password) if needs_rehash(stored) else None
+    if not verify_password(password, stored):
+        return None
+    if replacement is not None:
+        # Only over the hash that was checked: the password may have been changed meanwhile.
+        session.execute(
+            update(User).where(User.id == user.id, User.password_hash == stored).values(password_hash=replacement)
+        )
+        session.commit()
+    return user
 
 
 def start_session(session: Session, user: User, days: int) -> str:

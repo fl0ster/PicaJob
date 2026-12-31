@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.auth import COOKIE, require_user
 from app.config import get_settings
+from app.db import session_factory
 from app.main import app
 from app.models import Tenant, User, UserSession, utcnow
 from app.services import auth
@@ -104,6 +105,53 @@ def test_password_hashes_are_salted_scrypt():
     assert first != second and first.startswith("scrypt$")
     assert auth.verify_password("pw", first) and not auth.verify_password("pW", first)
     assert not auth.verify_password("pw", "garbage")
+
+
+def test_the_real_hash_cost_works(monkeypatch):
+    """OWASP's scrypt settings, which need more memory than OpenSSL allows by default."""
+    monkeypatch.setattr(auth, "SCRYPT_N", 2**17)
+    stored = auth.hash_password("pw")
+    assert stored.startswith("scrypt$131072$8$1$")
+    assert auth.verify_password("pw", stored) and not auth.verify_password("pW", stored)
+
+
+def _stored_hash(session) -> str:
+    session.expire_all()
+    return session.scalar(select(User.password_hash))
+
+
+def test_signing_in_upgrades_an_old_hash(browser, db_session, monkeypatch):
+    browser.post("/api/auth/register", json=ADMIN)
+    old = _stored_hash(db_session)
+    monkeypatch.setattr(auth, "SCRYPT_N", 2**5)
+
+    assert browser.post("/api/auth/login", json={**ADMIN, "password": "wrong horse"}).status_code == 401
+    assert _stored_hash(db_session) == old
+
+    assert browser.post("/api/auth/login", json=ADMIN).status_code == 200
+    upgraded = _stored_hash(db_session)
+    assert auth.needs_rehash(old) and not auth.needs_rehash(upgraded)
+
+    assert browser.post("/api/auth/login", json=ADMIN).status_code == 200
+    assert _stored_hash(db_session) == upgraded  # once is enough
+
+
+def test_an_upgrade_does_not_undo_a_password_change(browser, db_session, monkeypatch):
+    browser.post("/api/auth/register", json=ADMIN)
+    monkeypatch.setattr(auth, "SCRYPT_N", 2**5)
+    changed = auth.hash_password("a new password")
+    verify = auth.verify_password
+
+    def changed_meanwhile(password, stored):
+        right = verify(password, stored)
+        db_session.execute(update(User).values(password_hash=changed))
+        db_session.commit()
+        return right
+
+    monkeypatch.setattr(auth, "verify_password", changed_meanwhile)
+    with session_factory()() as session:
+        auth.authenticate(session, "admin", ADMIN["password"])
+    assert _stored_hash(db_session) == changed
 
 
 def test_a_secure_cookie_over_https_or_when_forced(browser, monkeypatch):
