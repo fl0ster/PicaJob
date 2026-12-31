@@ -98,8 +98,12 @@ jobs:
         if: steps.bump.outputs.bump != 'none'
         env:
           BUMP: ${{ steps.bump.outputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+        # Releases count as well as tags: one whose tag was deleted still owns its version, and
+        # creating it again fails with "tag_name already exists".
         run: |
-          last=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+          releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')
+          last=$( (git tag; echo "$releases") | sed -nE '/^v[0-9]+\.[0-9]+\.[0-9]+$/p' | sort -V | tail -n1)
           if [ -z "$last" ]; then
             next=0.1.0   # the first release
           else
