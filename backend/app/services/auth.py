@@ -4,8 +4,9 @@ There is a single account. The first visit creates it (``register``) for the ``d
 tenant, which holds all the data; after that nobody else can register. ``create_account`` is
 the building block underneath, for a deployment that hands out tenants of its own.
 
-Passwords are hashed with scrypt from the standard library, at the cost OWASP recommends. A
-password hashed at another cost is hashed again when its owner next signs in.
+Passwords are hashed with scrypt from the standard library, by default at the cost OWASP
+recommends (``PASSWORD_SCRYPT_LOG2_N``; lower on a Raspberry Pi). A password hashed at another
+cost is hashed again when its owner next signs in.
 
 A session is a random token in an HttpOnly cookie; the database keeps only its SHA-256, so
 there is no signing secret to generate, store or configure.
@@ -28,11 +29,12 @@ from sqlalchemy import delete, exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models import Tenant, User, UserSession, utcnow
 from app.tenancy import DEFAULT_TENANT
 
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**17, 8, 1
-"""128 MiB per hash: what OWASP's Password Storage Cheat Sheet recommends for scrypt."""
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** get_settings().password_scrypt_log2_n, 8, 1
+"""By default 128 MiB per hash: what OWASP's Password Storage Cheat Sheet recommends for scrypt."""
 
 _HASHING = threading.BoundedSemaphore(2)
 """Held during each hash, so that a burst of sign-ins cannot use up the server's memory."""
