@@ -335,7 +335,7 @@ export default function CvSettingsPage() {
         </Checkbox>
         <p className="cs-hint">
           {draft.trim_overlaps
-            ? 'When two jobs overlap, one is trimmed or dropped, so the CV never shows parallel employment.'
+            ? 'When two jobs overlap, one is trimmed or dropped, so the CV does not show parallel employment. A job you still have is never trimmed.'
             : 'Every role keeps its own dates and nothing is dropped: overlapping jobs are listed side by side.'}
         </p>
       </Card>

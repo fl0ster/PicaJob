@@ -203,10 +203,10 @@ def test_generate_cv_runs_the_whole_pipeline(task_engine, requests_seen):
         assert [e["employer"] for e in pipeline["main"]] == ["Zartis", "VGW"]
         assert [e["employer"] for e in pipeline["early"]] == ["Old Corp"]
         assert pipeline["early"][0]["context"] == "Maintained a legacy PHP shop."
-        # Zartis (shorter, more relevant) wins the overlap; VGW keeps its larger piece.
-        assert pipeline["main"][1]["date_end"] == "Apr 2025"
+        # Zartis (shorter, more relevant) wins the overlap, but VGW is still held: not trimmed.
+        assert pipeline["main"][1]["date_end"] == "Present"
         assert pipeline["main"][0]["date_end"] == "May 2026"
-        assert any(line.startswith("trimmed") for line in pipeline["timeline_log"])
+        assert any("still held" in line for line in pipeline["timeline_log"])
 
         # 3. contexts and technologies tailored.
         assert all(e["context"] == "Shipped tailored features. Improved performance." for e in pipeline["main"])
@@ -374,7 +374,7 @@ def test_edited_cv_reuses_the_base_without_any_llm_call(task_engine, requests_se
         ("Zartis", TAILORED, "TypeScript, React Native"),
         ("VGW", TAILORED, "TypeScript, React Native"),
     ]
-    assert rendered["main"][1]["date_end"] == "Apr 2025"  # the base's trimmed period
+    assert rendered["main"][1]["date_end"] == "Present"
     assert _roles(rendered["early"])[0][:2] == ("Old Corp", "Maintained a legacy PHP shop.")
     assert rendered["categories"] == [("Mobile", ["React Native"]), ("Languages", ["TypeScript"])]
 
@@ -466,6 +466,72 @@ def test_edited_cv_brings_in_a_role_the_base_left_out(task_engine, requests_seen
     assert old_corp["context"] == "Kept the PHP shop running."
     assert (old_corp["role"], old_corp["date_start"], old_corp["date_end"]) == ("PHP Developer", "Jan 2012", "Dec 2013")
     assert [e["employer"] for e in rendered["main"]] == ["Zartis", "VGW"]
+
+
+def _trim_base(engine, base_id: int, employer: str, date_end: str, original_end: str) -> None:
+    """Make the base one that printed ``employer`` trimmed to ``date_end``."""
+    with session_factory(engine)() as session:
+        base = session.get(models.GeneratedCV, base_id)
+        pipeline = json.loads(json.dumps(base.pipeline))
+        for entry in pipeline["main"]:
+            if entry["employer"] == employer:
+                entry["date_end"] = date_end
+        for entry in pipeline["relevance"]:
+            if entry["employer"] == employer:
+                entry["date_end"] = original_end
+        base.pipeline = pipeline
+        session.commit()
+
+
+def _dates(entries: list[dict]) -> dict[str, tuple]:
+    return {e["employer"]: (e["date_start"], e["date_end"]) for e in entries}
+
+
+@pytest.mark.parametrize("trim_overlaps", [True, False])
+def test_edited_cv_prints_a_role_still_held_in_full(task_engine, requests_seen, rendered, trim_overlaps):
+    """The base was made when roles still held were trimmed too."""
+    base_id = _base(task_engine, requests_seen)
+    _trim_base(task_engine, base_id, "VGW", "Apr 2025", "Present")
+    with session_factory(task_engine)() as session:
+        session.scalars(select(models.CVSettings)).one().trim_overlaps = trim_overlaps
+        session.commit()
+    cv_id = _edited(task_engine, base_id, roles={"VGW": "main"})
+
+    assert generate_task.generate_cv(cv_id)["status"] == "finished"
+
+    assert _dates(rendered["main"])["VGW"] == ("Jul 2024", "Present")
+    with session_factory(task_engine)() as session:
+        vgw = _ids(task_engine)["VGW"]
+        # Recorded for the CV's report.
+        assert session.get(models.GeneratedCV, cv_id).pipeline == {
+            "dates": {str(vgw): {"date_start": "Jul 2024", "date_end": "Present"}}
+        }
+
+
+@pytest.mark.parametrize(("trim_overlaps", "printed"), [(True, "Dec 2025"), (False, "May 2026")])
+def test_edited_cv_follows_the_overlap_setting(task_engine, requests_seen, rendered, trim_overlaps, printed):
+    """Turning trimming off reaches a CV made from a base that was trimmed."""
+    base_id = _base(task_engine, requests_seen)
+    _trim_base(task_engine, base_id, "Zartis", "Dec 2025", "May 2026")
+    with session_factory(task_engine)() as session:
+        session.scalars(select(models.CVSettings)).one().trim_overlaps = trim_overlaps
+        session.commit()
+    cv_id = _edited(task_engine, base_id, summary="Mine.")
+
+    assert generate_task.generate_cv(cv_id)["status"] == "finished"
+
+    assert _dates(rendered["main"])["Zartis"] == ("May 2025", printed)
+
+
+def test_restored_dates_leave_a_continued_role_where_the_next_one_starts():
+    def entry(role_id, start, end):
+        return {"id": role_id, "tenure": 1, "date_start": start, "date_end": end}
+
+    pipeline = {
+        "main": [entry(2, "Mar 2022", "Present"), entry(1, "Jan 2019", "Feb 2022")],
+        "relevance": [entry(2, "Mar 2022", "Present"), entry(1, "Jan 2019", "Present")],
+    }
+    assert generate_task.restored_dates(pipeline, trim_overlaps=True) == {}
 
 
 def test_edited_cv_fails_without_a_finished_base(task_engine):

@@ -1167,7 +1167,7 @@ export function CvPipelineReport({
               >
                 <p className="pl-hint">
                   Overlapping periods are resolved in favour of the longer role unless the shorter one is clearly more
-                  relevant. Roles that are a poor fit are listed anyway when fewer than
+                  relevant; a job you still have is never trimmed. Roles that are a poor fit are listed anyway when fewer than
                   {analysis.thresholds ? ` ${analysis.thresholds.min_entries}` : ' the minimum'} would remain, and
                   older roles past the limit{analysis.thresholds ? ` of ${analysis.thresholds.max_entries}` : ''} are
                   always condensed.

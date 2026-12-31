@@ -75,17 +75,58 @@ def test_losing_role_is_trimmed_not_dropped_when_it_alone_covers_months():
     assert not short.current
 
 
-def test_trimmed_current_role_is_no_longer_present():
+def test_a_role_still_held_is_never_trimmed():
+    # A long current job with shorter, more relevant ones held beside it: they win the
+    # overlap, but the job the candidate still has must not get an end date.
     roles = [
-        role("Long", date(2024, 1, 1), None, 0.9),
-        role("Side", date(2023, 1, 1), None, 0.5),  # longer, less relevant -> dropped? no:
+        role("Long", date(2014, 1, 1), None, 0.4),
+        role("Second", date(2023, 1, 1), date(2024, 6, 1), 0.9),
+        role("Third", date(2025, 1, 1), date(2025, 12, 1), 0.8),
     ]
-    # "Side" is the longer one (Jan 2023 - Nov 2026) and more... less relevant, but the
-    # shorter "Long" is relevant (>= 0.3) and at least as relevant, so it wins and "Side"
-    # is trimmed to the part before it, losing its "Present" end.
     history = build_coherent_history(roles)
-    side = next(r for r in history.main if r.employer == "Side")
-    assert side.date_end_label(TODAY) == "Dec 2023"
+    spans = {r.employer: (r.date_start, r.date_end_label(TODAY)) for r in history.main}
+    assert spans == {
+        "Long": ("Jan 2014", "Present"),
+        "Second": ("Jan 2023", "Jun 2024"),
+        "Third": ("Jan 2025", "Dec 2025"),
+    }
+    assert sum("still held" in line for line in history.log) == 2
+    assert not any("gap" in line for line in history.log)  # Long covers the months between
+
+
+def test_two_roles_still_held_are_both_listed_whole():
+    roles = [role("Long", date(2024, 1, 1), None, 0.9), role("Side", date(2023, 1, 1), None, 0.5)]
+    history = build_coherent_history(roles)
+    assert {r.employer: r.date_start for r in history.main} == {"Long": "Jan 2024", "Side": "Jan 2023"}
+    assert all(r.date_end_label(TODAY) == "Present" for r in history.main)
+
+
+def test_a_job_just_started_is_kept_beside_the_longer_one_it_overlaps():
+    roles = [
+        role("Previous", date(2020, 1, 1), date(2026, 10, 15), 0.9),
+        role("New", date(2026, 10, 16), None, 0.5),  # sticks out by a month, under min_months
+    ]
+    history = build_coherent_history(roles, min_months=3)
+    assert [(r.employer, r.date_start) for r in history.main] == [("New", "Oct 2026"), ("Previous", "Jan 2020")]
+
+
+def test_a_condensed_role_still_held_is_not_trimmed_around_the_listed_ones():
+    roles = [
+        role("Main", date(2018, 1, 1), date(2022, 12, 1), 0.9),
+        role("Side", date(2016, 1, 1), None, 0.05),
+        role("Recent", date(2026, 10, 1), None, 0.05),  # shorter than min_months
+    ]
+    history = build_coherent_history(roles, min_entries=1)
+    assert [r.employer for r in history.main] == ["Main"]
+    side = next(r for r in history.early if r.employer == "Side")
+    assert (side.date_start, side.date_end_label(TODAY)) == ("Jan 2016", "Present")
+
+
+def test_a_continued_role_left_open_ends_where_the_next_one_starts():
+    junior = role("Acme", date(2019, 1, 1), None, 0.9, tenure=1, id=1)
+    senior = role("Acme", date(2022, 3, 15), None, 0.9, tenure=1, id=2, transition="promotion")
+    history = build_coherent_history([senior, junior])
+    assert [(r.id, r.date_end_label(TODAY)) for r in history.main] == [(2, "Present"), (1, "Feb 2022")]
 
 
 def test_early_career_split_never_lists_more_than_max_entries():

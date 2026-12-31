@@ -135,6 +135,17 @@ def test_render_role_and_early_history():
     assert render_early_history([]) == ""
 
 
+def test_early_history_ends_with_the_role_that_ended_last():
+    def entry(start, end):
+        return {"role": "Dev", "employer": "X", "date_start": start, "date_end": end}
+
+    head = "{Additional Experience}{Various Companies}"
+    ended = [entry("Mar 2018", "Apr 2019"), entry("Jan 2015", "Feb 2020")]
+    assert f"{head}{{Jan 2015 -- Feb 2020}}" in render_early_history(ended)
+    held = [entry("Mar 2018", "Apr 2019"), entry("Jan 2015", "Present")]
+    assert f"{head}{{Jan 2015 -- Present}}" in render_early_history(held)
+
+
 def test_render_role_with_list_context_and_no_tech():
     tex = render_role({**MAIN[0], "context": ["a", "b"], "tech": []})
     assert "\\item a\n  \\item b" in tex

@@ -188,9 +188,9 @@ def _main_entries(session: Session, cv: GeneratedCV) -> list[dict]:
     """The roles ``cv`` lists in full, as printed: the pipeline's, or for a CV made from the
     user's edits (``base_cv_id``) the base CV's with the edits applied (see
     ``app.tasks.cv.generate.apply_overrides``)."""
-    if cv.pipeline:
-        return list(cv.pipeline.get("main") or [])
-    base = session.get(GeneratedCV, cv.base_cv_id) if cv.base_cv_id is not None else None
+    if cv.base_cv_id is None:
+        return list((cv.pipeline or {}).get("main") or [])
+    base = session.get(GeneratedCV, cv.base_cv_id)
     if base is None or not base.pipeline:
         return []
     overrides = cv.overrides or {}

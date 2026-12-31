@@ -668,6 +668,28 @@ def tailor_moved_role(application_id: int, role_id: int, placement: str) -> dict
         return made
 
 
+def restored_dates(pipeline: dict[str, Any], *, trim_overlaps: bool) -> dict[int, dict[str, str]]:
+    """``{work_history id: {"date_start", "date_end"}}`` of the roles whose dates ``pipeline``
+    trimmed but a CV made from it now must print in full: every role with ``trim_overlaps``
+    off, else those still held (see ``app.tasks.cv.history``; an older pipeline trimmed them)."""
+    original = {r["id"]: r for r in pipeline.get("relevance") or [] if r.get("id") is not None and r.get("date_start")}
+    dates: dict[int, dict[str, str]] = {}
+    continued: set[int] = set()
+    """Tenures whose newest role was seen: a later role ended the others."""
+    for entry in [*(pipeline.get("main") or []), *(pipeline.get("early") or [])]:
+        tenure = entry.get("tenure")
+        held = tenure not in continued
+        if tenure is not None:
+            continued.add(tenure)
+        role = original.get(entry.get("id"))
+        if role is None or (trim_overlaps and not (held and role["date_end"] == "Present")):
+            continue
+        whole = {key: role[key] for key in ("date_start", "date_end")}
+        if any(entry.get(key) != value for key, value in whole.items()):
+            dates[role["id"]] = whole
+    return dates
+
+
 PLACEMENTS = ("main", "early", "drop")
 """Where the user can put a role: listed in full, condensed, or left out."""
 
@@ -686,8 +708,12 @@ def apply_overrides(session: Session, cv: GeneratedCV, *, settings: Settings | N
     * ``headline_role`` / ``core_technologies`` / ``summary``: printed as they are.
     * The technology categories are fitted to the listed roles' technologies.
 
+    Dates the base trimmed are printed in full where the current settings do not trim them
+    (:func:`restored_dates`).
+
     The candidate's details, education and consent clause are the current ones. Returns
-    what to store on the row (as :func:`run_pipeline`, with ``pipeline`` ``None``)."""
+    what to store on the row (as :func:`run_pipeline`, with only the restored ``dates`` in
+    ``pipeline``, ``None`` when there are none)."""
     settings = settings or get_settings()
     today = date.today()
     base = session.get(GeneratedCV, cv.base_cv_id) if cv.base_cv_id is not None else None
@@ -703,6 +729,8 @@ def apply_overrides(session: Session, cv: GeneratedCV, *, settings: Settings | N
     techs = {int(k): list(v) for k, v in (overrides.get("techs") or {}).items()}
     tailored = {int(k): v or {} for k, v in (overrides.get("tailored") or {}).items()}
     roles = {r.id: r for r in load_roles(session, today) if r.id is not None}
+    cv_settings = get_cv_settings(session)
+    dates = restored_dates(base.pipeline, trim_overlaps=cv_settings.trim_overlaps)
 
     # (entry, where the base had it, where it goes); entries without an id (CVs from before
     # the ids were recorded) cannot be edited and stay where they were.
@@ -713,7 +741,8 @@ def apply_overrides(session: Session, cv: GeneratedCV, *, settings: Settings | N
             role_id = entry.get("id")
             if role_id is not None:
                 seen.add(role_id)
-            placed.append((dict(entry), was, placements.get(role_id, was) if role_id is not None else was))
+            entry = entry | dates.get(role_id, {})
+            placed.append((entry, was, placements.get(role_id, was) if role_id is not None else was))
     for role_id, where in placements.items():
         role = roles.get(role_id)
         if role_id in seen or where == "drop" or role is None:
@@ -775,9 +804,7 @@ def apply_overrides(session: Session, cv: GeneratedCV, *, settings: Settings | N
     out_dir.mkdir(parents=True, exist_ok=True)
     tex = render_cv(
         template=load_template(cv.theme),
-        details=details_dict(details)
-        | {"consent_text": get_cv_settings(session).consent_text}
-        | load_education(session, today),
+        details=details_dict(details) | {"consent_text": cv_settings.consent_text} | load_education(session, today),
         headline_role=headline_role,
         core_technologies=core_technologies,
         summary=summary,
@@ -795,7 +822,7 @@ def apply_overrides(session: Session, cv: GeneratedCV, *, settings: Settings | N
         "summary": summary,
         "tex_path": str(tex_path),
         "pdf_path": compiled["pdf"],
-        "pipeline": None,
+        "pipeline": {"dates": {str(role_id): whole for role_id, whole in dates.items()}} if dates else None,
     }
 
 

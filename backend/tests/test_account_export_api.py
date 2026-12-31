@@ -91,6 +91,7 @@ def _seed(session, settings) -> dict:
     session.add(parsed)
     session.flush()
     pipeline = {"main": [{"id": current.id, "role": "Lead"}], "early": [{"id": older.id}], "relevance": [{"id": older.id}]}
+    pipeline["dates"] = {str(current.id): {"date_start": "Feb 2020", "date_end": "Present"}}
     cv = GeneratedCV(job_parse_result_id=parsed.id, status="finished", pipeline=pipeline, headline_role="Lead")
     session.add(cv)
     session.flush()
@@ -236,6 +237,7 @@ def test_restore_on_a_fresh_install_rebuilds_everything(client, db_session, engi
         cv = application.generated_cv
         assert cv.pipeline["main"][0]["id"] == lead.id and cv.pipeline["early"][0]["id"] == dev.id
         assert cv.pipeline["relevance"][0]["id"] == dev.id
+        assert list(cv.pipeline["dates"]) == [str(lead.id)]
         assert open(cv.pdf_path, "rb").read() == b"%PDF-1.4 fake"
         assert cv.pdf_path.startswith(str(cv_dir(settings, cv.id)))
 
