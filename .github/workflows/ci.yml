@@ -99,11 +99,11 @@ jobs:
         env:
           BUMP: ${{ steps.bump.outputs.bump }}
           GH_TOKEN: ${{ github.token }}
-        # Releases count as well as tags: one whose tag was deleted still owns its version, and
-        # creating it again fails with "tag_name already exists".
+        # A release whose tag was deleted still owns its version: creating it again fails with
+        # "tag_name already exists". GitHub leaves those out of the releases list, so look each
+        # version up by its tag and skip the taken ones.
         run: |
-          releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')
-          last=$( (git tag; echo "$releases") | sed -nE '/^v[0-9]+\.[0-9]+\.[0-9]+$/p' | sort -V | tail -n1)
+          last=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
           if [ -z "$last" ]; then
             next=0.1.0   # the first release
           else
@@ -114,6 +114,10 @@ jobs:
               *)     next="$major.$minor.$((patch + 1))" ;;
             esac
           fi
+          while gh api "repos/${GITHUB_REPOSITORY}/releases/tags/v$next" --silent 2>/dev/null; do
+            echo "v$next is taken by an earlier release"
+            next="${next%.*}.$((${next##*.} + 1))"
+          done
           echo "Last release: ${last:-<none>}, next: v$next ($BUMP)"
           echo "version=$next" >> "$GITHUB_OUTPUT"
 
