@@ -48,6 +48,13 @@ def no_model_overrides(tmp_path, monkeypatch):
     load_model_overrides.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def cheap_password_hashes(monkeypatch):
+    """The real cost takes a good part of a second and 128 MiB for every account and sign-in."""
+    monkeypatch.setattr(auth, "SCRYPT_N", 2**4)
+    monkeypatch.setattr(auth, "_DUMMY_HASH", None)
+
+
 @pytest.fixture
 def cv_root(tmp_path):
     return tmp_path / "cv"
