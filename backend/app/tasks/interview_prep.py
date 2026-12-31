@@ -186,13 +186,14 @@ def _sentences(text: str | None) -> list[str]:
 
 def _main_entries(session: Session, cv: GeneratedCV) -> list[dict]:
     """The roles ``cv`` lists in full, as printed: the pipeline's, or for a CV made from the
-    user's edits (``base_cv_id``) the base CV's with the edits applied (see
-    ``app.tasks.cv.generate.apply_overrides``)."""
+    user's edits (``base_cv_id``) the base CV's with the edits and its restored ``dates``
+    applied (see ``app.tasks.cv.generate.apply_overrides``)."""
     if cv.base_cv_id is None:
         return list((cv.pipeline or {}).get("main") or [])
     base = session.get(GeneratedCV, cv.base_cv_id)
     if base is None or not base.pipeline:
         return []
+    dates = (cv.pipeline or {}).get("dates") or {}
     overrides = cv.overrides or {}
     placements = {str(k): v for k, v in (overrides.get("roles") or {}).items()}
     contexts = {str(k): v for k, v in (overrides.get("contexts") or {}).items() if v}
@@ -203,7 +204,7 @@ def _main_entries(session: Session, cv: GeneratedCV) -> list[dict]:
             role_id = str(entry["id"]) if entry.get("id") is not None else None
             if (placements.get(role_id, was) if role_id else was) != "main":
                 continue
-            entry = dict(entry)
+            entry = entry | dates.get(role_id, {})
             if role_id in contexts:
                 entry["context"] = contexts[role_id]
             elif was != "main":
