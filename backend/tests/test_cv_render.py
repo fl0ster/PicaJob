@@ -135,15 +135,16 @@ def test_render_role_and_early_history():
     assert render_early_history([]) == ""
 
 
-def test_early_history_ends_with_the_role_that_ended_last():
+def test_early_history_spans_all_its_roles():
     def entry(start, end):
         return {"role": "Dev", "employer": "X", "date_start": start, "date_end": end}
 
     head = "{Additional Experience}{Various Companies}"
     ended = [entry("Mar 2018", "Apr 2019"), entry("Jan 2015", "Feb 2020")]
     assert f"{head}{{Jan 2015 -- Feb 2020}}" in render_early_history(ended)
-    held = [entry("Mar 2018", "Apr 2019"), entry("Jan 2015", "Present")]
+    held = [entry("Mar 2018", "Present"), entry("Jun 2019", "Apr 2020"), entry("Jan 2015", "Feb 2016")]
     assert f"{head}{{Jan 2015 -- Present}}" in render_early_history(held)
+    assert f"{head}{{Mar 2018 -- Present}}" in render_early_history(held[:2])  # held first, not newest
 
 
 def test_render_role_with_list_context_and_no_tech():

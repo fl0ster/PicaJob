@@ -270,7 +270,7 @@ export default function CvSettingsPage() {
           <span>20</span>
         </div>
         <p className="cs-hint">
-          Up to <b>{roles(hi)}</b> get a full entry; older ones are condensed into “Additional experience”.
+          Up to <b>{roles(hi)}</b> get a full entry, jobs you still have first; older ones are condensed into “Additional experience”.
           {lo > 0 && (
             <>
               {' '}

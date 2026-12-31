@@ -292,3 +292,40 @@ def test_trim_overlaps_off_leaves_condensed_roles_untouched():
     history = build_coherent_history(roles, trim_overlaps=False, min_entries=1)
     assert [r.employer for r in history.early] == ["B"]
     assert (history.early[0].date_start, history.early[0].date_end_label(TODAY)) == ("Jun 2023", "Jun 2024")
+
+
+# --------------------------------------------------------------------------- order
+
+
+def test_roles_still_held_come_first_and_are_not_pushed_out_by_the_limit():
+    roles = [role(f"R{i}", date(2016 + 2 * i, 1, 1), date(2017 + 2 * i, 12, 1), 0.3) for i in range(5)]
+    roles.append(role("Long", date(2012, 1, 1), None, 0.9))
+    for trim_overlaps in (True, False):
+        history = build_coherent_history(roles, max_entries=3, trim_overlaps=trim_overlaps)
+        assert history.main[0].employer == "Long"
+        assert "Long" not in [r.employer for r in history.early]
+    assert [r.employer for r in history.main] == ["Long", "R4", "R3"]
+    assert [r.employer for r in history.early] == ["R2", "R1", "R0"]
+
+
+def test_a_tenure_still_held_stays_one_block():
+    roles = [
+        role("Acme", date(2019, 1, 1), date(2021, 12, 1), 0.9, tenure=1, id=1),
+        role("Acme", date(2022, 1, 1), None, 0.9, tenure=1, id=2, transition="promotion"),
+        role("Side", date(2023, 1, 1), date(2024, 1, 1), 0.9, id=3),
+        role("Other", date(2021, 6, 1), None, 0.9, id=4),
+    ]
+    history = build_coherent_history(roles, trim_overlaps=False)
+    assert [r.id for r in history.main] == [2, 1, 4, 3]
+
+
+def test_gaps_are_noted_by_date_not_by_listing_order():
+    roles = [
+        role("Long", date(2014, 1, 1), None, 0.5),
+        role("Recent", date(2023, 1, 1), date(2024, 1, 1), 0.9),
+        role("First", date(2010, 1, 1), date(2011, 12, 1), 0.9),
+    ]
+    history = build_coherent_history(roles)
+    assert [r.employer for r in history.main] == ["Long", "Recent", "First"]
+    [gap] = [line for line in history.log if "gap" in line]
+    assert gap.strip() == "note: 24-month gap between First / First role and Long / Long role"

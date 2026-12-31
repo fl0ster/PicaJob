@@ -31,8 +31,10 @@ order:
    candidate has. Where it would be, both roles are listed with the overlap; it is only
    dropped, when other roles cover all of it.
 
-3. Early career split. Roles are listed newest first. At most ``max_entries`` entries are
-   listed in full, never more; every older role is moved to ``early``. All roles of one
+3. Early career split. Roles still held are listed first, then the others, each newest first
+   (see :func:`newest_first`). At most ``max_entries`` entries are listed in full, never more;
+   every later one is moved to ``early``, so a role still held is only when there are more
+   than ``max_entries`` of those. All roles of one
    tenure count as one entry, and every earlier role of a tenure listed in full is listed
    with it (even an irrelevant one), unless it would overlap another listed role.
 
@@ -161,14 +163,27 @@ class Role:
 @dataclass
 class CoherentHistory:
     main: list[Role]
-    """Roles to list in full, newest first."""
+    """Roles to list in full, in the order of :func:`newest_first`."""
     early: list[Role]
-    """Roles to condense into one block, newest first."""
+    """Roles to condense into one block, in the same order."""
     log: list[str] = field(default_factory=list)
 
 
-def _newest_first(roles: list[Role]) -> list[Role]:
-    return sorted(roles, key=lambda r: (r.start, r.end), reverse=True)
+def newest_first(roles: list[Role]) -> list[Role]:
+    """The order a CV lists roles in: those still held first, however long ago they started,
+    each followed by the earlier roles of its tenure (one employer block); then the others.
+    Newest first within both."""
+    held: dict[object, tuple[int, int, int]] = {}
+    for r in roles:
+        if r.current:
+            key = _entry_key(r)
+            held[key] = max(held.get(key, (0, 0, 0)), (r.start, r.end, r.tenure or 0))
+
+    def order(r: Role) -> tuple:
+        entry = held.get(_entry_key(r))
+        return (entry is not None, entry or (), r.start, r.end)
+
+    return sorted(roles, key=order, reverse=True)
 
 
 # --------------------------------------------------------------------------- steps
@@ -201,7 +216,7 @@ def split_irrelevant(roles: list[Role], irrelevant_relevance: float, log: list[s
     irrelevant = [r for r in roles if r.relevance < irrelevant_relevance]
     if irrelevant:
         log.append(f"moved {len(irrelevant)} irrelevant role(s) (relevance < {irrelevant_relevance}) to early history:")
-        for r in _newest_first(irrelevant):
+        for r in newest_first(irrelevant):
             log.append(f"    - {r.label} [{r.relevance:.2f}]")
     kept = [r for r in roles if r.relevance >= irrelevant_relevance]
     return kept, irrelevant
@@ -351,13 +366,13 @@ def drop_short(roles: list[Role], min_months: int, log: list[str]) -> list[Role]
 
 
 def split_early_career(roles: list[Role], max_entries: int, log: list[str]) -> tuple[list[Role], list[Role]]:
-    """``(kept, early)``: everything older than the newest ``max_entries`` entries (a tenure
-    being one entry)."""
+    """``(kept, early)``: everything past the first ``max_entries`` entries in the order of
+    :func:`newest_first` (a tenure being one entry)."""
     cut = max(max_entries, 0)
     entries: set[object] = set()
     kept: list[Role] = []
     early: list[Role] = []
-    for role in _newest_first(roles):
+    for role in newest_first(roles):
         key = _entry_key(role)
         if key not in entries and len(entries) < cut:
             entries.add(key)
@@ -383,7 +398,7 @@ def regroup_tenures(
     tenures = {r.tenure for r in kept if r.tenure is not None}
     joined: list[Role] = []
     rest: list[Role] = []
-    for role in _newest_first(early):
+    for role in newest_first(early):
         listed = kept + joined
         if role.tenure in tenures and (allow_overlaps or not any(role.overlaps(r) for r in listed)):
             joined.append(role)
@@ -435,11 +450,12 @@ def build_coherent_history(
         early = resolve(early)
         early = drop_short(early, min_months, log)
 
-    main = _newest_first(kept)
-    early = _newest_first(early)
+    main = newest_first(kept)
+    early = newest_first(early)
     for r in main:
         log.append(f"  {format_month(r.start):>8} - {format_month(r.end):<8}  {r.relevance:.2f}  {r.label}")
-    for newer, older_role in zip(main, main[1:], strict=False):
+    by_start = sorted(main, key=lambda r: (r.start, r.end), reverse=True)
+    for newer, older_role in zip(by_start, by_start[1:], strict=False):
         gap = newer.start - older_role.end - 1
         if gap > 0 and not newer.same_tenure(older_role) and not covered(older_role.end + 1, newer.start - 1, main):
             log.append(f"  note: {gap}-month gap between {older_role.label} and {newer.label}")

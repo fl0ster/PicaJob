@@ -88,7 +88,7 @@ from app.services.openrouter import (
 )
 from app.services.work_journal import refresh_stale_journals
 from app.tasks.cv import prompts
-from app.tasks.cv.history import Role, build_coherent_history
+from app.tasks.cv.history import Role, build_coherent_history, newest_first
 from app.tasks.cv.render import collect_technologies, load_template, photo_image, render_cv
 from app.tasks.latex import compile_latex
 
@@ -781,15 +781,14 @@ def apply_overrides(session: Session, cv: GeneratedCV, *, settings: Settings | N
                 entry["tech"] = ", ".join(made(role_id, "main").get("tech") or original(entry)[1])
         (main if where == "main" else early).append(entry)
 
-    def newest_first(entries: list[dict]) -> list[dict]:
-        """Sorted by the work-history dates (a stable sort: an entry whose role is gone keeps
-        its place among its neighbours)."""
-        known = [e for e in entries if e.get("id") in roles]
-        known.sort(key=lambda e: (roles[e["id"]].start, roles[e["id"]].end), reverse=True)
-        slots = iter(known)
+    def in_order(entries: list[dict]) -> list[dict]:
+        """In the order the timeline lists roles (:func:`newest_first`), by the work-history
+        dates; an entry whose role is gone keeps its place among its neighbours."""
+        known = {e["id"]: e for e in entries if e.get("id") in roles}
+        slots = iter([known[role.id] for role in newest_first([roles[role_id] for role_id in known])])
         return [next(slots) if e.get("id") in roles else e for e in entries]
 
-    main, early = newest_first(main), newest_first(early)
+    main, early = in_order(main), in_order(early)
     categories = fit_categories(
         [(name, list(items)) for name, items in base.pipeline.get("categories") or []], collect_technologies(main)
     )

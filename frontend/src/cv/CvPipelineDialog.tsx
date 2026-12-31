@@ -48,13 +48,25 @@ function plural(n: number, one: string, many = `${one}s`): string {
 
 const byRelevance = (a: RoleReport, b: RoleReport) => b.role.relevance - a.role.relevance
 
-/** The order the CV prints roles in: newest first by the period it prints (the whole one for
- * a role not in this CV); by relevance for older CVs that recorded no dates. */
-const byCvOrder = (a: RoleReport, b: RoleReport) => {
-  const sa = a.kept ?? a.original
-  const sb = b.kept ?? b.original
-  if (!sa || !sb) return byRelevance(a, b)
-  return sb.start - sa.start || sb.end - sa.end
+/** `roles` in the order the CV prints them (`newest_first` in `app.tasks.cv.history`): those
+ * still held first, each with the earlier roles of its tenure, then the others; newest first by
+ * the period it prints (the whole one for a role not in this CV). By relevance for older CVs
+ * that recorded no dates. */
+function inCvOrder(roles: RoleReport[]): RoleReport[] {
+  const block = (r: RoleReport) => r.entry?.tenure ?? r.key
+  const held = new Map<string | number, number>()
+  for (const r of roles) {
+    const start = (r.kept ?? r.original)?.start
+    if (start !== undefined && (r.entry ?? r.role).date_end === 'Present') {
+      held.set(block(r), Math.max(start, held.get(block(r)) ?? start))
+    }
+  }
+  return [...roles].sort((a, b) => {
+    const sa = a.kept ?? a.original
+    const sb = b.kept ?? b.original
+    if (!sa || !sb) return byRelevance(a, b)
+    return (held.get(block(b)) ?? -1) - (held.get(block(a)) ?? -1) || sb.start - sa.start || sb.end - sa.end
+  })
 }
 
 /** Which collapsible parts are open: the user's choice when they made one, else the default. */
@@ -1001,18 +1013,18 @@ export function CvPipelineReport({
   const [error, setError] = useState<string | null>(null)
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
 
-  // A CV with the user's edits applied has its base's report: CVs on one base share it.
-  const reportId = cv.base?.id ?? cv.id
+  // A CV with the user's edits applied has its base's report with its own dates, known once
+  // it is finished.
   useEffect(() => {
     const controller = new AbortController()
     cvApi
-      .pipeline(reportId, controller.signal)
+      .pipeline(cv.id, controller.signal)
       .then(setPipeline)
       .catch((e) => {
         if (!controller.signal.aborted) setError(describeError(e))
       })
     return () => controller.abort()
-  }, [reportId])
+  }, [cv.id, cv.status])
 
   const folds: Folds = {
     isOpen: (id, byDefault) => toggled[id] ?? byDefault,
@@ -1024,7 +1036,7 @@ export function CvPipelineReport({
   const roles = analysis?.roles ?? []
   // A role the user moved shows in the section it will be in after regenerating.
   const placed = (r: RoleReport) => placedOutcome(r, editing?.pending)
-  const group = (o: Outcome) => roles.filter((r) => placed(r) === o).sort(byCvOrder)
+  const group = (o: Outcome) => inCvOrder(roles.filter((r) => placed(r) === o))
   const listed = group('listed')
   const condensed = group('condensed')
   const dropped = group('dropped')
@@ -1167,10 +1179,10 @@ export function CvPipelineReport({
               >
                 <p className="pl-hint">
                   Overlapping periods are resolved in favour of the longer role unless the shorter one is clearly more
-                  relevant; a job you still have is never trimmed. Roles that are a poor fit are listed anyway when fewer than
-                  {analysis.thresholds ? ` ${analysis.thresholds.min_entries}` : ' the minimum'} would remain, and
-                  older roles past the limit{analysis.thresholds ? ` of ${analysis.thresholds.max_entries}` : ''} are
-                  always condensed.
+                  relevant; a job you still have is never trimmed. Roles that are a poor fit are listed anyway when
+                  fewer than{analysis.thresholds ? ` ${analysis.thresholds.min_entries}` : ' the minimum'} would
+                  remain. Jobs you still have come first, and roles past the limit
+                  {analysis.thresholds ? ` of ${analysis.thresholds.max_entries}` : ''} are always condensed.
                 </p>
                 <ul className="pl-decisions">
                   {decisions.map((l, i) => (

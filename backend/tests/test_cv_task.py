@@ -200,12 +200,12 @@ def test_generate_cv_runs_the_whole_pipeline(task_engine, requests_seen):
 
         # 1. every role scored, the irrelevant one condensed into "Additional Experience".
         assert {r["employer"]: r["relevance"] for r in pipeline["relevance"]} == RELEVANCE
-        assert [e["employer"] for e in pipeline["main"]] == ["Zartis", "VGW"]
+        assert [e["employer"] for e in pipeline["main"]] == ["VGW", "Zartis"]
         assert [e["employer"] for e in pipeline["early"]] == ["Old Corp"]
         assert pipeline["early"][0]["context"] == "Maintained a legacy PHP shop."
         # Zartis (shorter, more relevant) wins the overlap, but VGW is still held: not trimmed.
-        assert pipeline["main"][1]["date_end"] == "Present"
-        assert pipeline["main"][0]["date_end"] == "May 2026"
+        assert pipeline["main"][0]["date_end"] == "Present"
+        assert pipeline["main"][1]["date_end"] == "May 2026"
         assert any("still held" in line for line in pipeline["timeline_log"])
 
         # 3. contexts and technologies tailored.
@@ -371,10 +371,10 @@ def test_edited_cv_reuses_the_base_without_any_llm_call(task_engine, requests_se
         assert "Mobile Lead" in tex and "My own words." in tex
     # The base's roles, texts and categories exactly as they were.
     assert _roles(rendered["main"]) == [
-        ("Zartis", TAILORED, "TypeScript, React Native"),
         ("VGW", TAILORED, "TypeScript, React Native"),
+        ("Zartis", TAILORED, "TypeScript, React Native"),
     ]
-    assert rendered["main"][1]["date_end"] == "Present"
+    assert rendered["main"][0]["date_end"] == "Present"
     assert _roles(rendered["early"])[0][:2] == ("Old Corp", "Maintained a legacy PHP shop.")
     assert rendered["categories"] == [("Mobile", ["React Native"]), ("Languages", ["TypeScript"])]
 
@@ -422,7 +422,7 @@ def test_edited_cv_falls_back_to_the_work_history_for_a_moved_role(task_engine, 
 
     assert generate_task.generate_cv(cv_id)["status"] == "finished"
 
-    assert [e["employer"] for e in rendered["main"]] == ["Zartis", "VGW", "Old Corp"]  # newest first
+    assert [e["employer"] for e in rendered["main"]] == ["VGW", "Zartis", "Old Corp"]  # the one still held first
     assert rendered["main"][2]["context"] == "Legacy shop. Nothing relevant, left because of complaints."
     assert rendered["main"][2]["tech"] == "PHP"
     assert rendered["early"] == []
@@ -441,7 +441,7 @@ def test_edited_cv_prints_the_users_texts_and_technologies(task_engine, requests
     assert generate_task.generate_cv(cv_id)["status"] == "finished"
 
     assert requests_seen == []
-    assert _roles(rendered["main"]) == [("Zartis", TAILORED, ""), ("VGW", "Led the mobile team.", "TypeScript, Kafka")]
+    assert _roles(rendered["main"]) == [("VGW", "Led the mobile team.", "TypeScript, Kafka"), ("Zartis", TAILORED, "")]
     assert _roles(rendered["early"])[0][:2] == ("Old Corp", "Kept a PHP shop alive.")
     # React Native is no longer listed anywhere; Kafka joins the last category.
     assert rendered["categories"] == [("Languages", ["TypeScript", "Kafka"])]
@@ -465,7 +465,7 @@ def test_edited_cv_brings_in_a_role_the_base_left_out(task_engine, requests_seen
     [old_corp] = rendered["early"]
     assert old_corp["context"] == "Kept the PHP shop running."
     assert (old_corp["role"], old_corp["date_start"], old_corp["date_end"]) == ("PHP Developer", "Jan 2012", "Dec 2013")
-    assert [e["employer"] for e in rendered["main"]] == ["Zartis", "VGW"]
+    assert [e["employer"] for e in rendered["main"]] == ["VGW", "Zartis"]
 
 
 def _trim_base(engine, base_id: int, employer: str, date_end: str, original_end: str) -> None:
@@ -558,7 +558,7 @@ def test_the_whole_pipeline_ignores_overrides(task_engine, requests_seen):
     with session_factory(task_engine)() as session:
         cv = session.get(models.GeneratedCV, cv_id)
         assert cv.summary == "Senior mobile engineer with React Native experience."
-        assert [e["employer"] for e in cv.pipeline["main"]] == ["Zartis", "VGW"]
+        assert [e["employer"] for e in cv.pipeline["main"]] == ["VGW", "Zartis"]
     assert len(requests_seen) == 3 + 4 + 1 + 4
 
 
@@ -642,7 +642,7 @@ def test_generate_cv_uses_the_cv_settings(task_engine):
         assert cv.pipeline["thresholds"]["min_entries"] == 3  # overrides the default of 2
         assert cv.pipeline["thresholds"]["max_entries"] == 5  # default kept
         # three roles listed in full now, the irrelevant one backfilled
-        assert [e["employer"] for e in cv.pipeline["main"]] == ["Zartis", "VGW", "Old Corp"]
+        assert [e["employer"] for e in cv.pipeline["main"]] == ["VGW", "Zartis", "Old Corp"]
         assert "I agree to everything." in open(cv.tex_path, encoding="utf-8").read()
 
 
@@ -667,7 +667,7 @@ def test_generate_cv_falls_back_and_warns_when_calls_fail(task_engine, requests_
     with session_factory(task_engine)() as session:
         cv = session.get(models.GeneratedCV, cv_id)
         assert cv.summary == ""
-        assert cv.pipeline["main"][1]["context"] == "Built pipelines. Led the app."  # original kept
+        assert cv.pipeline["main"][0]["context"] == "Built pipelines. Led the app."  # original kept
         failed = session.scalars(select(models.OpenRouterUsage).where(models.OpenRouterUsage.status == "failed")).all()
         assert sum(u.calls for u in failed) == 2 * (2 + 1)  # two attempts for each of 2 contexts + 1 summary
 
