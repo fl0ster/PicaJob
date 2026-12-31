@@ -33,8 +33,6 @@ Optional:
   (default ``pica_scraper.pipeline.PAGE_DELAY``); ``0`` when ``fetch_page`` needs
   no pacing. A page answered with HTTP 429 (``fetch.RateLimited``, or an
   ``httpx.HTTPStatusError`` raised by ``fetch_page``) stops the run's page fetching
-- ``fetch_description(url) -> str`` - when an API is better than HTML (``POST
-  /v1/extract`` only)
 - ``parse_salary(html) -> dict | None`` - see ``pica_jobparse.text.salary``; without
   it the description is scanned
 - ``parse_work_mode(html) -> str | None`` - ``"remote"``, ``"hybrid"`` or ``"office"``; without
