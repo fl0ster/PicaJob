@@ -2,7 +2,8 @@
 
 The source module owning the URL's domain (``DOMAINS``) parses it; ``generic`` (JSON-LD
 JobPosting, common containers, cleaned body text) fills whatever that leaves empty, or
-everything for unknown domains. The page is fetched through ``safe_fetch`` (SSRF guard).
+everything for unknown domains. The page is fetched through ``safe_fetch`` (SSRF guard), and the
+modules only ever get its HTML: none may fetch the user's URL itself, outside that guard.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ def _domain_modules() -> list[tuple[tuple[str, ...], ModuleType]]:
             log.exception("could not import source %r", key)
             continue
         domains = getattr(mod, "DOMAINS", None)
-        if domains and (hasattr(mod, "parse_description") or hasattr(mod, "fetch_description")):
+        if domains and hasattr(mod, "parse_description"):
             mods.append((tuple(d.lower() for d in domains), mod))
     return mods
 
@@ -83,10 +84,8 @@ def extract_job(url: str, fetch_html: Callable[[str], str]) -> ExtractedJob:
     html = fetch_html(url)
     values: dict[str, Any] = {"title": "", "company": "", "description": ""}
     if module is not None:
-        values["description"] = _call(module, "fetch_description", url) or ""
         for name in values:
-            if not values[name]:
-                values[name] = _call(module, f"parse_{name}", html) or ""
+            values[name] = _call(module, f"parse_{name}", html) or ""
     if len(values["description"]) < MIN_DESCRIPTION_CHARS:
         values["description"] = _call(generic, "parse_description", html) or values["description"]
     for name in ("title", "company"):

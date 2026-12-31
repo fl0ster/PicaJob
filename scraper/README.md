@@ -54,7 +54,7 @@ when the port is reachable beyond your LAN. Every source change is reported to t
 
 A source is a `<key>.py` module with `NAME`, `URL`, `fetch_jobs()` and
 `parse_title/company/description(html)`. It may also define `DOMAINS`, `fetch_page(url)`,
-`JOB_PAGE_DELAY`, `fetch_description(url)`, `parse_salary(html)` and `parse_work_mode(html)`.
+`JOB_PAGE_DELAY`, `parse_salary(html)` and `parse_work_mode(html)`.
 The scraper uses the fetch side and the repository the parse side. The full contract is in
 `../packages/jobsources/pica_jobsources/sources/__init__.py`.
 
