@@ -14,6 +14,7 @@ from app.models import Application, ApplicationEvent, GeneratedCV, WorkHistoryEn
 from app.services import account_export
 from app.tasks.interview_prep import (
     YOUR_EXAMPLE,
+    _main_entries,
     cv_points,
     parse_reply,
     prepare,
@@ -656,6 +657,26 @@ def test_cv_points_follow_the_users_edits(with_key, db_session):
     edited.status = GeneratedCV.STATUS_FAILED
     db_session.commit()
     assert cv_points(db_session, application) == []
+
+
+def test_main_entries_of_an_edited_cv_have_the_dates_it_prints(with_key, db_session):
+    app_id, _, _ = _setup(with_key, db_session)
+    base = db_session.get(Application, app_id).generated_cv
+    base.pipeline = {
+        "main": [
+            {"id": 7, "employer": "VGW", "date_start": "Jul 2024", "date_end": "Apr 2025"},
+            {"id": 8, "employer": "Zartis", "date_start": "May 2025", "date_end": "May 2026"},
+        ]
+    }
+    edited = GeneratedCV(
+        job_parse_result_id=base.job_parse_result_id,
+        base_cv_id=base.id,
+        pipeline={"dates": {"7": {"date_start": "Jul 2024", "date_end": "Present"}}},
+    )
+    db_session.add(edited)
+    db_session.commit()
+    assert [e["date_end"] for e in _main_entries(db_session, edited)] == ["Present", "May 2026"]
+    assert [e["date_end"] for e in _main_entries(db_session, base)] == ["Apr 2025", "May 2026"]
 
 
 def test_remap_note_links():

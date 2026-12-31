@@ -12,6 +12,7 @@ import base64
 import binascii
 import re
 
+from app.tasks.cv.history import MONTH_NAMES
 from app.tasks.cv.themes import load_theme
 
 PLACEHOLDERS = (
@@ -147,12 +148,23 @@ def _early_context(entry: dict) -> str:
     return tex_escape(context).rstrip(",.")
 
 
+def _month_order(label: str) -> tuple[int, int]:
+    """Sort key of a date label (``"Jan 2020"``): ``"Present"`` last, unreadable first."""
+    if label == "Present":
+        return (9999, 0)
+    month, _, year = label.partition(" ")
+    return (int(year), MONTH_NAMES.index(month)) if month in MONTH_NAMES and year.isdigit() else (0, 0)
+
+
 def render_early_history(entries: list[dict]) -> str:
-    """All early roles as a single ``cvrole`` block, one line per role (newest first); the
+    """All early roles as a single ``cvrole`` block, one line per role (in the given order); the
     roles of one tenure share a line (``Engineer -> Senior Engineer``)."""
     if not entries:
         return ""
-    dates = f"{tex_escape(entries[-1].get('date_start'))} -- {tex_escape(entries[0].get('date_end'))}"
+    # Roles still held come first and roles may overlap: neither end of the list is a given.
+    start = min((str(e.get("date_start") or "") for e in entries), key=_month_order)
+    end = max((str(e.get("date_end") or "") for e in entries), key=_month_order)
+    dates = f"{tex_escape(start)} -- {tex_escape(end)}"
     lines = [f"\\begin{{cvrole}}{{Additional Experience}}{{Various Companies}}{{{dates}}}{{}}"]
     for group in group_tenures(entries):
         newest, oldest = group[0], group[-1]

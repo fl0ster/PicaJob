@@ -276,6 +276,14 @@ def test_edited_cv_shows_its_base(client, db_session, tmp_path):
     # The report of an edited CV is its base's.
     assert client.get(f"{BASE}/{edited.id}/pipeline").json()["cost"] == 0.0123
 
+    # With the dates the edited CV prints, where its base had trimmed them.
+    whole = {"date_start": "Jan 2020", "date_end": "Present"}
+    base.pipeline = {"main": [{"id": 7, "date_start": "Jan 2020", "date_end": "May 2023"}, {"id": 8}]}
+    edited.pipeline = {"dates": {"7": whole}}
+    db_session.commit()
+    assert client.get(f"{BASE}/{edited.id}/pipeline").json()["main"] == [{"id": 7, **whole}, {"id": 8}]
+    assert client.get(f"{BASE}/{base_id}/pipeline").json()["main"][0]["date_end"] == "May 2023"
+
 
 def test_failed_cv_pdf_reports_error(client, db_session):
     job = seed_job(db_session)

@@ -546,7 +546,8 @@ def _remap_roles(value: dict | None, roles: dict[int, int]) -> dict | None:
 
 
 def _remap_pipeline(value: dict | None, roles: dict[int, int]) -> dict | None:
-    """A CV pipeline with the ``id`` of each listed role remapped (``None`` when gone)."""
+    """A CV pipeline with the ``id`` of each listed role remapped (``None`` when gone), and the
+    ids an edited CV's restored ``dates`` are keyed by."""
     if not isinstance(value, dict):
         return value
     out = dict(value)
@@ -556,6 +557,8 @@ def _remap_pipeline(value: dict | None, roles: dict[int, int]) -> dict | None:
                 {**entry, "id": roles.get(_int(entry.get("id")))} if isinstance(entry, dict) and "id" in entry else entry
                 for entry in value[key]
             ]
+    if isinstance(value.get("dates"), dict):
+        out["dates"] = {str(roles[int(k)]): v for k, v in value["dates"].items() if _int(k) in roles}
     return out
 
 

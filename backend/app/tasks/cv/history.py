@@ -27,17 +27,22 @@ order:
    trimmed around it (keeping its larger remaining piece if it would be split). In every
    other case the shorter role is dropped, unless the months it alone covers would leave a
    gap of at least ``min_months``, in which case it is trimmed instead.
+   A role still held is never trimmed: cutting it would print an end date for a job the
+   candidate has. Where it would be, both roles are listed with the overlap; it is only
+   dropped, when other roles cover all of it.
 
-3. Early career split. Roles are listed newest first. At most ``max_entries`` entries are
-   listed in full, never more; every older role is moved to ``early``. All roles of one
+3. Early career split. Roles still held are listed first, then the others, each newest first
+   (see :func:`newest_first`). At most ``max_entries`` entries are listed in full, never more;
+   every later one is moved to ``early``, so a role still held is only when there are more
+   than ``max_entries`` of those. All roles of one
    tenure count as one entry, and every earlier role of a tenure listed in full is listed
    with it (even an irrelevant one), unless it would overlap another listed role.
 
 4. Early overlap resolution. The condensed block prints dates too, so it must not reveal
    parallel employment either: every early role is trimmed around the roles listed in
    full (dropped when nothing is left), and overlaps among the early roles themselves are
-   resolved with the rules of step 2. The CV never shows two overlapping periods. Any
-   early role left shorter than ``min_months`` after all that is dropped: a gap is
+   resolved with the rules of step 2. Only a role still held may overlap another one on the
+   CV. Any early role left shorter than ``min_months`` after all that is dropped: a gap is
    preferable to a stub that needs explaining.
 
 With ``trim_overlaps`` off, no role's dates are ever changed and no role is dropped: steps
@@ -68,8 +73,8 @@ def format_month(index: int) -> str:
 @dataclass
 class Role:
     """One work history position on the month grid. ``current`` marks a position with no
-    end date; its ``end`` is the current month and is printed as "Present" unless the
-    overlap resolution trimmed it."""
+    end date; its ``end`` is the current month and is printed as "Present". Only a later role
+    of its tenure ends it (see :func:`join_tenures`)."""
 
     employer: str
     role: str
@@ -158,14 +163,27 @@ class Role:
 @dataclass
 class CoherentHistory:
     main: list[Role]
-    """Roles to list in full, newest first."""
+    """Roles to list in full, in the order of :func:`newest_first`."""
     early: list[Role]
-    """Roles to condense into one block, newest first."""
+    """Roles to condense into one block, in the same order."""
     log: list[str] = field(default_factory=list)
 
 
-def _newest_first(roles: list[Role]) -> list[Role]:
-    return sorted(roles, key=lambda r: (r.start, r.end), reverse=True)
+def newest_first(roles: list[Role]) -> list[Role]:
+    """The order a CV lists roles in: those still held first, however long ago they started,
+    each followed by the earlier roles of its tenure (one employer block); then the others.
+    Newest first within both."""
+    held: dict[object, tuple[int, int, int]] = {}
+    for r in roles:
+        if r.current:
+            key = _entry_key(r)
+            held[key] = max(held.get(key, (0, 0, 0)), (r.start, r.end, r.tenure or 0))
+
+    def order(r: Role) -> tuple:
+        entry = held.get(_entry_key(r))
+        return (entry is not None, entry or (), r.start, r.end)
+
+    return sorted(roles, key=order, reverse=True)
 
 
 # --------------------------------------------------------------------------- steps
@@ -189,6 +207,7 @@ def join_tenures(roles: list[Role], log: list[str]) -> None:
             if earlier.start < later.start <= earlier.end:
                 old = _span(earlier)
                 earlier.end = later.start - 1
+                earlier.current = False  # the later role took over
                 log.append(f"trimmed  {earlier.label} ({old} -> {_span(earlier)}) to end where {later.label} starts")
 
 
@@ -197,7 +216,7 @@ def split_irrelevant(roles: list[Role], irrelevant_relevance: float, log: list[s
     irrelevant = [r for r in roles if r.relevance < irrelevant_relevance]
     if irrelevant:
         log.append(f"moved {len(irrelevant)} irrelevant role(s) (relevance < {irrelevant_relevance}) to early history:")
-        for r in _newest_first(irrelevant):
+        for r in newest_first(irrelevant):
             log.append(f"    - {r.label} [{r.relevance:.2f}]")
     kept = [r for r in roles if r.relevance >= irrelevant_relevance]
     return kept, irrelevant
@@ -248,10 +267,17 @@ def _span(role: Role) -> str:
 
 def resolve_overlaps(roles: list[Role], high_relevance: float, min_months: int, log: list[str]) -> list[Role]:
     roles = list(roles)
+    accepted: set[frozenset[int]] = set()
+    """Pairs (by ``id()``) left overlapping, as the losing role is still held."""
     while True:
         roles.sort(key=lambda r: (r.start, r.end))
         pair = next(
-            ((a, b) for i, a in enumerate(roles) for b in roles[i + 1 :] if a.overlaps(b)),
+            (
+                (a, b)
+                for i, a in enumerate(roles)
+                for b in roles[i + 1 :]
+                if a.overlaps(b) and frozenset((id(a), id(b))) not in accepted
+            ),
             None,
         )
         if pair is None:
@@ -268,11 +294,17 @@ def resolve_overlaps(roles: list[Role], high_relevance: float, min_months: int, 
             remainder = replace(loser)
             if (
                 trim_around(remainder, winner)
-                and remainder.length >= min_months
+                and (loser.current or remainder.length >= min_months)
                 and not covered(remainder.start, remainder.end, others)
             ):
                 drop_loser = False
-                log.append(f"keeping  {loser.label}: dropping it would leave a gap ({_span(remainder)})")
+                if not loser.current:
+                    log.append(f"keeping  {loser.label}: dropping it would leave a gap ({_span(remainder)})")
+
+        if loser.current and not drop_loser:
+            accepted.add(frozenset((id(winner), id(loser))))
+            log.append(f"keeping  {loser.label}: still held, so not trimmed around {winner.label} {scores}")
+            continue
 
         if not drop_loser and trim_around(loser, winner):
             log.append(f"trimmed  {loser.label} ({old} -> {_span(loser)}) in favour of {winner.label} {scores}")
@@ -300,9 +332,12 @@ def backfill(kept: list[Role], pool: list[Role], min_entries: int, log: list[str
 
 def resolve_against(roles: list[Role], fixed: list[Role], log: list[str]) -> list[Role]:
     """Trim every role in ``roles`` around the ``fixed`` ones (which always win), dropping
-    those with nothing left."""
+    those with nothing left. A role still held is dropped or kept whole, never trimmed."""
     kept: list[Role] = []
     for role in roles:
+        if role.current and not covered(role.start, role.end, fixed):
+            kept.append(role)
+            continue
         old = _span(role)
         survived = True
         for winner in sorted(fixed, key=lambda r: r.start):
@@ -323,7 +358,7 @@ def drop_short(roles: list[Role], min_months: int, log: list[str]) -> list[Role]
     """Drop roles shorter than ``min_months`` (typically stubs left by trimming)."""
     kept = []
     for role in roles:
-        if role.length < min_months:
+        if role.length < min_months and not role.current:
             log.append(f"dropped  {role.label} ({_span(role)}): shorter than {min_months} months")
         else:
             kept.append(role)
@@ -331,13 +366,13 @@ def drop_short(roles: list[Role], min_months: int, log: list[str]) -> list[Role]
 
 
 def split_early_career(roles: list[Role], max_entries: int, log: list[str]) -> tuple[list[Role], list[Role]]:
-    """``(kept, early)``: everything older than the newest ``max_entries`` entries (a tenure
-    being one entry)."""
+    """``(kept, early)``: everything past the first ``max_entries`` entries in the order of
+    :func:`newest_first` (a tenure being one entry)."""
     cut = max(max_entries, 0)
     entries: set[object] = set()
     kept: list[Role] = []
     early: list[Role] = []
-    for role in _newest_first(roles):
+    for role in newest_first(roles):
         key = _entry_key(role)
         if key not in entries and len(entries) < cut:
             entries.add(key)
@@ -363,7 +398,7 @@ def regroup_tenures(
     tenures = {r.tenure for r in kept if r.tenure is not None}
     joined: list[Role] = []
     rest: list[Role] = []
-    for role in _newest_first(early):
+    for role in newest_first(early):
         listed = kept + joined
         if role.tenure in tenures and (allow_overlaps or not any(role.overlaps(r) for r in listed)):
             joined.append(role)
@@ -415,12 +450,13 @@ def build_coherent_history(
         early = resolve(early)
         early = drop_short(early, min_months, log)
 
-    main = _newest_first(kept)
-    early = _newest_first(early)
+    main = newest_first(kept)
+    early = newest_first(early)
     for r in main:
         log.append(f"  {format_month(r.start):>8} - {format_month(r.end):<8}  {r.relevance:.2f}  {r.label}")
-    for newer, older_role in zip(main, main[1:], strict=False):
+    by_start = sorted(main, key=lambda r: (r.start, r.end), reverse=True)
+    for newer, older_role in zip(by_start, by_start[1:], strict=False):
         gap = newer.start - older_role.end - 1
-        if gap > 0 and not newer.same_tenure(older_role):
+        if gap > 0 and not newer.same_tenure(older_role) and not covered(older_role.end + 1, newer.start - 1, main):
             log.append(f"  note: {gap}-month gap between {older_role.label} and {newer.label}")
     return CoherentHistory(main=main, early=early, log=log)

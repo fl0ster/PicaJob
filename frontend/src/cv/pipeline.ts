@@ -164,9 +164,12 @@ export function analyse(p: CvPipeline): Analysis {
     }
     const original = span(role.date_start, role.date_end)
     const kept = entry ? span(entry.date_start, entry.date_end) : null
+    // The dates decide where they are known: an edited CV may print in full what its base trimmed.
     const trimmed =
-      (!!original && !!kept && (original.start !== kept.start || original.end !== kept.end)) ||
-      trimmedLabels.has(roleLabel(role))
+      original && kept
+        ? original.start !== kept.start || original.end !== kept.end
+        : trimmedLabels.has(roleLabel(role))
+    const reason = reasons.get(roleLabel(role)) ?? null
     return {
       key: role.id != null ? `id-${role.id}` : `i-${i}`,
       role,
@@ -175,7 +178,7 @@ export function analyse(p: CvPipeline): Analysis {
       original,
       kept,
       trimmed,
-      reason: reasons.get(roleLabel(role)) ?? null,
+      reason: kept && !trimmed && reason?.startsWith('overlap trimmed') ? null : reason,
     }
   })
 

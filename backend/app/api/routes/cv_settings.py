@@ -5,7 +5,8 @@ default) and the timeline rules (see ``app.tasks.cv.history``).
 * ``GET /api/cv-settings`` returns the consent clause, the theme and every theme on offer, the
   rules in effect, the defaults and which rules are overridden.
 * ``trim_overlaps`` (on by default): whether overlapping roles are trimmed or dropped so the CV
-  never shows parallel employment; off, every role keeps its own dates.
+  does not show parallel employment (a role still held is never trimmed); off, every role
+  keeps its own dates.
 * ``PUT /api/cv-settings`` replaces them; a ``null`` rule (or one equal to its default)
   goes back to the default, and so does a ``null`` theme. An application's CV edits can pick
   another theme for its CV (``cv_overrides.theme``) and print the picture or not
