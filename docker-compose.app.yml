@@ -15,6 +15,8 @@ services:
       DEBUG: "false"
       # SQLite file on the persistent /data volume (no separate DB container needed on the Pi).
       DATABASE_URL: sqlite:////data/careervault.db
+      # Password hashing at 16 MiB instead of 128 MiB, for the Pi 2. On a stronger machine, 17.
+      PASSWORD_SCRYPT_LOG2_N: "14"
       REDIS_URL: redis://redis:6379/0
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       # Your own LLM server instead of OpenRouter (README, "Choose your AI models").

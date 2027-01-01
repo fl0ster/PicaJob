@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.auth import COOKIE, require_user
-from app.config import get_settings
+from app.config import BACKEND_DIR, Settings, get_settings
 from app.db import session_factory
 from app.main import app
 from app.models import Tenant, User, UserSession, utcnow
@@ -113,6 +113,13 @@ def test_the_real_hash_cost_works(monkeypatch):
     stored = auth.hash_password("pw")
     assert stored.startswith("scrypt$131072$8$1$")
     assert auth.verify_password("pw", stored) and not auth.verify_password("pW", stored)
+
+
+def test_only_the_self_hosted_compose_files_lower_the_hash_cost():
+    """Anything else built on the app gets OWASP's cost without having to ask for it."""
+    assert Settings.model_fields["password_scrypt_log2_n"].default == 17
+    for name in ("docker-compose.yml", "docker-compose.app.yml"):
+        assert 'PASSWORD_SCRYPT_LOG2_N: "14"' in (BACKEND_DIR.parent / name).read_text()
 
 
 def _stored_hash(session) -> str:

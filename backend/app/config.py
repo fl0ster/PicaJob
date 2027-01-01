@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     # Send the session cookie only over HTTPS. Unset: only when the request itself came over
     # HTTPS (the Pi is usually reached over plain http on the LAN).
     cookie_secure: bool | None = None
+    # Cost of hashing a password, as a power of two: 17 takes 128 MiB per hash (what OWASP
+    # recommends), 14 takes 16 MiB (docker-compose.yml sets it, for the Raspberry Pi 2). Existing
+    # hashes keep working when it changes, and are replaced at the next sign-in.
+    password_scrypt_log2_n: int = Field(default=17, ge=14, le=20)
 
     # --- Background jobs (Redis Queue) ---
     # docker-compose points this at the bundled redis service (redis://redis:6379/0).
